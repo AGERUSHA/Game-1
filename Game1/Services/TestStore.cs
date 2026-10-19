@@ -9,7 +9,7 @@ namespace Game1.Services;
 /// the time limit is enforced here, and the score is computed here — the browser never
 /// receives the right answers before choosing.
 /// </summary>
-public class TestStore(AppDbContext db, CourseStore courses)
+public class TestStore(AppDbContext db, CourseStore courses, Progression progression)
 {
     /// <summary>Network delay allowance on top of the time limit.</summary>
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
@@ -75,7 +75,14 @@ public class TestStore(AppDbContext db, CourseStore courses)
         a.FinishedAt = DateTime.UtcNow < deadline ? DateTime.UtcNow : deadline;
         await db.SaveChangesAsync();
 
-        if (a.Score >= test.PassScore && test.LessonId is int lessonId)
+        // XP: only the improvement over the best earlier result is paid, so retakes can't be farmed.
+        var passed = a.Score >= test.PassScore;
+        var paid = await db.XpEvents.Where(x => x.UserId == a.UserId && x.RefKey.StartsWith($"test:{test.Id}:")).SumAsync(x => (int?)x.Amount) ?? 0;
+        var earned = Progression.TestXp(a.Correct, passed);
+        if (earned > paid)
+            await progression.AwardAsync(a.UserId, earned - paid, "test", $"{test.Title} — {a.Score}%", $"test:{test.Id}:{a.Id}");
+
+        if (passed && test.LessonId is int lessonId)
             await courses.CompleteLessonAsync(a.UserId, lessonId, test.CourseId);
         return a;
     }

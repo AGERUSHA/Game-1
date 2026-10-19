@@ -44,13 +44,14 @@ public class GameCatalog(LangService l)
             T("60 секунд, вопросы по всем курсам. Быстрее ответ — больше очков.", "60 секунд, барлық курстар бойынша сұрақтар.", "60 seconds of questions across all courses. Faster is better."),
             "quiz", "zap", 1, 1, T("Все курсы", "Барлық курстар", "All courses"), T("Быстрые знания", "Жылдам білім", "Quick recall"), 60),
 
+        new("garden", T("CSS-оранжерея", "CSS-жылыжай", "CSS greenhouse"),
+            T("Расставь горшки Уха с помощью flexbox и grid.", "Ух құмыраларын flexbox пен grid арқылы орналастыр.", "Arrange Hoot's plants with flexbox and grid."),
+            "web", "flower-2", 5, 1, "Flexbox · Grid", T("Вёрстка", "Беттеу", "Layout"), 90),
+
         // ---- Concepts (coming soon) ----
         new("fortress", T("Кибер-крепость", "Кибер-қамал", "Cyber fortress"),
             T("Tower defense: защищай сервер от SQL-инъекций и XSS правильным кодом.", "Серверді SQL-инъекция мен XSS-тен қорға.", "Tower defense: protect the server from SQLi and XSS with the right fix."),
             "sec", "castle", 8, 3, "OWASP Top 10", T("Безопасность", "Қауіпсіздік", "Security"), 150, Playable: false),
-        new("garden", T("CSS-оранжерея", "CSS-жылыжай", "CSS greenhouse"),
-            T("Расставь горшки Уха с помощью flexbox и grid.", "Ух құмыраларын flexbox пен grid арқылы орналастыр.", "Arrange Hoot's plants with flexbox and grid."),
-            "web", "flower-2", 5, 1, "Flexbox · Grid", T("Вёрстка", "Беттеу", "Layout"), 90, Playable: false),
         new("duel", T("Дуэль 1×1", "Дуэль 1×1", "Duel 1×1"),
             T("Вызови одногруппника: одинаковые задачи, кто быстрее и точнее.", "Топтасыңды шақыр: кім жылдам әрі дәл.", "Challenge a classmate: same tasks, fastest and most accurate wins."),
             "quiz", "swords", 5, 2, T("Все курсы", "Барлық курстар", "All courses"), T("Соревнование", "Жарыс", "Competition"), 40, Playable: false, Mode: "duel"),

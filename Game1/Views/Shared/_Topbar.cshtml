@@ -20,7 +20,10 @@
     }
     var photo = User.FindFirst(UserSession.AvatarClaim)?.Value;
     var notifications = Data.GetNotifications();
+    var unread = notifications.Count(n => n.Unread);
     var student = role == "student" ? Data.GetStudent() : null;
+    if (student != null && (User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "student") == "student")
+        roleTitle = L.T($"Студент · Уровень {student.Level}", $"Студент · {student.Level}-деңгей", $"Student · Level {student.Level}");
     var weekDays = L.Current switch
     {
         "kk" => new[] { "Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс" },
@@ -73,7 +76,7 @@
                 </div>
                 <div class="pomo-time" data-pomo-time>25:00</div>
                 <div class="progress progress-sm is-ready"><span data-pomo-bar style="--value:0%"></span></div>
-                <p class="pomo-note">@L.T("25 минут учёбы → 5 минут отдыха. Пока идёт фокус, Ух в наушниках, а всё отвлекающее спрятано. +25 XP за каждый подход.", "25 минут оқу → 5 минут демалыс. Фокус кезінде Ух құлаққапта, ал алаңдататынның бәрі жасырылады. Әр кезең үшін +25 XP.", "25 minutes of study → 5 minutes of rest. During focus Hoot wears headphones and distractions are hidden. +25 XP per round.")</p>
+                <p class="pomo-note">@L.T("25 минут учёбы → 5 минут отдыха. Пока идёт фокус, Ух в наушниках, а всё отвлекающее спрятано. +1 XP за каждую минуту фокуса.", "25 минут оқу → 5 минут демалыс. Фокус кезінде Ух құлаққапта, ал алаңдататынның бәрі жасырылады. Фокустың әр минуты үшін +1 XP.", "25 minutes of study → 5 minutes of rest. During focus Hoot wears headphones and distractions are hidden. +1 XP per focus minute.")</p>
                 <div class="pomo-actions">
                     <button class="btn btn-primary btn-sm" type="button" data-pomo-action="toggle">@L.T("Старт", "Бастау", "Start")</button>
                     <button class="btn btn-outline btn-sm" type="button" data-pomo-action="reset" aria-label="@L.T("Сбросить", "Қалпына келтіру", "Reset")">@Html.Icon("rotate-ccw", "icon-sm")</button>
@@ -85,24 +88,40 @@
 
         <div class="dropdown">
             <button class="icon-btn" type="button" data-dropdown aria-label="@L.T("Уведомления", "Хабарландырулар", "Notifications")">
-                @Html.Icon("bell")<span class="dot"></span>
+                @Html.Icon("bell")@if (unread > 0) { <span class="dot"></span> }
             </button>
             <div class="menu notif-menu">
                 <div class="menu-head">
                     <b>@L.T("Уведомления", "Хабарландырулар", "Notifications")</b>
-                    <span class="badge badge-primary">2 @L.T("новых", "жаңа", "new")</span>
+                    @if (unread > 0)
+                    {
+                        <span class="badge badge-primary">@unread @L.T("новых", "жаңа", "new")</span>
+                    }
                 </div>
                 @foreach (var n in notifications)
                 {
-                    <div class="notif-item @(n.Unread ? "unread" : "")">
+                    <a class="notif-item @(n.Unread ? "unread" : "")" href="@(n.Id > 0 ? $"/Notifications/Open/{n.Id}" : "/Notifications")">
                         <span class="ibox ibox-sm ibox-@n.Kind">@Html.Icon(n.Icon)</span>
                         <div class="grow">
                             <div class="list-title">@n.Title</div>
                             <div class="list-meta">@n.Time</div>
                         </div>
-                    </div>
+                    </a>
                 }
-                <a class="notif-foot" href="/Notifications">@L.T("Показать все", "Барлығын көрсету", "View all")</a>
+                @if (notifications.Count == 0)
+                {
+                    <p class="text-sm subtle" style="padding:12px 16px">@L.T("Пока ничего нового", "Әзірге жаңалық жоқ", "Nothing new yet")</p>
+                }
+                @* Also carries the antiforgery token that fetch calls (e.g. the Pomodoro timer) read from the page. *@
+                <form method="post" action="/Notifications/ReadAll" class="notif-foot flex items-center justify-between gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <a href="/Notifications">@L.T("Показать все", "Барлығын көрсету", "View all")</a>
+                    @if (unread > 0)
+                    {
+                        <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("check-check", "icon-sm") @L.T("Прочитать все", "Барлығын оқу", "Mark all read")</button>
+                    }
+                </form>
             </div>
         </div>
 

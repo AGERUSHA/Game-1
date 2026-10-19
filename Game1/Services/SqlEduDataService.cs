@@ -6,12 +6,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Game1.Services;
 
 /// <summary>
-/// SQL Server–backed data: accounts, the current profile, and course content
-/// (courses, modules, lessons, materials) with the signed-in student's progress.
-/// Everything else (tests, XP, league, …) is still served by <see cref="MockEduDataService"/>
-/// until those tables exist.
+/// SQL Server–backed data for the signed-in user: courses and progress, tests, assignments,
+/// XP / level / streak / league, achievements, notifications, flashcards, calendar, quests, shop.
+/// The teacher and admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
 /// </summary>
-public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http) : MockEduDataService(l)
+public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression) : MockEduDataService(l)
 {
     private ClaimsPrincipal? Principal => http.HttpContext?.User;
 
@@ -28,8 +27,13 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     {
         if (CurrentUser is not { } u) return p;
         var mine = GetCourses().Where(c => c.Enrolled).ToList();
+        var snap = Snap!;
+        var best = db.TestAttempts.Where(a => a.UserId == u.Id && a.FinishedAt != null).GroupBy(a => a.TestId).Select(g => g.Max(a => a.Score)).ToList();
         return p with
         {
+            Xp = snap.Earned, Level = snap.Level, LevelStartXp = snap.LevelStart, NextLevelXp = snap.NextLevel, Streak = snap.Streak,
+            AverageScore = best.Count == 0 ? 0 : (int)best.Average(),
+            Certificates = mine.Count(c => c.Progress == 100),
             FirstName = u.FirstName, LastName = u.LastName, Email = u.Email, AvatarUrl = u.AvatarUrl,
             Role = u.Role,
             RoleTitle = u.Role switch
@@ -312,6 +316,302 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         ".png" or ".jpg" or ".jpeg" or ".fig" => "image",
         _ => "file-code-2",
     };
+
+    // ------------------------------------------------------------------ progress, XP, notifications
+
+    private static T Sync<T>(Task<T> t) => t.GetAwaiter().GetResult();
+    private Progression.Snapshot? Snap => UserId is int id ? Sync(progression.SnapshotAsync(id)) : null;
+
+    private string KindIcon(string kind) => kind switch
+    {
+        "lesson" => "book-open", "test" => "clipboard-check", "assignment" => "file-check-2", "flashcards" => "layers",
+        "focus" => "timer", "quest" => "target", "achievement" => "trophy", "league" => "medal", _ => "zap",
+    };
+    private string KindTone(string kind) => kind switch
+    {
+        "lesson" => "success", "test" => "primary", "assignment" => "info", "achievement" => "warning", _ => "primary",
+    };
+    private string KindLabel(string kind) => kind switch
+    {
+        "lesson" => T("Урок", "Сабақ", "Lesson"), "test" => T("Тест", "Тест", "Quiz"), "assignment" => T("Задание", "Тапсырма", "Assignment"),
+        "flashcards" => T("Карточки", "Карточкалар", "Flashcards"), "focus" => T("Фокус", "Фокус", "Focus"),
+        "quest" => T("Задание дня", "Күн тапсырмасы", "Daily quest"), "achievement" => T("Достижение", "Жетістік", "Achievement"),
+        "league" => T("Лига", "Лига", "League"), _ => T("Бонус", "Бонус", "Bonus"),
+    };
+    private string QuestTitle(string key) => key switch
+    {
+        "test" => T("Пройди 1 тест", "1 тест тапсыр", "Pass 1 test"),
+        "cards" => T("Повтори 10 карточек", "10 карточканы қайтала", "Review 10 flashcards"),
+        "focus" => T("Учись 25 минут в фокусе", "Фокуста 25 минут оқы", "Study 25 minutes in focus"),
+        _ => T("Все задания дня", "Күннің барлық тапсырмасы", "All daily quests"),
+    };
+    /// <summary>"Урок «Миграции»", "Тест «SQL» — 80%", … in the reader's language.</summary>
+    private string EventText(string kind, string title) => kind switch
+    {
+        "lesson" => T($"Урок «{title}»", $"«{title}» сабағы", $"Lesson “{title}”"),
+        "test" => T($"Тест «{title}»", $"«{title}» тесті", $"Quiz “{title}”"),
+        "assignment" => T($"Задание «{title}»", $"«{title}» тапсырмасы", $"Assignment “{title}”"),
+        "flashcards" => T("Повторение карточек", "Карточкаларды қайталау", "Flashcard review"),
+        "focus" => title.Length > 0 ? T($"Фокус-сессия: {title}", $"Фокус-сессия: {title}", $"Focus session: {title}") : T("Фокус-сессия", "Фокус-сессия", "Focus session"),
+        "quest" => T($"Задание дня: {QuestTitle(title)}", $"Күн тапсырмасы: {QuestTitle(title)}", $"Daily quest: {QuestTitle(title)}"),
+        "achievement" => T($"Достижение «{Achievements.Title(title, l)}»", $"«{Achievements.Title(title, l)}» жетістігі", $"Achievement “{Achievements.Title(title, l)}”"),
+        "league" => T($"1 место в лиге «{NotificationTexts.TierName(int.TryParse(title, out var t) ? t : 0, l)}»", $"«{NotificationTexts.TierName(int.TryParse(title, out var t2) ? t2 : 0, l)}» лигасында 1-орын", $"1st place in the {NotificationTexts.TierName(int.TryParse(title, out var t3) ? t3 : 0, l)} league"),
+        _ => title,
+    };
+
+    /// <summary>XP log with flashcard reviews folded into one row per day.</summary>
+    private List<(string Kind, string Title, int Amount, DateTime At)> Events(int take)
+    {
+        var uid = UserId;
+        var raw = db.XpEvents.Where(x => x.UserId == uid).OrderByDescending(x => x.CreatedAt).Take(500)
+            .Select(x => new { x.Kind, x.Title, x.Amount, x.CreatedAt }).ToList();
+        var cards = raw.Where(x => x.Kind == "flashcards").GroupBy(x => Progression.LocalDay(x.CreatedAt))
+            .Select(g => (Kind: "flashcards", Title: g.Count().ToString(), Amount: g.Sum(x => x.Amount), At: g.Max(x => x.CreatedAt)));
+        return raw.Where(x => x.Kind != "flashcards").Select(x => (x.Kind, x.Title, x.Amount, At: x.CreatedAt))
+            .Concat(cards).OrderByDescending(x => x.At).Take(take).ToList();
+    }
+
+    public override List<Activity> GetRecentActivity() =>
+        Events(5).Select(e => new Activity(KindIcon(e.Kind), EventText(e.Kind, e.Title), Ago(e.At), e.Amount, KindTone(e.Kind))).ToList();
+
+    public override List<XpEvent> GetXpHistory() =>
+        Events(30).Select(e => new XpEvent(EventText(e.Kind, e.Title), KindLabel(e.Kind), e.Amount, Ago(e.At), KindIcon(e.Kind))).ToList();
+
+    /// <summary>Unread first; deadlines within 2 days are turned into notifications when the list is built.</summary>
+    private List<(NotificationEntity N, NotificationTexts.Text Txt)> NotificationRows(int take)
+    {
+        if (UserId is not int uid) return [];
+        foreach (var a in CurrentUser?.Role == "student" ? GetAssignments().Where(a => a.Status is "todo" or "returned" && a.DaysLeft is >= 0 and <= 2) : [])
+            if (!db.Notifications.Any(n => n.UserId == uid && n.RefKey == $"due:{a.Id}"))
+            {
+                db.Notifications.Add(new NotificationEntity { UserId = uid, Kind = "due", RefKey = $"due:{a.Id}", Href = $"/Student/Assignment/{a.Id}",
+                    Args = System.Text.Json.JsonSerializer.Serialize(new { title = a.Title, due = a.Deadline }) });
+                db.SaveChanges();
+            }
+        return db.Notifications.Where(n => n.UserId == uid).OrderByDescending(n => n.CreatedAt).Take(take).ToList()
+            .Select(n => (n, NotificationTexts.Render(n, l))).ToList();
+    }
+
+    public override List<Notification> GetNotifications() =>
+        NotificationRows(6).Select(r => new Notification(r.Txt.Icon, r.Txt.Title, Ago(r.N.CreatedAt), r.N.ReadAt == null, r.Txt.Tone, r.N.Id)).ToList();
+
+    public override List<FeedItem> GetNotificationFeed() =>
+        NotificationRows(200).Select(r =>
+        {
+            var day = Progression.LocalDay(r.N.CreatedAt);
+            var dayKey = day == Progression.Today ? "today" : day == Progression.Today.AddDays(-1) ? "yesterday" : "earlier";
+            return new FeedItem(r.Txt.Category, r.Txt.Icon, r.Txt.Label, r.Txt.Title, r.Txt.Body, Ago(r.N.CreatedAt), r.N.ReadAt == null, dayKey,
+                r.N.Href != null ? r.Txt.Action : null, r.N.Href != null ? $"/Notifications/Open/{r.N.Id}" : null, r.N.Xp, r.N.Id);
+        }).ToList();
+
+    // ------------------------------------------------------------------ achievements, topics, recommendations
+
+    public override List<Achievement> GetAchievements()
+    {
+        if (UserId is not int uid) return [];
+        var metrics = Sync(progression.MetricsAsync(uid));
+        var unlocked = db.UserAchievements.Where(a => a.UserId == uid).ToDictionary(a => a.Key, a => a.UnlockedAt);
+        return Achievements.All.Select(d => new Achievement(d.Emoji, Achievements.Title(d.Key, l), Achievements.Description(d.Key, l),
+            unlocked.ContainsKey(d.Key), Math.Min(metrics.GetValueOrDefault(d.Metric), d.Target), d.Target,
+            unlocked.TryGetValue(d.Key, out var at) ? Ago(at) : null, d.Rarity)).ToList();
+    }
+
+    /// <summary>Share of right answers per question topic, over the latest attempt of every test.</summary>
+    public override List<TopicScore> GetTopicScores()
+    {
+        var uid = UserId;
+        var latest = db.TestAttempts.Where(a => a.UserId == uid && a.FinishedAt != null)
+            .GroupBy(a => a.TestId).Select(g => g.OrderByDescending(a => a.FinishedAt).First()).ToList();
+        var stats = new Dictionary<string, (int Ok, int All)>();
+        foreach (var a in latest)
+        {
+            var qs = db.Questions.Where(q => q.TestId == a.TestId).OrderBy(q => q.Order).Select(q => new { q.Topic, q.Correct }).ToList();
+            var ans = TestStore.ParseAnswers(a.Answers, qs.Count);
+            for (var i = 0; i < qs.Count; i++)
+            {
+                var (ok, all) = stats.GetValueOrDefault(qs[i].Topic);
+                stats[qs[i].Topic] = (ok + (ans[i] == qs[i].Correct ? 1 : 0), all + 1);
+            }
+        }
+        return stats.Select(kv => new TopicScore(kv.Key, kv.Value.Ok * 100 / kv.Value.All)).OrderByDescending(t => t.Score).ToList();
+    }
+
+    public override List<Recommendation> GetRecommendations()
+    {
+        var list = new List<Recommendation>();
+        if (GetTopicScores().Where(t => t.Score < 70).OrderBy(t => t.Score).FirstOrDefault() is { } weak)
+            list.Add(new("target", T($"Повторите тему «{weak.Topic}»", $"«{weak.Topic}» тақырыбын қайталаңыз", $"Review “{weak.Topic}”"),
+                T($"Верных ответов по ней — {weak.Score}%. Перечитайте уроки и пересдайте тест.", $"Бұл тақырып бойынша дұрыс жауап — {weak.Score}%. Сабақтарды қайта оқып, тестті қайта тапсырыңыз.", $"Only {weak.Score}% right on it. Re-read the lessons and retake the test."),
+                T("Слабая тема", "Әлсіз тақырып", "Weak topic"), T("К тестам", "Тесттерге", "Tests"), "/Student/Tests"));
+        if (GetContinueCourse() is { } c && GetCurriculum(c.Id).SelectMany(m => m.Lessons).FirstOrDefault(x => x.Status == "current") is { } next)
+            list.Add(new(next.Type == "test" ? "clipboard-check" : "book-open", T($"Следующий урок: «{next.Title}»", $"Келесі сабақ: «{next.Title}»", $"Next lesson: “{next.Title}”"),
+                T($"Курс «{c.Title}» · {c.Progress}% пройдено.", $"«{c.Title}» курсы · {c.Progress}% өтілді.", $"“{c.Title}” · {c.Progress}% done."),
+                T("Следующий шаг", "Келесі қадам", "Next step"), T("Начать", "Бастау", "Start"), $"/Student/Lesson/{next.Id}"));
+        if (GetDecks().Where(d => d.Due > 0).OrderByDescending(d => d.Due).FirstOrDefault() is { } deck)
+            list.Add(new("layers", T($"{deck.Due} карточек к повторению", $"Қайталауға {deck.Due} карточка", $"{deck.Due} cards due"),
+                T($"Колода «{deck.Title}» — 5 минут, и материал закрепится.", $"«{deck.Title}» колодасы — 5 минут, материал бекиді.", $"Deck “{deck.Title}” — 5 minutes to make it stick."),
+                T("Повторение", "Қайталау", "Review"), T("Повторить", "Қайталау", "Review"), $"/Student/Flashcards?deck={deck.Id}"));
+        if (GetAssignments().Where(a => a.Status is "todo" or "returned" && a.DaysLeft is >= 0 and <= 5).OrderBy(a => a.DaysLeft).FirstOrDefault() is { } due)
+            list.Add(new("alarm-clock", T($"Сдайте «{due.Title}»", $"«{due.Title}» тапсырыңыз", $"Hand in “{due.Title}”"),
+                T($"Срок — {due.Deadline}.", $"Мерзімі — {due.Deadline}.", $"Due {due.Deadline}."),
+                T("Дедлайн", "Мерзім", "Deadline"), T("Сдать", "Тапсыру", "Submit"), $"/Student/Assignment/{due.Id}"));
+        if (list.Count == 0)
+            list.Add(new("compass", T("Выберите первый курс", "Алғашқы курсты таңдаңыз", "Pick your first course"),
+                T("Запишитесь на курс — здесь появятся персональные советы.", "Курсқа жазылыңыз — мұнда жеке кеңестер шығады.", "Enroll in a course and personal tips will appear here."),
+                T("Старт", "Бастау", "Start"), T("Каталог", "Каталог", "Catalog"), "/Student/Courses"));
+        return list.Take(3).ToList();
+    }
+
+    // ------------------------------------------------------------------ charts
+
+    private string[] DayNames => l.Current switch
+    {
+        "kk" => ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс"],
+        "en" => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        _ => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+    };
+
+    public override ChartSpec GetWeeklyActivity()
+    {
+        var daily = Snap?.Daily ?? [];
+        var start = Progression.WeekStart;
+        return new("bar", DayNames, [new(T("XP за день", "Күндік XP", "XP per day"), Enumerable.Range(0, 7).Select(i => daily.GetValueOrDefault(start.AddDays(i))).ToArray())], Suffix: " XP");
+    }
+
+    public override ChartSpec GetXpByWeek()
+    {
+        var daily = Snap?.Daily ?? [];
+        var starts = Enumerable.Range(0, 8).Select(i => Progression.WeekStart.AddDays(-7 * (7 - i))).ToList();
+        return new("line", starts.Select(s => s.ToString("dd.MM")).ToArray(),
+            [new("XP", starts.Select(s => daily.Where(kv => kv.Key >= s && kv.Key < s.AddDays(7)).Sum(kv => kv.Value)).ToArray())]);
+    }
+
+    public override ChartSpec GetTestPerformance()
+    {
+        var uid = UserId;
+        var from = DateTime.UtcNow.AddMonths(-6);
+        var rows = db.TestAttempts.Where(a => a.FinishedAt > from).Select(a => new { a.UserId, a.Score, a.FinishedAt }).ToList();
+        var months = Enumerable.Range(0, 6).Select(i => DateTime.Today.AddMonths(i - 5)).Select(d => new DateTime(d.Year, d.Month, 1)).ToList();
+        int Avg(IEnumerable<int> s) => s.Any() ? (int)s.Average() : 0;
+        var culture = new System.Globalization.CultureInfo(l.Current switch { "kk" => "kk-KZ", "en" => "en-US", _ => "ru-RU" });
+        return new("line", months.Select(m => culture.DateTimeFormat.GetAbbreviatedMonthName(m.Month)).ToArray(),
+        [
+            new(T("Мой балл", "Менің балым", "My score"), months.Select(m => Avg(rows.Where(r => r.UserId == uid && r.FinishedAt!.Value.ToLocalTime() is var t && t.Year == m.Year && t.Month == m.Month).Select(r => r.Score))).ToArray()),
+            new(T("Средний по платформе", "Платформа бойынша орташа", "Platform average"), months.Select(m => Avg(rows.Where(r => r.FinishedAt!.Value.ToLocalTime() is var t && t.Year == m.Year && t.Month == m.Month).Select(r => r.Score))).ToArray(), "teal"),
+        ], Suffix: "%");
+    }
+
+    /// <summary>18 weeks × 7 days ending with the current week; level 0–4 by XP that day.</summary>
+    public override int[] GetActivityHeatmap()
+    {
+        var daily = Snap?.Daily ?? [];
+        var start = Progression.WeekStart.AddDays(-7 * 17);
+        return Enumerable.Range(0, 18 * 7).Select(i => daily.GetValueOrDefault(start.AddDays(i)) switch
+        {
+            0 => 0, < 40 => 1, < 100 => 2, < 200 => 3, _ => 4,
+        }).ToArray();
+    }
+
+    // ------------------------------------------------------------------ league
+
+    /// <summary>Tier of the signed-in student (0 = Bronze); see <see cref="Progression.SettleLeagueAsync"/>.</summary>
+    public int MyTier => UserId is int id ? Sync(progression.TiersAsync()).GetValueOrDefault(id) : 0;
+
+    /// <summary>This week's XP among active students of my tier; Change = places won since yesterday.</summary>
+    public override List<LeagueRow> GetLeague()
+    {
+        var uid = UserId;
+        var tiers = Sync(progression.TiersAsync());
+        var tier = uid is int id ? tiers.GetValueOrDefault(id) : 0;
+        var weekStart = Progression.DayStartUtc(Progression.WeekStart);
+        var todayStart = Progression.DayStartUtc(Progression.Today);
+        var rows = db.XpEvents.Where(x => x.CreatedAt >= weekStart && x.User.Role == "student" && x.User.Status == "active")
+            .GroupBy(x => new { x.UserId, x.User.FirstName, x.User.LastName, x.User.Group })
+            .Select(g => new { g.Key.UserId, Name = g.Key.FirstName + " " + g.Key.LastName, g.Key.Group, Xp = g.Sum(x => x.Amount), Before = g.Where(x => x.CreatedAt < todayStart).Sum(x => x.Amount) })
+            .ToList()
+            .Where(r => tiers.GetValueOrDefault(r.UserId) == tier).ToList();
+        if (uid is int me && rows.All(r => r.UserId != me) && CurrentUser is { Role: "student" } u)
+            rows.Add(new { UserId = me, Name = $"{u.FirstName} {u.LastName}", u.Group, Xp = 0, Before = 0 });
+
+        var yesterday = rows.OrderByDescending(r => r.Before).ThenBy(r => r.Name).Select((r, i) => (r.UserId, Rank: i + 1)).ToDictionary(x => x.UserId, x => x.Rank);
+        return rows.OrderByDescending(r => r.Xp).ThenBy(r => r.Name).Take(50)
+            .Select((r, i) => new LeagueRow(i + 1, r.Name.Trim(), r.Group ?? "—", r.Xp, yesterday[r.UserId] - (i + 1), r.UserId == uid))
+            .ToList();
+    }
+
+    // ------------------------------------------------------------------ flashcards
+
+    public override List<Deck> GetDecks()
+    {
+        var uid = UserId;
+        var now = DateTime.UtcNow;
+        return db.Decks.Where(d => d.OwnerId == uid || (d.CourseId != null && d.Course!.Status == "published" && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == d.CourseId)))
+            .OrderBy(d => d.OwnerId == null ? 0 : 1).ThenBy(d => d.Id)
+            .Select(d => new
+            {
+                d.Id, d.Title, d.Icon, Course = d.Course != null ? d.Course.Title : null, Personal = d.OwnerId != null,
+                Total = d.Cards.Count,
+                Learned = db.CardReviews.Count(r => r.UserId == uid && r.Card.DeckId == d.Id && r.Box >= 3),
+                Due = d.Cards.Count(c => !db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id) || db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id && r.DueAt <= now)),
+            }).ToList()
+            .Select(d => new Deck(d.Id, d.Title, d.Course ?? T("Мои карточки", "Менің карточкаларым", "My cards"), d.Total, d.Learned, d.Due, d.Icon, d.Personal))
+            .ToList();
+    }
+
+    /// <summary>Cards due now (new ones included), in deck order.</summary>
+    public override List<Flashcard> GetFlashcards(int deckId)
+    {
+        var uid = UserId;
+        var now = DateTime.UtcNow;
+        return db.Flashcards.Where(c => c.DeckId == deckId && (!db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id) || db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id && r.DueAt <= now)))
+            .OrderBy(c => c.Id).ToList()
+            .Select(c => new Flashcard(c.Front, c.Back, c.Topic, c.Code, c.Id)).ToList();
+    }
+
+    // ------------------------------------------------------------------ calendar, quests, shop
+
+    public override List<CalendarEvent> GetCalendar() => GetCalendar(DateTime.Today.Year, DateTime.Today.Month);
+
+    /// <summary>Assignment deadlines of the month (tests and lessons have no dates).</summary>
+    public override List<CalendarEvent> GetCalendar(int year, int month)
+    {
+        var uid = UserId;
+        var rows = db.Assignments.Where(a => a.Course.Status == "published" && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == a.CourseId))
+            .Select(a => new { a, Course = a.Course.Title, Enrolled = db.Enrollments.Where(e => e.UserId == uid && e.CourseId == a.CourseId).Select(e => (DateTime?)e.EnrolledAt).FirstOrDefault() })
+            .ToList();
+        return rows.Select(r => (r, Due: AssignmentDue(r.a, r.Enrolled)?.ToLocalTime()))
+            .Where(x => x.Due is { } d && d.Year == year && d.Month == month)
+            .OrderBy(x => x.Due)
+            .Select(x => new CalendarEvent(x.Due!.Value.Day, x.Due.Value.ToString("HH:mm"), "assignment", x.r.a.Title, x.r.Course, $"/Student/Assignment/{x.r.a.Id}"))
+            .ToList();
+    }
+
+    public override List<Quest> GetDailyQuests()
+    {
+        if (UserId is not int uid) return [];
+        return Sync(progression.QuestsAsync(uid)).Select(q => new Quest(q.Icon, QuestTitle(q.Key), q.Key switch
+        {
+            "test" => T("Любой тест по вашим курсам на проходной балл", "Курстарыңыз бойынша кез келген тест өту балымен", "Any test in your courses, passed"),
+            "cards" => T("Интервальное повторение", "Аралықты қайталау", "Spaced repetition"),
+            _ => T("Одна сессия Pomodoro", "Бір Pomodoro сессиясы", "One Pomodoro session"),
+        }, q.Done, q.Goal, q.Xp)).ToList();
+    }
+
+    public override List<ShopItem> GetShop()
+    {
+        var uid = UserId;
+        var owned = db.Purchases.Where(p => p.UserId == uid).Select(p => new { p.ItemKey, p.Equipped }).ToList();
+        var freezesLeft = Snap?.FreezesLeft ?? 0;
+        string Pick(string[] t) => T(t[0], t[1], t[2]);
+        return Progression.Shop.Select(s =>
+        {
+            var mine = owned.Where(o => o.ItemKey == s.Key).ToList();
+            var count = s.Key == "freeze" ? freezesLeft : mine.Count;
+            var state = s.Kind == "boost" ? (s.Key == "booster" && Snap?.BoosterActive == true ? "equipped" : "buy")
+                : mine.Any(o => o.Equipped) ? "equipped" : mine.Count > 0 ? "owned" : "buy";
+            return new ShopItem(s.Icon, s.Kind, Pick(s.Title), Pick(s.Text), s.Price, state, s.Tone, s.Key, count);
+        }).ToList();
+    }
 
     // ------------------------------------------------------------------ admin
 

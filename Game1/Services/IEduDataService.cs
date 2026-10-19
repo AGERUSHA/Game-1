@@ -51,6 +51,8 @@ public interface IEduDataService
     List<Deck> GetDecks();
     List<Flashcard> GetFlashcards(int deckId);
     List<CalendarEvent> GetCalendar();
+    /// <summary>Deadlines and other dated events of one month.</summary>
+    List<CalendarEvent> GetCalendar(int year, int month);
     List<Quest> GetDailyQuests();
     List<ShopItem> GetShop();
 

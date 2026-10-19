@@ -397,7 +397,43 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
 .sd-result tr:hover td { background: var(--gsoft); }
 @media (max-width: 960px) { .sd-layout { grid-template-columns: 1fr; } .sd-board { position: static; } }
 
+/* ---------------------------------------------------------------- CSS greenhouse */
+.grd { max-width: 1000px; margin: 0 auto; }
+.grd-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.grd-board-wrap { padding: 16px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--sh-md); }
+.grd-board { position: relative; aspect-ratio: 1 / 1; border-radius: var(--r); overflow: hidden;
+  background: linear-gradient(#F8FAFC 0 0) padding-box, linear-gradient(180deg, #E0F2FE, #DCFCE7); border: 2px dashed color-mix(in srgb, var(--ga) 45%, transparent); }
+[data-theme="dark"] .grd-board { background: linear-gradient(180deg, #0F172A, #0B2C21); }
+/* Greenhouse glass bars, purely decorative */
+.grd-board::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(33.333% - 1px), rgba(125, 211, 252, .45) calc(33.333% - 1px) 33.333%); }
+.grd-slots, .grd-garden { position: absolute; inset: 0; }
+.grd-slots i { position: absolute; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--ga) 60%, transparent); background: color-mix(in srgb, var(--ga) 12%, transparent); }
+.grd-ghost { visibility: hidden; pointer-events: none; }
+.pot { width: 84px; height: 84px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(160deg, #FFF7ED, #FED7AA); border: 2px solid #FDBA74; box-shadow: var(--sh-sm); transition: outline-color .2s, box-shadow .2s; outline: 3px solid transparent; }
+[data-theme="dark"] .pot { background: linear-gradient(160deg, #3B2A1A, #7C4A21); border-color: #B45309; }
+.pot .plant { font-size: 30px; line-height: 1; }
+.pot b { font: 600 10.5px var(--font-mono); color: var(--text-2); }
+.pot.placed { outline-color: #16A34A; box-shadow: 0 0 0 6px rgba(22, 163, 74, .18); }
+.grd-hint-line { margin-top: 12px; font-size: 13.5px; color: var(--text-2); }
+.grd-hint-line code { font-family: var(--font-mono); background: var(--gsoft); color: var(--gink); padding: 1px 6px; border-radius: 6px; }
+.grd-side { padding: 20px; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--sh-md); }
+.grd-side .g-task { margin-bottom: 6px; }
+.grd-editor { margin-top: 16px; border-radius: var(--r); overflow: hidden; background: #1E1736; border: 1px solid #2C2450; }
+.grd-editor:focus-within { border-color: var(--ga2); box-shadow: 0 0 0 4px var(--gsoft); }
+.grd-css { padding: 10px 14px 12px; font: 14px/1.7 var(--font-mono); }
+.grd-sel { display: block; color: #C792EA; font-weight: 700; }
+.grd-css textarea { width: 100%; border: 0; outline: 0; resize: vertical; background: transparent; color: #E9E3FF;
+  font: 14px/1.7 var(--font-mono); padding: 2px 0 2px 18px; }
+.grd-css textarea::placeholder { color: #6E6592; }
+.grd-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
+.grd-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.grd-done { margin-top: 14px; padding: 12px 14px; border-radius: var(--r); background: var(--success-bg); color: var(--success-ink); font-size: 14px; }
+.grd-done code { font-family: var(--font-mono); }
+@media (max-width: 860px) { .grd-layout { grid-template-columns: 1fr; } .grd-board { aspect-ratio: 4 / 3; } .pot { width: 68px; height: 68px; } .pot .plant { font-size: 24px; } }
+
 /* Code must show real characters: no font ligatures (== stays two signs) */
-.g-code, .pz-code, .sd-editor textarea, .sd-result, .rx-input, .rx-cols code, .kt, .question-code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.g-code, .pz-code, .sd-editor textarea, .sd-result, .rx-input, .rx-cols code, .kt, .question-code, .grd-css { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 .blitz-card .g-tag { align-self: flex-start; }
 .rx-input input:focus, .rx-input input:focus-visible { outline: none; box-shadow: none; }

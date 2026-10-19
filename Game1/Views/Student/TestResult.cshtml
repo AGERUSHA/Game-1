@@ -1,8 +1,10 @@
+@inject IEduDataService Data
 @model List<Question>
 @{
     var test = (TestItem)ViewData["Test"]!;
     var answers = (List<int>)ViewData["Answers"]!;
     var seconds = (int)ViewData["Seconds"]!;
+    var attemptId = (int)ViewData["AttemptId"]!;
     ViewData["Title"] = L.T("Результат теста", "Тест нәтижесі", "Test result");
     ViewData["Nav"] = "tests";
 
@@ -53,7 +55,7 @@
         </div>
     </div>
     <div class="result-side">
-        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Owl" model="8" /></div>
+        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Owl" model="Data.GetStudent().Level" /></div>
         @Html.Ring(pct, 150, 12, null, passed ? null : "ring-warn")
     </div>
 </section>
@@ -129,6 +131,10 @@
                             </p>
                             <div class="flex gap-2 wrap mt-3">
                                 <a class="btn btn-secondary btn-sm" href="/Student/Ai">@Html.Icon("message-circle", "icon-sm") @L.T("Объяснить подробнее", "Толығырақ түсіндіру", "Explain more")</a>
+                                <form method="post" asp-action="AddCardFromQuestion">
+                                    <input type="hidden" name="attemptId" value="@attemptId" /><input type="hidden" name="index" value="@i" />
+                                    <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("layers", "icon-sm") @L.T("В карточки", "Карточкаға", "To flashcards")</button>
+                                </form>
                             </div>
                         </div>
                     }

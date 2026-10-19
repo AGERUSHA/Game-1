@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Game1.Services;
 
 /// <summary>Student actions on course content: enrol, complete lessons, rate, bookmark materials.</summary>
-public class CourseStore(AppDbContext db)
+public class CourseStore(AppDbContext db, Progression progression, Notifier notifier)
 {
     /// <summary>Joins a published course (no-op if already enrolled).</summary>
     public async Task<bool> EnrollAsync(int userId, int courseId)
@@ -24,13 +24,23 @@ public class CourseStore(AppDbContext db)
         db.Enrollments.Where(e => e.UserId == userId && e.CourseId == courseId)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.LastActivityAt, DateTime.UtcNow));
 
-    /// <summary>Marks the lesson done. The caller has checked that the lesson is open for this student.</summary>
+    /// <summary>Marks the lesson done (+XP once). The caller has checked that the lesson is open for this student.</summary>
     public async Task CompleteLessonAsync(int userId, int lessonId, int courseId)
     {
         if (!await db.LessonCompletions.AnyAsync(c => c.UserId == userId && c.LessonId == lessonId))
         {
             db.LessonCompletions.Add(new LessonCompletion { UserId = userId, LessonId = lessonId });
             await db.SaveChangesAsync();
+            var title = await db.Lessons.Where(l => l.Id == lessonId).Select(l => l.Title).FirstOrDefaultAsync() ?? "";
+            await progression.AwardAsync(userId, Progression.LessonXp, "lesson", title, $"lesson:{lessonId}");
+
+            var total = await db.Lessons.CountAsync(l => l.Module.CourseId == courseId);
+            var done = await db.LessonCompletions.CountAsync(c => c.UserId == userId && c.Lesson.Module.CourseId == courseId);
+            if (total > 0 && done >= total)
+            {
+                var course = await db.Courses.Where(c => c.Id == courseId).Select(c => c.Title).FirstAsync();
+                await notifier.NotifyAsync(userId, "course_done", new { title = course }, $"/Student/Certificate/{courseId}", $"course_done:{courseId}");
+            }
         }
         await TouchAsync(userId, courseId);
     }

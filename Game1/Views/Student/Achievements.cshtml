@@ -3,6 +3,9 @@
     ViewData["Title"] = L.T("Достижения", "Жетістіктер", "Achievements");
     ViewData["Nav"] = "achievements";
     var unlocked = Model.Count(a => a.Unlocked);
+    // Closest locked badge by share of progress
+    var next = Model.Where(a => !a.Unlocked).OrderByDescending(a => (double)a.Progress / a.Target).FirstOrDefault();
+    var bonusXp = Model.Where(a => a.Unlocked).Sum(a => Achievements.Bonus(a.Rarity));
     string Rarity(string r) => r switch
     {
         "rare" => L.T("Редкое", "Сирек", "Rare"),
@@ -22,15 +25,18 @@
 
 <section class="card card-lg card-soft mb-6">
     <div class="flex items-center gap-6 wrap">
-        @Html.Ring(unlocked * 100 / Model.Count, 110, 10, $"{unlocked}/{Model.Count}")
+        @Html.Ring(Model.Count == 0 ? 0 : unlocked * 100 / Model.Count, 110, 10, $"{unlocked}/{Model.Count}")
         <div class="grow">
             <h2>@L.T("Открыто", "Ашылды", "Unlocked") @unlocked @L.T("из", "/", "of") @Model.Count</h2>
-            <p class="muted mt-1">@L.T("Следующее достижение — «Снайпер»: наберите 100% в любом тесте.", "Келесі жетістік — «Мерген»: кез келген тестте 100% жинаңыз.", "Next up — “Sharpshooter”: score 100% on any quiz.")</p>
+            @if (next != null)
+            {
+                <p class="muted mt-1">@L.T($"Ближе всего — «{next.Title}»: {next.Description.ToLower()} ({next.Progress}/{next.Target}).", $"Ең жақыны — «{next.Title}»: {next.Description.ToLower()} ({next.Progress}/{next.Target}).", $"Closest — “{next.Title}”: {next.Description.ToLower()} ({next.Progress}/{next.Target}).")</p>
+            }
         </div>
         <div class="flex gap-3 wrap">
-            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value" style="font-size:22px">2</div><div class="text-xs subtle">@L.T("редких", "сирек", "rare")</div></div>
-            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value" style="font-size:22px">1</div><div class="text-xs subtle">@L.T("эпических", "эпикалық", "epic")</div></div>
-            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value c-primary" style="font-size:22px">+420</div><div class="text-xs subtle">XP</div></div>
+            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value" style="font-size:22px">@Model.Count(a => a.Unlocked && a.Rarity == "rare")</div><div class="text-xs subtle">@L.T("редких", "сирек", "rare")</div></div>
+            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value" style="font-size:22px">@Model.Count(a => a.Unlocked && a.Rarity is "epic" or "legendary")</div><div class="text-xs subtle">@L.T("эпических", "эпикалық", "epic")</div></div>
+            <div class="card text-center" style="padding:14px 20px;box-shadow:none"><div class="stat-value c-primary" style="font-size:22px">+@bonusXp</div><div class="text-xs subtle">XP</div></div>
         </div>
     </div>
 </section>

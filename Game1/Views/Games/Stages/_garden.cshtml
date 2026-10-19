@@ -1,0 +1,79 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("pencil-line", L.T("Пишите CSS в редакторе — горшки Уха едут на новые места сразу, пока вы печатаете.", "Редакторда CSS жазыңыз — Ух құмыралары сіз тере салысымен жаңа орынға жылжиды.", "Type CSS in the editor — Hoot's pots move to their new places as you type.")),
+        ("target", L.T("Уровень пройден, когда каждый горшок встал ровно на свой светлый след.", "Әр құмыра өзінің ашық ізіне дәл тұрғанда деңгей өтеді.", "A level is solved when every pot sits exactly on its pale footprint.")),
+        ("star", L.T("3 звезды — если уложились в число свойств «по норме», без подсказки.", "3 жұлдыз — «нормадағы» қасиет санына сыйсаңыз, кеңессіз.", "3 stars if you match the par number of properties without a hint.")),
+        ("sprout", L.T("10 уровней: сначала flexbox, потом grid.", "10 деңгей: алдымен flexbox, сосын grid.", "10 levels: flexbox first, then grid.")),
+    };
+    ViewData["Options"] = new (string, string, string)[]
+    {
+        ("start", "auto", L.T("Продолжить", "Жалғастыру", "Continue")),
+        ("start", "flex", L.T("С flexbox", "Flexbox-тан", "From flexbox")),
+        ("start", "grid", L.T("С grid", "Grid-тен", "From grid")),
+    };
+    ViewData["OptionTitles"] = new Dictionary<string, string> { ["start"] = L.T("Начать", "Бастау", "Start at") };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="grd" data-game-stage hidden>
+    <div class="rx-levels" data-grd-levels></div>
+
+    <div class="grd-layout">
+        <div class="grd-board-wrap">
+            <div class="grd-board" data-grd-board>
+                <div class="grd-slots" data-grd-slots></div>
+                <div class="grd-garden" data-grd-garden></div>
+                <div class="grd-garden grd-ghost" data-grd-ghost aria-hidden="true"></div>
+            </div>
+            <p class="grd-hint-line" data-grd-hint hidden></p>
+        </div>
+
+        <div class="grd-side">
+            <span class="g-tag" data-grd-kind></span>
+            <h2 class="g-task mt-2" data-grd-title></h2>
+            <p class="text-sm muted" data-grd-desc></p>
+
+            <div class="grd-editor">
+                <div class="g-code-bar"><i></i><i></i><i></i> <span data-grd-file>garden.css</span></div>
+                <div class="grd-css">
+                    <span class="grd-sel" data-grd-sel></span>
+                    <textarea data-grd-input rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="CSS"></textarea>
+                    <span class="grd-sel">}</span>
+                </div>
+            </div>
+            <div class="grd-meta">
+                <span data-grd-par></span>
+                <span data-grd-count></span>
+            </div>
+
+            <div class="grd-actions">
+                <button class="btn btn-outline btn-sm" type="button" data-grd-hint-btn>@Html.Icon("lightbulb", "icon-sm") @L.T("Подсказка", "Кеңес", "Hint")</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-grd-give>@L.T("Показать решение", "Шешімді көрсету", "Show solution")</button>
+            </div>
+
+            <div class="grd-done" data-grd-done hidden></div>
+            <button class="btn btn-primary btn-sm mt-3" type="button" data-grd-next hidden>@L.T("Следующий уровень", "Келесі деңгей", "Next level") @Html.Icon("arrow-right", "icon-sm")</button>
+        </div>
+    </div>
+</section>
+
+<script>
+    window.GRD_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        level = L.T("Уровень", "Деңгей", "Level"),
+        par = L.T("Норма: {n} свойств", "Норма: {n} қасиет", "Par: {n} properties"),
+        used = L.T("У вас: {n}", "Сізде: {n}", "Yours: {n}"),
+        container = L.T("Оранжерея", "Жылыжай", "Greenhouse"),
+        pot = L.T("Горшок", "Құмыра", "Pot"),
+        flex = "Flexbox",
+        grid = "CSS Grid",
+        solved = L.T("Растения на местах! {s}", "Өсімдіктер орнында! {s}", "Plants in place! {s}"),
+        allDone = L.T("Оранжерея расцвела!", "Жылыжай гүлдеді!", "The greenhouse is in bloom!"),
+        given = L.T("Решение: {r}", "Шешім: {r}", "Solution: {r}"),
+        hintShown = L.T("Нужные свойства: {h}", "Қажет қасиеттер: {h}", "Properties you need: {h}"),
+        solvedCount = L.T("Пройдено", "Өтілді", "Solved"),
+        stars = L.T("Звёзды", "Жұлдыздар", "Stars"),
+        cheer = L.T("Ух доволен — всё ровно!", "Ух риза — бәрі тегіс!", "Hoot is pleased — all lined up!"),
+    }));
+</script>

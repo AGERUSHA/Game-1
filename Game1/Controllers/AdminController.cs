@@ -12,7 +12,7 @@ namespace Game1.Controllers;
 /// <summary>Admin area. Users are managed in SQL Server; the rest is still demo UI.</summary>
 [Authorize(Roles = "admin")]
 public class AdminController(IEduDataService data, AppDbContext db, IPasswordHasher<User> hasher, LangService L,
-    EmailSender emailSender, AssignmentStore assignments, ILogger<AdminController> log) : Controller
+    EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log) : Controller
 {
     private static readonly string[] AllowedRoles = ["student", "teacher", "admin"];
 
@@ -80,6 +80,7 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
         if (user.Status != "pending") return Flash(L.T("Пользователь не ждёт одобрения.", "Пайдаланушы мақұлдауды күтпейді.", "This user isn't waiting for approval."), error: true);
         user.Status = "active";
         await db.SaveChangesAsync();
+        await notifier.NotifyAsync(user.Id, "approved", new { }, "/Teacher/Courses", "approved");
 
         var login = Url.Action("Login", "Account", null, Request.Scheme)!;
         var hello = $"{L.T("Здравствуйте", "Сәлеметсіз бе", "Hello")}, {user.FirstName}!";

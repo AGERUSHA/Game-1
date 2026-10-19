@@ -26,6 +26,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SubmissionEntity> Submissions => Set<SubmissionEntity>();
     public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
 
+    // Gamification, notifications, study tools.
+    public DbSet<XpEventEntity> XpEvents => Set<XpEventEntity>();
+    public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+    public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
+    public DbSet<DeckEntity> Decks => Set<DeckEntity>();
+    public DbSet<FlashcardEntity> Flashcards => Set<FlashcardEntity>();
+    public DbSet<CardReview> CardReviews => Set<CardReview>();
+    public DbSet<FocusSession> FocusSessions => Set<FocusSession>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+    public DbSet<AiMessage> AiMessages => Set<AiMessage>();
+    public DbSet<LeagueResult> LeagueResults => Set<LeagueResult>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>().HasIndex(u => u.Email).IsUnique();
@@ -66,5 +78,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<SubmissionEntity>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<SubmissionEntity>().HasOne(x => x.Assignment).WithMany().OnDelete(DeleteBehavior.NoAction);
         b.Entity<SubmissionEntity>().HasIndex(x => new { x.AssignmentId, x.UserId }).IsUnique();
+
+        b.Entity<XpEventEntity>().ToTable("XpEvents");
+        b.Entity<XpEventEntity>().HasIndex(x => new { x.UserId, x.RefKey }).IsUnique();
+        b.Entity<XpEventEntity>().HasIndex(x => x.CreatedAt);
+        b.Entity<NotificationEntity>().ToTable("Notifications");
+        b.Entity<NotificationEntity>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        b.Entity<UserAchievement>().HasIndex(x => new { x.UserId, x.Key }).IsUnique();
+        b.Entity<DeckEntity>().ToTable("Decks");
+        b.Entity<DeckEntity>().HasOne(d => d.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FlashcardEntity>().ToTable("Flashcards");
+        b.Entity<CardReview>().HasIndex(x => new { x.UserId, x.CardId }).IsUnique();
+        b.Entity<CardReview>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CardReview>().HasOne(x => x.Card).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<AiMessage>().HasIndex(x => new { x.UserId, x.CreatedAt });
+        b.Entity<LeagueResult>().HasIndex(x => new { x.UserId, x.WeekStart }).IsUnique();
+        b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
     }
 }

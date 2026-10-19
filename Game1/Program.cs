@@ -40,6 +40,10 @@ builder.Services.AddScoped<IEduDataService, SqlEduDataService>();
 builder.Services.AddScoped<CourseStore>();
 // Tests (answers checked on the server) and assignment hand-in (files in App_Data, not wwwroot).
 builder.Services.AddScoped<TestStore>();
+// XP / levels / achievements / quests / shop, notifications, flashcards and focus sessions.
+builder.Services.AddScoped<Notifier>();
+builder.Services.AddScoped<Progression>();
+builder.Services.AddScoped<StudyStore>();
 builder.Services.AddScoped<AssignmentStore>();
 
 // Game zone catalog (hub cards, game of the day).
@@ -139,6 +143,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     CourseSeed.Run(db);   // demo catalog on an empty database
     TestSeed.Run(db);     // quizzes and assignments for the demo test / assignment lessons
+    DeckSeed.Run(db);     // flashcard decks for the demo courses
 
     // Admin credentials come from user-secrets / environment (SeedAdmin:Email, SeedAdmin:Password),
     // never from source code.

@@ -2,7 +2,14 @@
 @{
     ViewData["Title"] = L.T("Фокус-режим", "Фокус-режим", "Focus mode");
     ViewData["Nav"] = "focus";
-    var week = new[] { ("Пн", 50), ("Вт", 75), ("Ср", 25), ("Чт", 100), ("Пт", 75), ("Сб", 25), ("Вс", 0) };
+    // This week's finished focus blocks (newest first), from the FocusSessions table.
+    var sessions = (List<FocusSession>)ViewData["Sessions"]!;
+    var weekStart = Progression.WeekStart;
+    var perDay = Enumerable.Range(0, 7).Select(i => sessions.Where(f => Progression.LocalDay(f.CreatedAt) == weekStart.AddDays(i)).Sum(f => f.Minutes)).ToArray();
+    var maxDay = Math.Max(1, perDay.Max());
+    var bestDay = perDay.Max() > 0 ? Array.IndexOf(perDay, perDay.Max()) : -1;
+    var weekHours = perDay.Sum() / 60.0;
+    var today = sessions.Where(f => Progression.LocalDay(f.CreatedAt) == Progression.Today).ToList();
     var dayNames = L.Current switch { "kk" => new[] { "Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс" }, "en" => new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }, _ => new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" } };
     var presets = new[] { ("25/5", L.T("Стандарт", "Стандарт", "Classic")), ("50/10", L.T("Глубокий", "Терең", "Deep")), ("15/3", L.T("Спринт", "Спринт", "Sprint")) };
 }
@@ -12,7 +19,7 @@
         <h1>@L.T("Фокус-режим", "Фокус-режим", "Focus mode")</h1>
         <p>@L.T("Помодоро: учитесь блоками без отвлечений, отдыхайте между ними. Таймер работает и в шапке сайта.", "Помодоро: алаңдамай блоктармен оқыңыз. Таймер сайт тақырыбында да жұмыс істейді.", "Pomodoro: study in distraction-free blocks with short breaks. The timer also runs in the top bar.")</p>
     </div>
-    <span class="xp-chip">@Html.Icon("zap", "icon-sm") +25 XP @L.T("за полный цикл", "толық цикл үшін", "per full cycle")</span>
+    <span class="xp-chip">@Html.Icon("zap", "icon-sm") +1 XP @L.T("за минуту фокуса", "фокустың әр минуты үшін", "per focus minute")</span>
 </div>
 
 <div class="grid cols-main-side" style="align-items:start">
@@ -25,13 +32,13 @@
         <div class="focus-body">
             <div class="focus-owl is-focus" data-owl aria-hidden="true">
                 <span class="owl-bubble above">@L.T("Тишина в эфире! Я рядом 🎧", "Эфирде тыныштық! Мен қасыңдамын 🎧", "Quiet time! I'm right here 🎧")</span>
-                <partial name="_Owl" model="8" />
+                <partial name="_Owl" model="Model.GetStudent().Level" />
             </div>
             <div class="focus-ring" data-pomo-bar role="timer" aria-live="off">
                 <div class="focus-ring-inner">
                     <span class="badge badge-primary" data-pomo-mode>@L.T("Фокус", "Фокус", "Focus")</span>
                     <span class="focus-time tabular" data-pomo-time>25:00</span>
-                    <small class="subtle">@L.T("блок", "блок", "block") 1 / 4</small>
+                    <small class="subtle">@L.T("сегодня блоков", "бүгінгі блоктар", "blocks today"): @today.Count</small>
                 </div>
             </div>
         </div>
@@ -52,20 +59,26 @@
 
     <aside class="col gap-6">
         <section class="card">
-            <div class="flex items-center justify-between"><div class="card-title">@L.T("Неделя в фокусе", "Аптадағы фокус", "Focus this week")</div><span class="badge badge-success">+18%</span></div>
-            <div class="focus-total"><b>6.5</b> @L.T("ч чистого фокуса", "сағ таза фокус", "h of deep focus")</div>
+            <div class="flex items-center justify-between"><div class="card-title">@L.T("Неделя в фокусе", "Аптадағы фокус", "Focus this week")</div><span class="badge badge-primary">@sessions.Count @L.T("блоков", "блок", "blocks")</span></div>
+            <div class="focus-total"><b>@weekHours.ToString("0.#")</b> @L.T("ч чистого фокуса", "сағ таза фокус", "h of deep focus")</div>
             <div class="mini-bars" aria-hidden="true">
-                @for (var d = 0; d < week.Length; d++)
+                @for (var d = 0; d < 7; d++)
                 {
-                    <div class="mini-bar @(d == 3 ? "is-best" : "")"><i style="height:@(Math.Max(6, week[d].Item2))%"></i><small>@dayNames[d]</small></div>
+                    <div class="mini-bar @(d == bestDay ? "is-best" : "")" title="@perDay[d] @L.T("мин", "мин", "min")"><i style="height:@(Math.Max(6, perDay[d] * 100 / maxDay))%"></i><small>@dayNames[d]</small></div>
                 }
             </div>
         </section>
         <section class="card">
             <div class="card-title mb-3">@L.T("Сегодня", "Бүгін", "Today")</div>
             <div class="list">
-                <div class="list-item"><span class="ibox ibox-sm ibox-success">@Html.Icon("check")</span><div class="grow"><div class="list-title">@L.T("Индексы PostgreSQL", "PostgreSQL индекстері", "PostgreSQL indexes")</div><div class="list-meta">2 × 25 @L.T("мин", "мин", "min") · 09:10</div></div><span class="xp-chip">+25</span></div>
-                <div class="list-item"><span class="ibox ibox-sm ibox-success">@Html.Icon("check")</span><div class="grow"><div class="list-title">@L.T("Лабораторная №4", "№4 зертханалық", "Lab 4")</div><div class="list-meta">50 @L.T("мин", "мин", "min") · 11:30</div></div><span class="xp-chip">+25</span></div>
+                @foreach (var f in today)
+                {
+                    <div class="list-item"><span class="ibox ibox-sm ibox-success">@Html.Icon("check")</span><div class="grow"><div class="list-title">@(f.Task.Length > 0 ? f.Task : L.T("Фокус-сессия", "Фокус-сессия", "Focus session"))</div><div class="list-meta">@f.Minutes @L.T("мин", "мин", "min") · @f.CreatedAt.ToLocalTime().ToString("HH:mm")</div></div></div>
+                }
+                @if (today.Count == 0)
+                {
+                    <p class="text-sm subtle">@L.T("Сегодня ещё не было фокус-блоков. Запустите таймер — блок засчитается, когда время выйдет.", "Бүгін әлі фокус-блок болған жоқ. Таймерді қосыңыз — уақыт біткенде блок есептеледі.", "No focus blocks yet today. Start the timer — the block counts when time runs out.")</p>
+                }
             </div>
         </section>
         <section class="card card-soft text-sm">

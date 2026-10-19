@@ -38,7 +38,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         Xp: 0, Level: 0, LevelStartXp: 0, NextLevelXp: 1,
         Courses: 6, AverageScore: 82, Streak: 0, CompletedCourses: 0, Certificates: 0);
 
-    public List<Notification> GetNotifications() =>
+    public virtual List<Notification> GetNotifications() =>
     [
         new("sparkles", T("AI подготовил новые рекомендации", "AI жаңа ұсыныстар дайындады", "AI prepared new recommendations"), T("5 мин назад", "5 мин бұрын", "5 min ago"), true, "primary"),
         new("clipboard-check", T("Задание «REST API» проверено: 92/100", "«REST API» тапсырмасы тексерілді: 92/100", "Assignment “REST API” graded: 92/100"), T("1 час назад", "1 сағат бұрын", "1 hour ago"), true, "success"),
@@ -46,7 +46,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         new("calendar-clock", T("Дедлайн по «Eloquent ORM» через 2 дня", "«Eloquent ORM» мерзіміне 2 күн қалды", "“Eloquent ORM” is due in 2 days"), T("Вчера", "Кеше", "Yesterday"), false, "info"),
     ];
 
-    public List<FeedItem> GetNotificationFeed() =>
+    public virtual List<FeedItem> GetNotificationFeed() =>
     [
         new("grades", "clipboard-check", T("Оценка работы", "Жұмыс бағасы", "Grade"),
             T("Преподаватель проверил «REST API: CRUD» — 92/100", "Оқытушы «REST API: CRUD» тексерді — 92/100", "Your teacher graded “REST API: CRUD” — 92/100"),
@@ -324,7 +324,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ study modules
 
-    public List<Deck> GetDecks() =>
+    public virtual List<Deck> GetDecks() =>
     [
         new(1, T("SQL: индексы и JOIN", "SQL: индекстер және JOIN", "SQL: indexes & JOINs"), T("SQL и базы данных", "SQL және деректер қоры", "SQL & Databases"), 32, 18, 5, "database"),
         new(2, T("Laravel: Eloquent", "Laravel: Eloquent", "Laravel: Eloquent"), "PHP & Laravel", 24, 20, 2, "layers"),
@@ -332,7 +332,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         new(4, T("Алгоритмы: сложность", "Алгоритмдер: күрделілік", "Algorithms: complexity"), T("Алгоритмы", "Алгоритмдер", "Algorithms"), 20, 20, 0, "binary"),
     ];
 
-    public List<Flashcard> GetFlashcards(int deckId) =>
+    public virtual List<Flashcard> GetFlashcards(int deckId) =>
     [
         new(T("Чем B-Tree индекс отличается от Hash индекса?", "B-Tree индексі Hash индексінен немен ерекшеленеді?", "How does a B-Tree index differ from a Hash index?"),
             T("B-Tree хранит ключи упорядоченно: подходит для диапазонов (<, >, BETWEEN) и сортировки. Hash — только для точного равенства (=), но очень быстрый.", "B-Tree кілттерді реттеп сақтайды: аралықтар мен сұрыптауға жарайды. Hash — тек дәл теңдікке (=).", "B-Tree keeps keys ordered — good for ranges (<, >, BETWEEN) and sorting. Hash only supports exact equality (=) but is very fast."),
@@ -351,7 +351,10 @@ public class MockEduDataService(LangService l) : IEduDataService
             T("Агрегация", "Агрегация", "Aggregation")),
     ];
 
-    public List<CalendarEvent> GetCalendar() =>
+    public virtual List<CalendarEvent> GetCalendar(int year, int month) =>
+        year == DateTime.Today.Year && month == DateTime.Today.Month ? GetCalendar() : [];
+
+    public virtual List<CalendarEvent> GetCalendar() =>
     [
         new(6, "18:00", "lesson", T("Лекция: индексы в PostgreSQL", "Дәріс: PostgreSQL индекстері", "Lecture: PostgreSQL indexes"), T("SQL и базы данных", "SQL және деректер қоры", "SQL & Databases")),
         new(8, "23:59", "assignment", T("Связи моделей в Eloquent", "Eloquent-тегі модель байланыстары", "Eloquent model relationships"), "PHP & Laravel", "/Student/Assignment/1"),
@@ -366,14 +369,14 @@ public class MockEduDataService(LangService l) : IEduDataService
         new(28, "11:00", "test", T("Экзамен: базы данных", "Емтихан: деректер қоры", "Exam: databases"), T("SQL и базы данных", "SQL және деректер қоры", "SQL & Databases")),
     ];
 
-    public List<Quest> GetDailyQuests() =>
+    public virtual List<Quest> GetDailyQuests() =>
     [
         new("clipboard-check", T("Пройди 1 тест", "1 тест тапсыр", "Pass 1 test"), T("Любой тест по вашим курсам", "Курстарыңыз бойынша кез келген тест", "Any test in your courses"), 1, 1, 30),
         new("layers", T("Повтори 10 карточек", "10 карточканы қайтала", "Review 10 flashcards"), T("Интервальное повторение", "Аралықты қайталау", "Spaced repetition"), 6, 10, 20),
         new("timer", T("Учись 25 минут в фокусе", "Фокуста 25 минут оқы", "Study 25 minutes in focus"), T("Одна полная сессия Pomodoro", "Бір толық Pomodoro сессиясы", "One full Pomodoro session"), 18, 25, 50),
     ];
 
-    public List<ShopItem> GetShop() =>
+    public virtual List<ShopItem> GetShop() =>
     [
         new("snowflake", "boost", T("Заморозка серии", "Серияны мұздату", "Streak freeze"), T("Сохраняет серию, если пропустите день", "Күн өткізіп алсаңыз, серияны сақтайды", "Keeps your streak if you miss a day"), 200, "owned", "info"),
         new("rocket", "boost", T("Бустер ×2 XP", "×2 XP бустер", "×2 XP booster"), T("Двойной XP на 1 час", "1 сағатқа екі есе XP", "Double XP for 1 hour"), 300, "buy", "warning"),
@@ -386,7 +389,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ AI / activity
 
-    public List<Recommendation> GetRecommendations() =>
+    public virtual List<Recommendation> GetRecommendations() =>
     [
         new("database", T("Повторите SQL JOIN", "SQL JOIN тақырыбын қайталаңыз", "Review SQL JOIN"),
             T("В последнем тесте 3 из 5 ошибок связаны с JOIN.", "Соңғы тестте 5 қатенің 3-еуі JOIN-ге қатысты.", "3 of 5 mistakes in your last test were about JOINs."),
@@ -399,7 +402,7 @@ public class MockEduDataService(LangService l) : IEduDataService
             "+120 XP", T("Пройти", "Тапсыру", "Take quiz"), "/Student/TakeTest/1"),
     ];
 
-    public List<Activity> GetRecentActivity() =>
+    public virtual List<Activity> GetRecentActivity() =>
     [
         new("check-circle-2", T("Завершён урок «Eloquent: модели и запросы»", "«Eloquent: модельдер мен сұраулар» сабағы аяқталды", "Completed lesson “Eloquent: models & queries”"), T("2 часа назад", "2 сағат бұрын", "2 hours ago"), 40, "success"),
         new("clipboard-check", T("Тест «Основы Laravel» — 94%", "«Laravel негіздері» тесті — 94%", "Quiz “Laravel basics” — 94%"), T("Вчера, 18:20", "Кеше, 18:20", "Yesterday, 18:20"), 120, "primary"),
@@ -419,7 +422,7 @@ public class MockEduDataService(LangService l) : IEduDataService
                     "Sure! Imagine two tables: students and courses.\n• INNER JOIN returns only students who have a course.\n• LEFT JOIN returns every student; for those without a course, the course columns are NULL."), "10:25"),
     ];
 
-    public List<TopicScore> GetTopicScores() =>
+    public virtual List<TopicScore> GetTopicScores() =>
     [
         new("PHP Basics", 95), new(T("Функции", "Функциялар", "Functions"), 91), new("MVC", 84),
         new("Blade", 78), new("Eloquent", 54), new("SQL JOIN", 42),
@@ -427,7 +430,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ gamification
 
-    public List<Achievement> GetAchievements() =>
+    public virtual List<Achievement> GetAchievements() =>
     [
         new("🏆", T("Первый курс", "Алғашқы курс", "First Course"), T("Завершите свой первый курс", "Алғашқы курсыңызды аяқтаңыз", "Complete your first course"), true, 1, 1, T("12 сен", "12 қыр", "Sep 12"), "common"),
         new("🔥", T("7 дней подряд", "Қатарынан 7 күн", "7 Day Streak"), T("Занимайтесь 7 дней без перерыва", "7 күн үзіліссіз оқыңыз", "Study 7 days in a row"), true, 7, 7, T("4 окт", "4 қаз", "Oct 4"), "rare"),
@@ -443,7 +446,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         new("🤝", T("Командный игрок", "Командалық ойыншы", "Team Player"), T("Помогите 10 одногруппникам", "10 топтасқа көмектесіңіз", "Help 10 classmates"), false, 3, 10, null, "rare"),
     ];
 
-    public List<XpEvent> GetXpHistory() =>
+    public virtual List<XpEvent> GetXpHistory() =>
     [
         new(T("Урок «Eloquent: модели и запросы»", "«Eloquent: модельдер мен сұраулар» сабағы", "Lesson “Eloquent: models & queries”"), T("Урок", "Сабақ", "Lesson"), 40, T("Сегодня", "Бүгін", "Today"), "book-open"),
         new(T("Тест «Основы Laravel» — 94%", "«Laravel негіздері» тесті — 94%", "Quiz “Laravel basics” — 94%"), T("Тест", "Тест", "Quiz"), 120, T("Вчера", "Кеше", "Yesterday"), "clipboard-check"),
@@ -455,23 +458,23 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ student charts
 
-    public ChartSpec GetWeeklyActivity() => new("bar", WeekDays,
+    public virtual ChartSpec GetWeeklyActivity() => new("bar", WeekDays,
     [
         new(T("Минуты обучения", "Оқу минуттары", "Study minutes"), [45, 80, 62, 95, 70, 120, 55])
     ], Suffix: T(" мин", " мин", " min"));
 
-    public ChartSpec GetXpByWeek() => new("line", Weeks(8),
+    public virtual ChartSpec GetXpByWeek() => new("line", Weeks(8),
     [
         new("XP", [80, 140, 120, 210, 180, 260, 230, 310])
     ]);
 
-    public ChartSpec GetTestPerformance() => new("line", Months,
+    public virtual ChartSpec GetTestPerformance() => new("line", Months,
     [
         new(T("Мой балл", "Менің балым", "My score"), [72, 78, 75, 83, 86, 87]),
         new(T("Средний по группе", "Топ бойынша орташа", "Group average"), [70, 71, 73, 74, 76, 77], "teal")
     ], Suffix: "%");
 
-    public int[] GetActivityHeatmap()
+    public virtual int[] GetActivityHeatmap()
     {
         // 18 weeks × 7 days, deterministic pseudo-random levels 0..4
         var rnd = new Random(42);
@@ -479,7 +482,7 @@ public class MockEduDataService(LangService l) : IEduDataService
     }
 
     // Weekly XP league (top 3 move up, bottom 3 move down on Sunday night)
-    public List<LeagueRow> GetLeague() =>
+    public virtual List<LeagueRow> GetLeague() =>
     [
         new(1, "Сабина Ким", "IT-2102", 640, 0),
         new(2, "Нурсултан Абенов", "IT-2101", 455, 1),

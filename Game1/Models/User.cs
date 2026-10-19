@@ -31,6 +31,9 @@ public class User
     public int FailedLogins { get; set; }
     public DateTime? LockoutEnd { get; set; }
 
+    /// <summary>Study group, e.g. IT-2101 (league, teacher's student list).</summary>
+    [MaxLength(30)] public string? Group { get; set; }
+
     /// <summary>Uploaded photo, e.g. /uploads/avatars/12-ab34cd.webp (null → initials).</summary>
     [MaxLength(300)] public string? AvatarUrl { get; set; }
 

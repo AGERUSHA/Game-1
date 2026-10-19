@@ -1,6 +1,12 @@
 @* Main application layout: Sidebar + Topbar + Content *@
+@inject Progression Progression
+@{
+    // Owl items and theme bought in the XP shop (owl-wear-glasses, theme-night, …).
+    var wear = User.IsInRole("student") && int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid)
+        ? await Progression.CosmeticClassesAsync(uid) : "";
+}
 <!DOCTYPE html>
-<html lang="@L.Current">
+<html lang="@L.Current" class="@(wear.Length > 0 ? wear : null)">
 <head>
     <partial name="_Head" />
     @await RenderSectionAsync("Head", required: false)

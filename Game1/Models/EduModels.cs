@@ -77,11 +77,11 @@ public record ReportItem(string Key, string Icon, string Title, string Descripti
 
 public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true);
 
-public record Notification(string Icon, string Title, string Time, bool Unread, string Kind);
+public record Notification(string Icon, string Title, string Time, bool Unread, string Kind, int Id = 0);
 
 /// <summary>Notifications page item. Category: grades | deadlines | ai | achievements. Day: today | yesterday | earlier.</summary>
 public record FeedItem(string Category, string Icon, string Label, string Title, string Text, string Time, bool Unread,
-    string Day, string? Action = null, string? Href = null, int Xp = 0);
+    string Day, string? Action = null, string? Href = null, int Xp = 0, int Id = 0);
 
 public record ChatMessage(string Author, string Text, string Time); // "ai" | "user"
 
@@ -94,13 +94,13 @@ public record LeagueRow(int Rank, string Name, string Group, int WeekXp, int Cha
 }
 
 // ---- Study modules: flashcards, calendar, quests, shop ----
-public record Deck(int Id, string Title, string Course, int Total, int Learned, int Due, string Icon);
-public record Flashcard(string Front, string Back, string Topic, string? Code = null);
+public record Deck(int Id, string Title, string Course, int Total, int Learned, int Due, string Icon, bool Personal = false);
+public record Flashcard(string Front, string Back, string Topic, string? Code = null, int Id = 0);
 /// <summary>Kind: assignment | test | lesson | consult. Day = day of the current month.</summary>
 public record CalendarEvent(int Day, string Time, string Kind, string Title, string Course, string? Href = null);
 public record Quest(string Icon, string Title, string Text, int Done, int Goal, int Xp);
 /// <summary>Kind: boost | owl | theme. State: owned | equipped | buy.</summary>
-public record ShopItem(string Icon, string Kind, string Title, string Text, int Price, string State, string Tone);
+public record ShopItem(string Icon, string Kind, string Title, string Text, int Price, string State, string Tone, string Key = "", int Count = 0);
 
 // ---- Teacher: grading queue ----
 /// <summary>Kind: lab | course | test. Status: new | review | returned | graded.</summary>

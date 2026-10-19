@@ -53,7 +53,15 @@
 .is-sleep .owl { animation-duration: 5.5s; }
 
 /* Focus mode: headphones on, gentle head bob */
-.is-focus .owl-phones { opacity: 1; }
+.is-focus .owl-phones, .owl-wear-phones .owl-phones { opacity: 1; }
+
+/* XP-shop items (classes on <html>): worn at any level */
+.owl-opt { display: none; }
+.owl-wear-glasses .owl-glasses.owl-opt { display: inline; }
+.owl-wear-gold .owl-cap-base { fill: #B45309; }
+.owl-wear-gold .owl-cap-top { fill: #F59E0B; }
+.owl-wear-gold .owl-cap-tassel { stroke: #FDE68A; }
+.owl-wear-gold .owl-cap-knot { fill: #FDE68A; }
 .is-focus .owl-head { animation: owlBob 1.1s ease-in-out infinite; }
 
 /* Eye roll (easter egg) */

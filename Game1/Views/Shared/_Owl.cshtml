@@ -2,6 +2,7 @@
 @*
     Ух the owl — the platform mascot (SVG). Model = student level; accessories unlock with it:
     3 glasses · 5 scarf · 8 medal · 12 book stack · 16 golden cap.
+    Items bought in the XP shop are worn at any level via classes on <html> (owl-wear-glasses / -phones / -gold).
     Moods are switched by classes on any ancestor (see wwwroot/css/owl.css):
     is-blink, is-happy, is-cheer, is-sad, is-nervous, is-thinking, is-sleep, is-focus, is-shy, is-peek, is-roll.
 *@
@@ -62,10 +63,7 @@
         </g>
         <g class="owl-happy" fill="none" stroke="#1B1530" stroke-width="3.5" stroke-linecap="round"><path d="M43 67q9-10 18 0" /><path d="M79 67q9-10 18 0" /></g>
         <g class="owl-brows" fill="none" stroke="#4C1D95" stroke-width="3" stroke-linecap="round"><path d="M40 45l14 5" /><path d="M100 45l-14 5" /></g>
-        @if (lv >= 3)
-        {
-            <g class="owl-glasses" fill="none" stroke="#1B1530" stroke-width="2.4"><circle cx="52" cy="64" r="16.5" /><circle cx="88" cy="64" r="16.5" /><path d="M68.5 62q1.5-2.5 3 0" /></g>
-        }
+        <g class="owl-glasses @(lv >= 3 ? "" : "owl-opt")" fill="none" stroke="#1B1530" stroke-width="2.4"><circle cx="52" cy="64" r="16.5" /><circle cx="88" cy="64" r="16.5" /><path d="M68.5 62q1.5-2.5 3 0" /></g>
         <circle cx="36" cy="80" r="4.5" fill="#F472B6" opacity=".45" />
         <circle cx="104" cy="80" r="4.5" fill="#F472B6" opacity=".45" />
         <path class="owl-tear" d="M44 82q-3 5 0 7q3-2 0-7z" fill="#60A5FA" />
@@ -76,10 +74,10 @@
         <path class="owl-sweat" d="M108 40q-6 9 0 12q6-3 0-12z" fill="#60A5FA" />
         <g class="owl-cap">
             <g transform="rotate(-6 70 31)">
-                <path d="M55 34v8c0 3 7 6 15 6s15-3 15-6v-8" fill="@(gold ? "#B45309" : "#2E1065")" />
-                <path d="M70 20l34 11-34 11-34-11z" fill="@(gold ? "#F59E0B" : "#1B1530")" />
-                <path d="M70 31l26 4v12" fill="none" stroke="@(gold ? "#FDE68A" : "#FBBF24")" stroke-width="2" stroke-linecap="round" />
-                <circle cx="96" cy="49" r="3" fill="@(gold ? "#FDE68A" : "#FBBF24")" />
+                <path class="owl-cap-base" d="M55 34v8c0 3 7 6 15 6s15-3 15-6v-8" fill="@(gold ? "#B45309" : "#2E1065")" />
+                <path class="owl-cap-top" d="M70 20l34 11-34 11-34-11z" fill="@(gold ? "#F59E0B" : "#1B1530")" />
+                <path class="owl-cap-tassel" d="M70 31l26 4v12" fill="none" stroke="@(gold ? "#FDE68A" : "#FBBF24")" stroke-width="2" stroke-linecap="round" />
+                <circle class="owl-cap-knot" cx="96" cy="49" r="3" fill="@(gold ? "#FDE68A" : "#FBBF24")" />
             </g>
         </g>
         <g class="owl-phones">
