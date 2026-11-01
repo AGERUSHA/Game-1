@@ -17,6 +17,9 @@ obj/
 # Logs
 *.log
 
+# Personal Claude Code settings (the prompt log itself is covered by *.log)
+.claude/settings.local.json
+
 # User-uploaded files (avatars)
 Game1/wwwroot/uploads/
 
