@@ -5,6 +5,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>ea3f562f-dc7e-42d7-94da-b1b052c775fd</UserSecretsId>
+
+    <!--
+      The SDK names the pre-compressed assets from an unsubstituted "{0}" template, so the gzip
+      files on disk never match the "css/x.css.gz" paths in the static asset manifest. A browser
+      asking for gzip then gets an empty 200 and the site loads without CSS or JS.
+      Serving the plain files is correct either way; HTML is still compressed by UseResponseCompression.
+    -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
   <ItemGroup>

@@ -5,6 +5,7 @@ using Game1.Models;
 using Game1.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,17 @@ builder.Services.AddHttpContextAccessor();
 
 // Compress HTML responses (~21 KB -> ~5 KB per page). Static css/js are already
 // compressed at build time by MapStaticAssets, so they are left to it.
+// Behind a tunnel or reverse proxy the request reaches us as plain http, so Google / Microsoft
+// sign-in would be sent a "http://…/signin-google" callback and reject it. Trusting the proxy's
+// X-Forwarded-* headers keeps the public https address in generated URLs.
+// The app is reachable only through localhost and that proxy, so no allow-list is needed here.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
 builder.Services.AddResponseCompression(o =>
 {
     o.EnableForHttps = true;
@@ -160,6 +172,9 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
+// First, so every later middleware sees the caller's real scheme and host.
+app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
