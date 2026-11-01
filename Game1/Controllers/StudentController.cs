@@ -10,7 +10,7 @@ namespace Game1.Controllers;
 /// <summary>Student area. Courses, lessons and materials come from SQL Server; the rest is still mock data (IEduDataService).</summary>
 [Authorize(Roles = "student,admin")]
 public class StudentController(IEduDataService data, CourseStore store, TestStore tests, AssignmentStore assignments,
-    StudyStore study, Progression progression, AppDbContext db, LangService L) : Controller
+    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -196,9 +196,28 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
         return PhysicalFile(assignments.PathOf(f), "application/octet-stream", f.FileName);
     }
 
-    public IActionResult Ai() => View(data);
+    /// <summary>Tutor chat: the last 40 messages of the student's conversation.</summary>
+    public async Task<IActionResult> Ai()
+    {
+        ViewData["History"] = (await db.AiMessages.Where(m => m.UserId == MyId).OrderByDescending(m => m.CreatedAt).Take(40).ToListAsync())
+            .OrderBy(m => m.CreatedAt).ToList();
+        ViewData["AiOn"] = ai.IsConfigured;
+        return View(data);
+    }
 
-    public IActionResult AiAnalysis() => View(data);
+    /// <summary>Mistakes of one finished attempt (the latest by default) and a personal AI analysis on request.</summary>
+    public async Task<IActionResult> AiAnalysis(int? id)
+    {
+        var recent = await db.TestAttempts.Where(a => a.UserId == MyId && a.FinishedAt != null)
+            .OrderByDescending(a => a.FinishedAt).Take(8)
+            .Select(a => new { a.Id, a.Test.Title, a.Score, a.FinishedAt }).ToListAsync();
+        ViewData["Recent"] = recent.Select(a => (a.Id, a.Title, a.Score, a.FinishedAt!.Value)).ToList();
+        ViewData["AiOn"] = ai.IsConfigured;
+        var attemptId = id ?? recent.FirstOrDefault()?.Id;
+        var attempt = attemptId is int aid ? data.GetAttempt(aid) : null;
+        if (attempt is { Finished: false }) attempt = null;
+        return View(attempt);
+    }
 
     public IActionResult Xp() => View(data);
 

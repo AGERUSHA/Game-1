@@ -1,4 +1,4 @@
-@model IEduDataService
+﻿@model IEduDataService
 @{
     ViewData["Title"] = L.T("Панель преподавателя", "Оқытушы панелі", "Teacher dashboard");
     ViewData["Nav"] = "t-dashboard";
@@ -20,7 +20,7 @@
     </div>
     <div class="flex gap-2 wrap">
         <a class="btn btn-outline" href="/Teacher/Reports">@Html.Icon("file-down") @L.T("Отчёт", "Есеп", "Report")</a>
-        <a class="btn btn-primary" href="/Teacher/CreateCourse">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
+        <a class="btn btn-primary" href="/Studio/Create">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
     </div>
 </div>
 

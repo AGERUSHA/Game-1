@@ -1,110 +1,141 @@
-@model IEduDataService
+@model AttemptView?
 @{
     ViewData["Title"] = L.T("AI-разбор ошибок", "Қателердің AI-талдауы", "AI error analysis");
     ViewData["Nav"] = "ai";
-    var topics = Model.GetTopicScores();
-    var questions = Model.GetQuestions(1);
-    var wrong = new[] { 3, 4, 8 };
+    var recent = ViewData["Recent"] as List<(int Id, string Title, int Score, DateTime FinishedAt)> ?? [];
+    var aiOn = ViewData["AiOn"] as bool? == true;
+    var keys = new[] { "A", "B", "C", "D", "E", "F" };
 }
 
-<nav class="breadcrumbs"><a href="/Student/Ai">AI</a> @Html.Icon("chevron-right") <span>@L.T("Разбор теста", "Тест талдауы", "Test review")</span></nav>
+<nav class="breadcrumbs"><a href="/Student/Ai">AI</a> @Html.Icon("chevron-right") <span>@L.T("Разбор ошибок", "Қателерді талдау", "Mistake review")</span></nav>
+
+@if (Model == null)
+{
+    <div class="page-head"><div><h1>@L.T("AI-разбор ошибок", "Қателердің AI-талдауы", "AI error analysis")</h1></div></div>
+    <partial name="_EmptyState" model='new EmptyState("clipboard-check", L.T("Пока нечего разбирать", "Әзірге талдайтын ештеңе жоқ", "Nothing to review yet"), L.T("Пройдите любой тест — здесь появится разбор ошибок и персональный план от AI.", "Кез келген тестті тапсырыңыз.", "Take any quiz to get a mistake review and a personal plan."), ActionText: L.T("К тестам", "Тесттерге", "Go to quizzes"), ActionHref: "/Student/Tests")' />
+    return;
+}
+
+@{
+    var total = Model.Questions.Count;
+    var mistakes = Enumerable.Range(0, total).Where(i => Model.Answers[i] != Model.Questions[i].Correct).ToList();
+    var correct = total - mistakes.Count;
+    var passed = Model.Score >= Model.PassScore;
+}
+
 <div class="page-head">
     <div>
         <h1>@L.T("AI-разбор ошибок", "Қателердің AI-талдауы", "AI error analysis")</h1>
-        <p>@L.T("Тест «Архитектура MVC» · PHP & Laravel · сегодня, 10:12", "«MVC архитектурасы» тесті · PHP & Laravel · бүгін, 10:12", "Quiz “MVC architecture” · PHP & Laravel · today, 10:12")</p>
+        <p>@L.T("Тест", "Тест", "Quiz") «@Model.Test.Title» · @Model.Test.Course</p>
     </div>
     <div class="flex gap-2 wrap">
-        <a class="btn btn-outline" href="/Student/TakeTest/1">@Html.Icon("rotate-ccw") @L.T("Пройти снова", "Қайта тапсыру", "Retake")</a>
+        <a class="btn btn-outline" href="/Student/TakeTest/@Model.Test.Id">@Html.Icon("rotate-ccw") @L.T("Пройти снова", "Қайта тапсыру", "Retake")</a>
         <a class="btn btn-primary" href="/Student/Ai">@Html.Icon("message-circle") @L.T("Обсудить с AI", "AI-мен талқылау", "Discuss with AI")</a>
     </div>
 </div>
 
 <section class="card card-lg ai-glow">
     <div class="analysis-hero">
-        @Html.Ring(72, 180, 14, "72%")
+        @Html.Ring(Model.Score, 180, 14, $"{Model.Score}%")
         <div class="col gap-4">
             <div>
-                <span class="badge badge-success badge-lg">@Html.Icon("check-circle-2") @L.T("Тест сдан", "Тест тапсырылды", "Passed")</span>
-                <h2 class="mt-3" style="font-size:26px">@L.T("Хороший результат! Есть что подтянуть.", "Жақсы нәтиже! Жақсартатын тұстар бар.", "Good result! A few things to polish.")</h2>
-                <p class="muted mt-2">@L.T("Вы ответили правильно на 7 из 10 вопросов. Основные ошибки — в темах, связанных с базами данных.", "Сіз 10 сұрақтың 7-еуіне дұрыс жауап бердіңіз. Негізгі қателер — деректер қорына қатысты тақырыптарда.", "You answered 7 of 10 questions correctly. Most mistakes relate to databases.")</p>
+                <span class="badge @(passed ? "badge-success" : "badge-warning") badge-lg">@Html.Icon(passed ? "check-circle-2" : "alert-circle") @(passed ? L.T("Тест сдан", "Тест тапсырылды", "Passed") : L.T("Пока не сдан", "Әзірге тапсырылмады", "Not passed yet"))</span>
+                <h2 class="mt-3" style="font-size:26px">@(mistakes.Count == 0 ? L.T("Без единой ошибки!", "Бірде-бір қатесіз!", "Not a single mistake!") : L.T($"Ошибок: {mistakes.Count}. Разберём их вместе.", $"Қателер: {mistakes.Count}.", $"Mistakes: {mistakes.Count}. Let's go through them."))</h2>
             </div>
             <div class="flex gap-6 wrap">
-                <div><div class="stat-value" style="font-size:22px">7 / 10</div><div class="text-xs subtle">@L.T("верных ответов", "дұрыс жауап", "correct")</div></div>
-                <div><div class="stat-value" style="font-size:22px">11:24</div><div class="text-xs subtle">@L.T("затрачено", "жұмсалды", "time spent")</div></div>
-                <div><div class="stat-value c-primary" style="font-size:22px">+120 XP</div><div class="text-xs subtle">@L.T("получено", "алынды", "earned")</div></div>
-                <div><div class="stat-value" style="font-size:22px">@L.T("Топ 25%", "Үздік 25%", "Top 25%")</div><div class="text-xs subtle">@L.T("в группе", "топта", "in group")</div></div>
+                <div><div class="stat-value" style="font-size:22px">@correct / @total</div><div class="text-xs subtle">@L.T("верных ответов", "дұрыс жауап", "correct")</div></div>
+                <div><div class="stat-value" style="font-size:22px">@($"{Model.Seconds / 60}:{Model.Seconds % 60:00}")</div><div class="text-xs subtle">@L.T("затрачено", "жұмсалды", "time spent")</div></div>
+                <div><div class="stat-value" style="font-size:22px">@Model.PassScore%</div><div class="text-xs subtle">@L.T("проходной балл", "өту балы", "pass score")</div></div>
             </div>
         </div>
     </div>
 </section>
 
-<div class="grid cols-3 mt-6">
-    <div class="card">
-        <div class="card-head"><div class="card-title">@Html.Icon("badge-check", "c-success") @L.T("Сильные стороны", "Күшті жақтар", "Strengths")</div></div>
-        <div class="tag-list">
-            @foreach (var t in topics.Where(t => t.Score >= 80))
-            {
-                <div class="tag-item good">@Html.Icon("check") @t.Topic <span>@t.Score%</span></div>
-            }
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-head"><div class="card-title">@Html.Icon("alert-triangle", "c-warning") @L.T("Нужно повторить", "Қайталау керек", "Needs review")</div></div>
-        <div class="tag-list">
-            @foreach (var t in topics.Where(t => t.Score < 80))
-            {
-                <div class="tag-item bad">@Html.Icon("alert-triangle") @t.Topic <span>@t.Score%</span></div>
-            }
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-head"><div class="card-title">@L.T("Результаты по темам", "Тақырыптар бойынша нәтижелер", "Score by topic")</div></div>
-        @foreach (var t in topics)
+<div class="grid cols-main-side mt-6" style="align-items:start">
+    <div class="col gap-5">
+        @if (mistakes.Count > 0)
         {
-            <div class="topic-row">
-                <span class="truncate">@t.Topic</span>
-                @Html.Progress(t.Score, t.Score >= 80 ? "progress-sm progress-success" : t.Score >= 60 ? "progress-sm" : "progress-sm progress-warning")
-                <b>@t.Score%</b>
-            </div>
+            <section class="card card-lg">
+                <div class="card-head">
+                    <div class="card-title">@Html.Icon("sparkles", "c-primary") @L.T("Персональный разбор от AI", "AI-дан жеке талдау", "Personal AI analysis")</div>
+                </div>
+                <div id="aiAnalysis">
+                    <p class="text-sm muted mb-4">@L.T("AI посмотрит на все ваши ошибки вместе, найдёт общую причину и составит план на 20 минут по урокам курса.", "AI барлық қателеріңізді қарап, жоспар құрады.", "AI looks at all your mistakes, finds the common cause and makes a 20-minute plan from the course lessons.")</p>
+                    @if (aiOn)
+                    {
+                        <form id="aiAnalyzeForm">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">@Html.Icon("wand-sparkles", "icon-sm") @L.T("Получить разбор", "Талдау алу", "Get the analysis")</button></form>
+                    }
+                    else
+                    {
+                        <div class="status-note">@AiTutor.ErrorText("off", L)</div>
+                    }
+                </div>
+            </section>
+        }
+
+        <h2 class="h-section">@L.T("Ошибки", "Қателер", "Mistakes")</h2>
+        @if (mistakes.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("party-popper", L.T("Ошибок нет!", "Қате жоқ!", "No mistakes!"), L.T("Все ответы верные — переходите к следующей теме.", "Барлық жауап дұрыс.", "All answers correct — move on to the next topic."), Mood: "is-cheer")' />
+        }
+        @foreach (var i in mistakes)
+        {
+            var q = Model.Questions[i];
+            var mine = Model.Answers[i];
+            <article class="card qa-card is-wrong">
+                <div class="flex items-center gap-2 wrap"><span class="badge badge-error">@L.T("Вопрос", "Сұрақ", "Question") @(i + 1)</span><span class="subtle text-sm">@q.Topic</span></div>
+                <p class="qa-text">@q.Text</p>
+                @if (q.Code != null) { <pre class="question-code">@q.Code</pre> }
+                <ul class="qa-options">
+                    @for (var k = 0; k < q.Options.Length; k++)
+                    {
+                        if (k != q.Correct && k != mine) { continue; }
+                        <li class="@(k == q.Correct ? "is-correct" : "is-mine")">
+                            <span class="key">@keys[k]</span><span class="grow">@q.Options[k]</span>
+                            <small class="@(k == q.Correct ? "c-success" : "c-error") fw-600">@(k == q.Correct ? L.T("Правильный ответ", "Дұрыс жауап", "Correct answer") : L.T("Ваш ответ", "Сіздің жауабыңыз", "Your answer"))</small>
+                        </li>
+                    }
+                </ul>
+                @if (q.Explanation != null)
+                {
+                    <div class="ai-explain"><div class="ai-explain-head">@Html.Icon("lightbulb", "icon-sm") @L.T("Разбор", "Талдау", "Explanation")</div><p>@q.Explanation</p></div>
+                }
+            </article>
         }
     </div>
+
+    <aside class="card">
+        <div class="card-title mb-3">@L.T("Последние попытки", "Соңғы әрекеттер", "Recent attempts")</div>
+        @foreach (var r in recent)
+        {
+            <a class="list-item" href="/Student/AiAnalysis/@r.Id" style="color:inherit;@(r.Id == Model.Id ? "background:var(--primary-light);border-radius:10px" : "")">
+                <span class="ibox ibox-sm">@Html.Icon("clipboard-check")</span>
+                <div class="grow"><b>@r.Title</b><div class="text-sm subtle">@r.FinishedAt.ToLocalTime().ToString("dd.MM HH:mm")</div></div>
+                <b class="@(r.Score >= 70 ? "c-success" : "c-error")">@r.Score%</b>
+            </a>
+        }
+    </aside>
 </div>
 
-<section class="ai-callout mt-6">
-    <span class="ai-avatar">@Html.Icon("sparkles")</span>
-    <div class="grow">
-        <h3>AI @L.T("рекомендация", "ұсынысы", "recommendation")</h3>
-        <p class="muted mt-2">@L.T("Ваши ошибки связаны не с синтаксисом, а с пониманием того, как таблицы связываются между собой. Рекомендуем:", "Қателеріңіз синтаксиске емес, кестелердің бір-бірімен қалай байланысатынын түсінуге қатысты. Ұсынамыз:", "Your mistakes are not about syntax but about how tables relate to each other. We recommend:")</p>
-        <ol class="muted mt-3" style="padding-left:20px;display:flex;flex-direction:column;gap:6px">
-            <li>@L.T("Повторить", "Қайталау:", "Review") <b>SQL JOIN</b> — @L.T("шпаргалка и видео (15 мин)", "анықтамалық пен бейне (15 мин)", "cheat sheet and video (15 min)")</li>
-            <li>@L.T("Изучить урок", "Сабақты оқу:", "Study") <b>Eloquent Relationships</b> (20 @L.T("мин", "мин", "min"))</li>
-            <li>@L.T("Пройти тест снова через 1–2 дня — ожидаемый результат 85%+", "1–2 күннен кейін тестті қайта тапсыру — күтілетін нәтиже 85%+", "Retake the quiz in 1–2 days — expected score 85%+")</li>
-        </ol>
-        <div class="flex gap-2 mt-5 wrap">
-            <a class="btn btn-primary" href="/Student/Materials">@Html.Icon("book-open") @L.T("Начать повторение", "Қайталауды бастау", "Start review")</a>
-            <a class="btn btn-outline" href="/Student/Ai">@L.T("Объясни подробнее", "Толығырақ түсіндір", "Explain in more detail")</a>
-        </div>
-    </div>
-</section>
-
-<section class="card card-lg mt-6">
-    <div class="card-head"><div class="card-title">@L.T("Разбор ответов", "Жауаптарды талдау", "Answer review")</div><span class="text-sm muted">@L.T("показаны ошибки", "қателер көрсетілген", "showing mistakes")</span></div>
-    @foreach (var idx in wrong)
-    {
-        var q = questions[idx];
-        <div class="module mb-3 @(idx == 3 ? "open" : "")">
-            <div class="module-head">
-                <span class="status-dot" style="background:var(--error-bg);color:var(--error-ink)">@Html.Icon("x")</span>
-                <div class="grow"><h4>@L.T("Вопрос", "Сұрақ", "Question") @(idx + 1). @q.Text</h4><div class="list-meta">@q.Topic</div></div>
-                <span class="chev">@Html.Icon("chevron-down")</span>
-            </div>
-            <div class="module-body"><div>
-                <div style="padding:16px 18px;border-top:1px solid var(--border)" class="col gap-3">
-                    <div class="tag-item" style="background:var(--error-bg);color:var(--error-ink)">@Html.Icon("x") @L.T("Ваш ответ", "Сіздің жауабыңыз", "Your answer"): @q.Options[(q.Correct + 1) % q.Options.Length]</div>
-                    <div class="tag-item good">@Html.Icon("check") @L.T("Правильно", "Дұрыс", "Correct"): @q.Options[q.Correct]</div>
-                    <div class="flex gap-3 text-sm muted"><span class="c-primary">@Html.Icon("sparkles")</span>@L.T("AI: запомните — правильный вариант лучше всего объясняется на примере связи «студент → курсы». Откройте чат, чтобы разобрать подробнее.", "AI: есте сақтаңыз — дұрыс нұсқаны «студент → курстар» байланысы мысалында түсіндірген жөн. Толығырақ талдау үшін чатты ашыңыз.", "AI: tip — the correct option is best understood through a “student → courses” relationship. Open the chat for a detailed walkthrough.")</div>
-                </div>
-            </div></div>
-        </div>
-    }
-</section>
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById("aiAnalyzeForm");
+    if (!form) return;
+    form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const box = document.getElementById("aiAnalysis");
+        const body = new FormData(form);
+        body.set("attemptId", "@Model.Id");
+        box.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> <span class="text-sm muted">@L.T("AI изучает ваши ошибки…", "AI қателеріңізді зерттеуде…", "AI is studying your mistakes…")</span>';
+        try {
+            const r = await fetch("/Ai/Analyze", { method: "POST", body });
+            const res = r.ok ? await r.json() : { ok: false, error: "@L.T("Ошибка сервера.", "Сервер қатесі.", "Server error.")" };
+            if (res.ok) box.innerHTML = res.html;   // server-rendered, escaped (RichText)
+            else box.textContent = res.error;
+            window.eduIcons?.();
+        } catch { box.textContent = "@L.T("Нет связи с сервером.", "Сервермен байланыс жоқ.", "No connection.")"; }
+    });
+})();
+</script>
+}

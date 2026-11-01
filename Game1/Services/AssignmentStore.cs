@@ -22,8 +22,13 @@ public class AssignmentStore(AppDbContext db, CourseStore courses, IWebHostEnvir
     /// <summary>Removes a user's uploaded files from disk (their rows go with the user by cascade).</summary>
     public async Task DeleteUserFilesAsync(int userId)
     {
-        var ids = await db.Submissions.Where(s => s.UserId == userId).Select(s => s.Id).ToListAsync();
-        foreach (var dir in ids.Select(id => Path.Combine(Root, id.ToString())).Where(Directory.Exists))
+        DeleteFolders(await db.Submissions.Where(s => s.UserId == userId).Select(s => s.Id).ToListAsync());
+    }
+
+    /// <summary>Removes the upload folders of these submissions (before their rows are deleted).</summary>
+    public void DeleteFolders(IEnumerable<int> submissionIds)
+    {
+        foreach (var dir in submissionIds.Select(id => Path.Combine(Root, id.ToString())).Where(Directory.Exists))
             Directory.Delete(dir, recursive: true);
     }
 
@@ -161,6 +166,23 @@ public class AssignmentStore(AppDbContext db, CourseStore courses, IWebHostEnvir
             return (f.FileName, language, text.ReplaceLineEndings("\n").TrimEnd());
         }
         return null;
+    }
+
+    /// <summary>All readable text files of a submission (for the AI draft review), up to <paramref name="maxChars"/> in total.</summary>
+    public List<(string Name, string Language, string Code)> TextFiles(IEnumerable<SubmissionFile> files, int maxChars = 60_000)
+    {
+        var list = new List<(string, string, string)>();
+        var total = 0;
+        foreach (var f in files)
+        {
+            var ext = Path.GetExtension(f.FileName).ToLowerInvariant();
+            if (!TextLanguages.TryGetValue(ext, out var language) || f.Size is 0 or > MaxPreviewBytes || !File.Exists(PathOf(f))) continue;
+            var text = File.ReadAllText(PathOf(f));
+            if (text.Contains('\0') || total + text.Length > maxChars) continue;
+            total += text.Length;
+            list.Add((f.FileName, language, text.ReplaceLineEndings("\n").TrimEnd()));
+        }
+        return list;
     }
 
     private static readonly Dictionary<string, string> TextLanguages = new()

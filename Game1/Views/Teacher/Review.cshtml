@@ -1,4 +1,5 @@
 @model SubmissionDetail?
+@inject AiTutor Ai
 @{
     var queue = (List<Submission>)ViewData["Queue"]!;
     var stats = (ReviewStats)ViewData["Stats"]!;
@@ -161,12 +162,13 @@
                     </div>
 
                     <div class="field mt-4">
-                        @if (Model.AiSummary != null)
+                        @if (Ai.IsConfigured)
                         {
                             <div class="editor-bar">
-                                <span class="grow"></span>
-                                <button class="btn btn-ghost btn-sm" type="button" data-ai-review>@Html.Icon("sparkles", "icon-sm") @L.T("Черновик от AI", "AI жобасы", "AI draft")</button>
+                                <span class="grow text-xs subtle" data-ai-state role="status"></span>
+                                <button class="btn btn-ghost btn-sm" type="button" data-ai-review>@Html.Icon("sparkles", "icon-sm") @L.T("Черновик рецензии от AI", "AI рецензия жобасы", "AI draft review")</button>
                             </div>
+                            <div class="ai-explain mb-3" data-ai-notes hidden></div>
                         }
                         <textarea class="textarea editor-area" id="reviewText" name="feedback" rows="5" maxlength="2000" data-counter="#reviewCount" aria-label="@L.T("Рецензия", "Рецензия", "Review")" placeholder="@L.T("Что получилось, что исправить…", "Не жақсы болды, не түзету керек…", "What went well, what to fix…")">@Model.Feedback</textarea>
                         <small class="subtle text-right tabular" id="reviewCount"></small>
@@ -228,6 +230,26 @@
     text.addEventListener("input", saveDraft);
     form.addEventListener("submit", () => { try { localStorage.removeItem(draftKey); } catch { } });
 
+    // AI reads the submitted code and proposes a score and a review; the teacher edits and approves it.
+    async function aiDraft(btn) {
+        const state = document.querySelector("[data-ai-state]"), notes = document.querySelector("[data-ai-notes]");
+        btn.disabled = true;
+        state.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("AI проверяет работу… это займёт до минуты.", "AI жұмысты тексеруде…", "AI is reviewing the work… up to a minute.")));
+        const body = new FormData();
+        body.set("__RequestVerificationToken", form.querySelector("input[name=__RequestVerificationToken]").value);
+        body.set("submissionId", "@Model.Info.Id");
+        try {
+            const r = await fetch("/Ai/Review", { method: "POST", body });
+            const res = r.ok ? await r.json() : { ok: false, error: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Ошибка сервера.", "Сервер қатесі.", "Server error."))) };
+            if (!res.ok) { state.textContent = res.error; return; }
+            sync(res.score);
+            text.value = res.feedback; bump(); saveDraft();
+            notes.innerHTML = res.html; notes.hidden = false;   // server-rendered, escaped (RichText)
+            state.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Черновик готов — проверьте балл и текст перед утверждением.", "Жоба дайын — тексеріңіз.", "Draft ready — check the score and text before approving.")));
+        } catch { state.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Нет связи с сервером.", "Сервермен байланыс жоқ.", "No connection."))); }
+        finally { btn.disabled = false; }
+    }
+
     document.addEventListener("click", e => {
         const t = e.target.closest("[data-template]");
         if (t) { text.value = (text.value.trim() + " " + t.dataset.template + ".").trim(); bump(); saveDraft(); }
@@ -235,15 +257,8 @@
             saveDraft();
             window.eduToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Черновик сохранён в этом браузере", "Жоба осы браузерде сақталды", "Draft saved in this browser"))), "save");
         }
-        @if (Model.AiSummary != null)
-        {
-            <text>
-        if (e.target.closest("[data-ai-review]")) {
-            text.value = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AiSummary)) + " " + text.value; bump(); saveDraft();
-            window.eduToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("AI добавил черновик — проверьте перед отправкой", "AI жоба қосты — жібермес бұрын тексеріңіз", "AI added a draft — check it before sending"))), "sparkles");
-        }
-            </text>
-        }
+        const ai = e.target.closest("[data-ai-review]");
+        if (ai) aiDraft(ai);
     });
 })();
 </script>

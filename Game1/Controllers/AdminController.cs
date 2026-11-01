@@ -12,7 +12,7 @@ namespace Game1.Controllers;
 /// <summary>Admin area. Users are managed in SQL Server; the rest is still demo UI.</summary>
 [Authorize(Roles = "admin")]
 public class AdminController(IEduDataService data, AppDbContext db, IPasswordHasher<User> hasher, LangService L,
-    EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log) : Controller
+    EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log, CourseStudio studio) : Controller
 {
     private static readonly string[] AllowedRoles = ["student", "teacher", "admin"];
 
@@ -131,7 +131,8 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
 
     public IActionResult Center() => View(data);
 
-    public IActionResult Courses() => View(data.GetCourses());
+    /// <summary>Every course of the platform: drafts, review queue, published and archived.</summary>
+    public async Task<IActionResult> Courses() => View(await studio.CardsAsync(db.Courses));
 
     public IActionResult Settings() => View();
 

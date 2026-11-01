@@ -1,0 +1,82 @@
+@model CourseEntity
+@{
+    var admin = User.IsInRole("admin");
+    var canEdit = ViewData["CanEdit"] as bool? == true;
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = admin ? "a-courses" : "t-courses";
+    ViewData["Role"] = admin ? "admin" : "teacher";
+    var lessons = Model.Modules.SelectMany(m => m.Lessons).ToList();
+    (string Icon, string Name) TypeOf(string t) => t switch
+    {
+        "video" => ("play-circle", L.T("Видео", "Бейне", "Video")),
+        "test" => ("clipboard-check", L.T("Тест", "Тест", "Quiz")),
+        "assignment" => ("file-code-2", L.T("Задание", "Тапсырма", "Assignment")),
+        _ => ("file-text", L.T("Статья", "Мақала", "Article")),
+    };
+}
+
+<nav class="breadcrumbs"><a href="@(admin ? "/Admin/Courses" : "/Teacher/Courses")">@L.T("Курсы", "Курстар", "Courses")</a> @Html.Icon("chevron-right") <span>@Model.Title</span></nav>
+
+<div class="card card-lg mb-6" style="padding:0;overflow:hidden">
+    <div class="cover cover-@Model.Cover" style="min-height:120px;border-radius:0"><span class="badge">@Model.Category</span><span class="cover-icon">@Html.Icon(Model.Icon)</span></div>
+    <div style="padding:24px" class="flex gap-4 wrap items-center justify-between">
+        <div>
+            <h1 style="font-size:26px">@Model.Title</h1>
+            <p class="muted mt-1">@Model.Subtitle · @Model.TeacherName · @Model.Level · @lessons.Count @L.T("уроков", "сабақ", "lessons") · @ViewData["Students"] @L.T("студентов", "студент", "students")</p>
+        </div>
+        @if (canEdit)
+        {
+            <a class="btn btn-primary" href="/Studio/Edit/@Model.Id">@Html.Icon("pencil", "icon-sm") @L.T("Редактировать", "Өңдеу", "Edit")</a>
+        }
+        else
+        {
+            <span class="badge">@Html.Icon("lock", "icon-sm") @L.T("Только просмотр — курс другого автора", "Тек қарау", "View only — another author's course")</span>
+        }
+    </div>
+</div>
+
+<div class="grid cols-main-side" style="align-items:start">
+    <div class="col gap-4">
+        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <p>@Model.Description</p> }
+        @foreach (var m in Model.Modules)
+        {
+            <div class="module open">
+                <div class="module-head"><h4 class="grow">@m.Title</h4><span class="text-sm subtle">@m.Lessons.Count @L.T("уроков", "сабақ", "lessons")</span></div>
+                <div class="module-body"><div style="padding:8px 14px 14px;border-top:1px solid var(--border)">
+                    @foreach (var l in m.Lessons)
+                    {
+                        var (icon, name) = TypeOf(l.Type);
+                        <details class="builder-item" style="display:block">
+                            <summary class="flex items-center gap-3" style="cursor:pointer;list-style:none">
+                                <span class="ibox ibox-sm">@Html.Icon(icon)</span><span class="ltitle">@l.Title</span><span class="text-sm subtle">@name · @l.Duration</span>
+                            </summary>
+                            <div class="mt-4">
+                                @if (VideoLinks.Embed(l.VideoUrl) is { } embed)
+                                {
+                                    <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000;margin-bottom:16px">
+                                        <iframe src="@embed" title="@l.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                    </div>
+                                }
+                                @Html.Rich(l.Body)
+                            </div>
+                        </details>
+                    }
+                </div></div>
+            </div>
+        }
+    </div>
+    <aside class="card">
+        <div class="card-title mb-3">@L.T("Материалы", "Материалдар", "Materials") · @Model.Materials.Count</div>
+        @foreach (var mat in Model.Materials)
+        {
+            <div class="list-item"><span class="ibox ibox-sm">@Html.Icon(mat.VideoUrl != null ? "play-circle" : mat.FileUrl != null ? "file-down" : "file-text")</span><div class="grow"><b>@mat.Title</b><div class="text-sm subtle">@mat.Meta</div></div></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Outcomes))
+        {
+            <div class="card-title mt-5 mb-3">@L.T("Чему научатся", "Не үйренеді", "Outcomes")</div>
+            <ul class="col gap-2 text-sm" style="padding-left:18px">
+                @foreach (var o in Model.Outcomes.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <li>@o</li> }
+            </ul>
+        }
+    </aside>
+</div>

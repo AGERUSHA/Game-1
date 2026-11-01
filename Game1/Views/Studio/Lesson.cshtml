@@ -1,0 +1,271 @@
+@model LessonEntity
+@inject AiTutor Ai
+@{
+    var admin = User.IsInRole("admin");
+    var course = Model.Module.Course;
+    var modules = ViewData["Modules"] as List<ModuleEntity> ?? [];
+    var test = ViewData["Test"] as TestEntity;
+    var asg = ViewData["Assignment"] as AssignmentEntity;
+    var editId = ViewData["EditQuestion"] as int?;
+    var editing = test?.Questions.FirstOrDefault(q => q.Id == editId);
+    var attempts = (int)(ViewData["Attempts"] ?? 0);
+    var submissions = (int)(ViewData["Submissions"] ?? 0);
+    var embed = VideoLinks.Embed(Model.VideoUrl);
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = admin ? "a-courses" : "t-courses";
+    ViewData["Role"] = admin ? "admin" : "teacher";
+    var typeName = Model.Type switch
+    {
+        "video" => L.T("Видеоурок", "Бейнесабақ", "Video lesson"),
+        "test" => L.T("Тест", "Тест", "Quiz"),
+        "assignment" => L.T("Практическое задание", "Практикалық тапсырма", "Assignment"),
+        _ => L.T("Статья", "Мақала", "Article"),
+    };
+    var bodyHint = Model.Type switch
+    {
+        "assignment" => L.T("Условие задания: что сделать, как сдать, критерии оценки. Студент увидит этот текст на странице задания.", "Тапсырма шарты.", "Task text: what to do, how to hand in, grading criteria."),
+        "test" => L.T("Короткое вступление перед тестом.", "Тест алдындағы қысқа кіріспе.", "Short intro before the quiz."),
+        _ => L.T("Конспект урока. Студенты читают его под видео.", "Сабақ конспектісі.", "Lesson notes shown under the video."),
+    };
+}
+
+<nav class="breadcrumbs">
+    <a href="@(admin ? "/Admin/Courses" : "/Teacher/Courses")">@(admin ? L.T("Курсы", "Курстар", "Courses") : L.T("Мои курсы", "Менің курстарым", "My courses"))</a> @Html.Icon("chevron-right")
+    <a href="/Studio/Edit/@course.Id">@course.Title</a> @Html.Icon("chevron-right") <span>@Model.Title</span>
+</nav>
+<div class="page-head">
+    <div>
+        <div class="flex gap-2 mb-2"><span class="badge">@typeName</span><span class="text-sm muted">@Model.Module.Title</span></div>
+        <h1>@Model.Title</h1>
+    </div>
+    <a class="btn btn-outline" href="/Studio/Edit/@course.Id">@Html.Icon("arrow-left", "icon-sm") @L.T("К программе курса", "Бағдарламаға", "Back to programme")</a>
+</div>
+
+<div class="grid cols-main-side" style="align-items:start">
+    <div class="col gap-5">
+        @* ------------------------------------------------------------ lesson *@
+        <form method="post" asp-action="SaveLesson" asp-route-id="@Model.Id" class="card card-lg col gap-5">
+            <div class="card-title">@L.T("Урок", "Сабақ", "Lesson")</div>
+            <div class="field">
+                <label class="label" for="ltitle">@L.T("Название", "Атауы", "Title")</label>
+                <input class="input" id="ltitle" name="title" value="@Model.Title" maxlength="200" required />
+            </div>
+            <div class="grid cols-2" style="gap:16px">
+                <div class="field">
+                    <label class="label" for="lmodule">@L.T("Модуль", "Модуль", "Module")</label>
+                    <select class="select" id="lmodule" name="moduleId">
+                        @foreach (var m in modules)
+                        {
+                            <option value="@m.Id" selected="@(m.Id == Model.ModuleId)">@m.Title</option>
+                        }
+                    </select>
+                </div>
+                @if (Model.Type != "test")
+                {
+                    <div class="field">
+                        <label class="label" for="ldur">@L.T("Длительность", "Ұзақтығы", "Duration")</label>
+                        <input class="input" id="ldur" name="duration" value="@Model.Duration" maxlength="30" placeholder="@(Model.Type == "video" ? "12:40" : L.T("10 мин", "10 мин", "10 min"))" />
+                    </div>
+                }
+            </div>
+            @if (Model.Type == "video")
+            {
+                <div class="field">
+                    <label class="label" for="lvideo">@L.T("Ссылка на видео YouTube", "YouTube бейне сілтемесі", "YouTube video link")</label>
+                    <input class="input" id="lvideo" name="videoUrl" value="@Model.VideoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" />
+                    <small class="hint">@L.T("Подойдёт обычная ссылка, youtu.be или shorts. Видео должно разрешать встраивание на сайты.", "Кәдімгі сілтеме, youtu.be немесе shorts.", "A regular, youtu.be or shorts link. The video must allow embedding.")</small>
+                </div>
+                @if (embed != null)
+                {
+                    <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
+                        <iframe src="@embed" title="@Model.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                    </div>
+                }
+            }
+            <div class="field">
+                <label class="label" for="lbody">@(Model.Type == "assignment" ? L.T("Условие задания", "Тапсырма шарты", "Task") : L.T("Текст урока", "Сабақ мәтіні", "Lesson text"))</label>
+                <textarea class="textarea" id="lbody" name="body" rows="@(Model.Type == "test" ? 3 : 16)" style="font-family:var(--font-mono);font-size:13.5px">@Model.Body</textarea>
+                <small class="hint">@bodyHint</small>
+            </div>
+            <div class="flex justify-end"><button class="btn btn-primary" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить урок", "Сабақты сақтау", "Save lesson")</button></div>
+        </form>
+
+        @if (Model.Type != "test" && !string.IsNullOrWhiteSpace(Model.Body))
+        {
+            <details class="card card-lg">
+                <summary class="card-title" style="cursor:pointer">@Html.Icon("eye", "icon-sm") @L.T("Предпросмотр: так текст увидит студент", "Алдын ала қарау", "Preview: what the student sees")</summary>
+                <div class="mt-4">@Html.Rich(Model.Body)</div>
+            </details>
+        }
+
+        @* ------------------------------------------------------------ quiz *@
+        @if (test != null)
+        {
+            <form method="post" asp-action="SaveTest" asp-route-id="@Model.Id" class="card card-lg">
+                <div class="card-title mb-4">@L.T("Настройки теста", "Тест баптаулары", "Quiz settings")</div>
+                <div class="grid cols-3" style="gap:16px">
+                    <div class="field"><label class="label" for="tmin">@L.T("Время, минут", "Уақыт, минут", "Time, minutes")</label><input class="input" id="tmin" name="minutes" type="number" min="1" max="180" value="@test.Minutes" /></div>
+                    <div class="field"><label class="label" for="tpass">@L.T("Проходной балл, %", "Өту балы, %", "Pass score, %")</label><input class="input" id="tpass" name="passScore" type="number" min="1" max="100" value="@test.PassScore" /></div>
+                    <div class="field">
+                        <label class="label" for="tdiff">@L.T("Сложность", "Күрделілік", "Difficulty")</label>
+                        <select class="select" id="tdiff" name="difficulty">
+                            <option value="easy" selected="@(test.Difficulty == "easy")">@L.T("Лёгкий", "Жеңіл", "Easy")</option>
+                            <option value="medium" selected="@(test.Difficulty == "medium")">@L.T("Средний", "Орташа", "Medium")</option>
+                            <option value="hard" selected="@(test.Difficulty == "hard")">@L.T("Сложный", "Күрделі", "Hard")</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end mt-4"><button class="btn btn-secondary" type="submit">@L.T("Сохранить настройки", "Баптауларды сақтау", "Save settings")</button></div>
+            </form>
+
+            <div class="card card-lg">
+                <div class="card-head">
+                    <div class="card-title">@L.T("Вопросы", "Сұрақтар", "Questions") · @test.Questions.Count</div>
+                    <a class="btn btn-primary btn-sm" href="#qform">@Html.Icon("plus", "icon-sm") @L.T("Новый вопрос", "Жаңа сұрақ", "New question")</a>
+                </div>
+                @if (attempts > 0)
+                {
+                    <p class="status-note mb-4">@Html.Icon("info", "icon-sm") @L.T($"Тест уже проходили {attempts} раз. Новые вопросы попадут в следующие попытки; результаты прошлых попыток не пересчитываются.", $"Тестті {attempts} рет тапсырған.", $"Already taken {attempts} times. Changes apply to new attempts.")</p>
+                }
+                @if (test.Questions.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("help-circle", L.T("В тесте пока нет вопросов", "Тестте сұрақ жоқ", "No questions yet"), L.T("Добавьте вопросы вручную в форме ниже или сгенерируйте их с AI по тексту уроков модуля.", "Сұрақтарды төмендегі формамен қосыңыз.", "Add questions below or generate them with AI."))' />
+                }
+                @foreach (var (q, qi) in test.Questions.OrderBy(q => q.Order).Select((q, i) => (q, i)))
+                {
+                    var opts = q.Options.Split('\n');
+                    <div class="q-item @(q.Id == editId ? "is-editing" : "")">
+                        <div class="flex gap-3 items-start">
+                            <b class="c-primary">@(qi + 1).</b>
+                            <div class="grow">
+                                <div class="fw-600">@q.Text</div>
+                                @if (q.Code != null) { <pre class="code-body" style="background:#1E1736;border-radius:10px;padding:10px 14px;margin-top:8px;font-size:12.5px">@q.Code</pre> }
+                                <div class="q-opts">
+                                    @for (var i = 0; i < opts.Length; i++)
+                                    {
+                                        <div class="@(i == q.Correct ? "ok" : "")">@(i == q.Correct ? "✔" : "○") @opts[i]</div>
+                                    }
+                                </div>
+                                @if (q.Explanation != null) { <div class="text-sm muted mt-2">@Html.Icon("lightbulb", "icon-sm") @q.Explanation</div> }
+                            </div>
+                            <div class="studio-actions">
+                                <a class="icon-btn" href="/Studio/Lesson/@Model.Id?q=@q.Id#qform" aria-label="@L.T("Редактировать", "Өңдеу", "Edit")">@Html.Icon("pencil", "icon-sm")</a>
+                                <form method="post" asp-action="MoveQuestion" asp-route-id="@Model.Id" asp-route-qid="@q.Id" asp-route-dir="-1"><button class="icon-btn" disabled="@(qi == 0)" aria-label="@L.T("Выше", "Жоғары", "Up")">@Html.Icon("arrow-up", "icon-sm")</button></form>
+                                <form method="post" asp-action="MoveQuestion" asp-route-id="@Model.Id" asp-route-qid="@q.Id" asp-route-dir="1"><button class="icon-btn" disabled="@(qi == test.Questions.Count - 1)" aria-label="@L.T("Ниже", "Төмен", "Down")">@Html.Icon("arrow-down", "icon-sm")</button></form>
+                                <form method="post" asp-action="DeleteQuestion" asp-route-id="@Model.Id" asp-route-qid="@q.Id" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@L.T("Удалить вопрос?", "Сұрақты жою керек пе?", "Delete this question?")"><button class="icon-btn" aria-label="@L.T("Удалить", "Жою", "Delete")">@Html.Icon("trash-2", "icon-sm")</button></form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="card card-soft">
+                <div class="flex items-center gap-3 mb-2"><span class="ai-avatar sm">@Html.Icon("sparkles")</span><b>@L.T("Сгенерировать вопросы с AI", "AI-мен сұрақтар жасау", "Generate questions with AI")</b></div>
+                <p class="text-sm muted mb-4">@L.T("AI прочитает конспекты уроков этого модуля и добавит вопросы с вариантами и объяснениями. Обязательно проверьте и отредактируйте их.", "AI модуль сабақтарын оқып, сұрақтар қосады.", "AI reads this module's lesson notes and adds questions with options and explanations. Review and edit them.")</p>
+                @if (Ai.IsConfigured)
+                {
+                    <form id="aiQuestions" class="flex gap-2 wrap items-center">
+                        @Html.AntiForgeryToken()
+                        <select class="select" name="count" style="width:auto" aria-label="@L.T("Количество", "Саны", "Count")">
+                            @foreach (var n in new[] { 3, 5, 8, 10 }) { <option value="@n" selected="@(n == 5)">@n @L.T("вопросов", "сұрақ", "questions")</option> }
+                        </select>
+                        <select class="select" name="difficulty" style="width:auto" aria-label="@L.T("Сложность", "Күрделілік", "Difficulty")">
+                            <option value="easy">@L.T("Лёгкие", "Жеңіл", "Easy")</option>
+                            <option value="medium" selected>@L.T("Средние", "Орташа", "Medium")</option>
+                            <option value="hard">@L.T("Сложные", "Күрделі", "Hard")</option>
+                        </select>
+                        <button class="btn btn-primary" type="submit">@Html.Icon("wand-sparkles", "icon-sm") @L.T("Сгенерировать", "Жасау", "Generate")</button>
+                        <span class="text-sm muted" id="aiQState" role="status"></span>
+                    </form>
+                }
+                else
+                {
+                    <div class="status-note">@AiTutor.ErrorText("off", L)</div>
+                }
+            </div>
+
+            <form method="post" asp-action="SaveQuestion" asp-route-id="@Model.Id" class="card card-lg col gap-4" id="qform">
+                @if (editing != null) { <input type="hidden" name="qid" value="@editing.Id" /> }
+                <div class="card-title">@(editing != null ? L.T("Редактирование вопроса", "Сұрақты өңдеу", "Edit question") : L.T("Новый вопрос", "Жаңа сұрақ", "New question"))</div>
+                <div class="field"><label class="label" for="qtext">@L.T("Вопрос", "Сұрақ", "Question")</label><textarea class="textarea" id="qtext" name="text" rows="2" maxlength="1000" required>@editing?.Text</textarea></div>
+                <div class="field"><label class="label" for="qcode">@L.T("Код к вопросу (необязательно)", "Сұраққа код (міндетті емес)", "Code (optional)")</label><textarea class="textarea" id="qcode" name="code" rows="3" maxlength="2000" style="font-family:var(--font-mono);font-size:13px">@editing?.Code</textarea></div>
+                <div class="field">
+                    <label class="label" for="qopts">@L.T("Варианты ответа — каждый с новой строки (2–6)", "Жауап нұсқалары — әрқайсысы жаңа жолдан (2–6)", "Options — one per line (2–6)")</label>
+                    <textarea class="textarea" id="qopts" name="options" rows="5" maxlength="2000" required>@editing?.Options</textarea>
+                </div>
+                <div class="grid cols-2" style="gap:16px">
+                    <div class="field"><label class="label" for="qcorrect">@L.T("Номер правильного ответа", "Дұрыс жауап нөмірі", "Right option number")</label><input class="input" id="qcorrect" name="correct" type="number" min="1" max="6" value="@((editing?.Correct ?? 0) + 1)" required /></div>
+                    <div class="field"><label class="label" for="qtopic">@L.T("Тема (для разбора ошибок)", "Тақырып", "Topic")</label><input class="input" id="qtopic" name="topic" value="@editing?.Topic" maxlength="100" /></div>
+                </div>
+                <div class="field"><label class="label" for="qexp">@L.T("Объяснение — почему ответ правильный", "Түсіндірме", "Explanation")</label><textarea class="textarea" id="qexp" name="explanation" rows="2" maxlength="2000">@editing?.Explanation</textarea><small class="hint">@L.T("Студент увидит его в разборе после теста.", "Студент тесттен кейін көреді.", "Shown in the review after the quiz.")</small></div>
+                <div class="flex justify-end gap-2">
+                    @if (editing != null) { <a class="btn btn-ghost" href="/Studio/Lesson/@Model.Id">@L.T("Отмена", "Болдырмау", "Cancel")</a> }
+                    <button class="btn btn-primary" type="submit">@Html.Icon(editing != null ? "save" : "plus", "icon-sm") @(editing != null ? L.T("Сохранить вопрос", "Сұрақты сақтау", "Save question") : L.T("Добавить вопрос", "Сұрақ қосу", "Add question"))</button>
+                </div>
+            </form>
+        }
+
+        @* ------------------------------------------------------------ assignment *@
+        @if (asg != null)
+        {
+            <form method="post" asp-action="SaveAssignment" asp-route-id="@Model.Id" class="card card-lg">
+                <div class="card-title mb-4">@L.T("Настройки задания", "Тапсырма баптаулары", "Assignment settings")</div>
+                @if (submissions > 0)
+                {
+                    <p class="status-note mb-4">@Html.Icon("inbox", "icon-sm") @L.T($"Сдано работ: {submissions}. Проверить их можно в разделе «Проверка работ».", $"Тапсырылған жұмыстар: {submissions}.", $"Submissions: {submissions}. Grade them in Review.") <a href="/Teacher/Review">@L.T("Открыть", "Ашу", "Open")</a></p>
+                }
+                <div class="grid cols-3" style="gap:16px">
+                    <div class="field"><label class="label" for="amax">@L.T("Максимум баллов", "Ең көп балл", "Max score")</label><input class="input" id="amax" name="maxScore" type="number" min="1" max="1000" value="@asg.MaxScore" /></div>
+                    <div class="field"><label class="label" for="axp">@L.T("XP за сдачу", "Тапсыру үшін XP", "XP reward")</label><input class="input" id="axp" name="xp" type="number" min="0" max="1000" value="@asg.Xp" /></div>
+                    <div class="field"><label class="label" for="adue">@L.T("Срок, дней после записи", "Мерзім, күн", "Due, days after enrolling")</label><input class="input" id="adue" name="dueDays" type="number" min="1" max="365" value="@asg.DueDays" /></div>
+                    <div class="field" style="grid-column:span 2"><label class="label" for="afmt">@L.T("Форматы файлов", "Файл пішімдері", "File formats")</label><input class="input" id="afmt" name="formats" value="@asg.Formats" maxlength="200" /></div>
+                    <div class="field"><label class="label" for="amb">@L.T("Размер файла, МБ", "Файл өлшемі, МБ", "Max size, MB")</label><input class="input" id="amb" name="maxMb" type="number" min="1" max="100" value="@asg.MaxMb" /></div>
+                </div>
+                <div class="flex justify-end mt-4"><button class="btn btn-secondary" type="submit">@L.T("Сохранить настройки", "Баптауларды сақтау", "Save settings")</button></div>
+            </form>
+        }
+    </div>
+
+    <aside class="col gap-5" style="position:sticky;top:90px">
+        <div class="card">
+            <div class="card-title mb-3">@Html.Icon("type", "icon-sm") @L.T("Оформление текста", "Мәтінді безендіру", "Text formatting")</div>
+            <div class="text-sm col gap-2" style="line-height:1.6">
+                <div><code>## Заголовок</code></div>
+                <div><code>- пункт списка</code></div>
+                <div><code>1. шаг по порядку</code></div>
+                <div><code>&gt; подсказка</code> — @L.T("жёлтый блок с лампочкой", "шамы бар сары блок", "yellow tip box")</div>
+                <div><code>**жирный**</code>, <code>`код`</code></div>
+                <div><code>```php</code> … <code>```</code> — @L.T("блок кода", "код блогы", "code block")</div>
+                <div class="muted">@L.T("Пустая строка — новый абзац.", "Бос жол — жаңа абзац.", "A blank line starts a paragraph.")</div>
+            </div>
+        </div>
+        <div class="card card-soft">
+            <div class="flex items-center gap-3 mb-2"><span class="ai-avatar sm">@Html.Icon("sparkles")</span><b>@L.T("Совет", "Кеңес", "Tip")</b></div>
+            <p class="text-sm muted">@L.T("Хороший урок: короткое видео 5–15 минут, конспект с примерами кода и одна подсказка с главной мыслью. В конце модуля — тест из 5–10 вопросов с объяснениями.", "Жақсы сабақ: қысқа бейне, конспект және тест.", "A good lesson: a 5–15 minute video, notes with code examples and one key tip; a 5–10 question quiz per module.")</p>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById("aiQuestions");
+    if (!form) return;
+    form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const state = document.getElementById("aiQState");
+        const btn = form.querySelector("button");
+        btn.disabled = true;
+        state.textContent = "@L.T("AI читает уроки и составляет вопросы… это займёт до минуты.", "AI сабақтарды оқып, сұрақтар құрастыруда…", "AI is reading the lessons and writing questions… up to a minute.")";
+        const body = new FormData(form);
+        body.set("lessonId", "@Model.Id");
+        try {
+            const r = await fetch("/Ai/Questions", { method: "POST", body });
+            const res = r.ok ? await r.json() : { ok: false, error: "@L.T("Ошибка сервера.", "Сервер қатесі.", "Server error.")" };
+            if (res.ok) location.reload();
+            else { state.textContent = res.error; btn.disabled = false; }
+        } catch { state.textContent = "@L.T("Нет связи с сервером.", "Сервермен байланыс жоқ.", "No connection.")"; btn.disabled = false; }
+    });
+})();
+</script>
+}

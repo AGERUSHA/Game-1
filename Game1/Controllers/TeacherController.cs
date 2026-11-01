@@ -10,7 +10,7 @@ namespace Game1.Controllers;
 
 /// <summary>Teacher area. Grading works on real submissions from SQL Server; the rest is still mock data.</summary>
 [Authorize(Roles = "teacher,admin")]
-public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L) : Controller
+public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsAdmin => User.IsInRole("admin");
@@ -21,9 +21,15 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
 
     public IActionResult Students() => View(data.GetStudents());
 
-    public IActionResult Courses() => View(data.GetTeacherCourses());
+    /// <summary>The teacher's own courses (editable) and colleagues' published courses (view only).</summary>
+    public async Task<IActionResult> Courses()
+    {
+        var uid = MyId;
+        ViewData["Others"] = await studio.CardsAsync(db.Courses.Where(c => c.TeacherId != uid && c.Status == "published"));
+        return View(await studio.CardsAsync(db.Courses.Where(c => c.TeacherId == uid)));
+    }
 
-    public IActionResult CreateCourse() => View();
+    public IActionResult CreateCourse() => RedirectToAction("Create", "Studio");
 
     public IActionResult Analytics() => View(data);
 

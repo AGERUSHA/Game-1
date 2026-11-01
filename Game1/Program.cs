@@ -50,6 +50,8 @@ builder.Services.AddScoped<IEduDataService, SqlEduDataService>();
 
 // Student actions on courses: enrol, complete lessons, rate, bookmark.
 builder.Services.AddScoped<CourseStore>();
+builder.Services.AddScoped<CourseStudio>();
+builder.Services.AddSingleton<AiTutor>();
 // Tests (answers checked on the server) and assignment hand-in (files in App_Data, not wwwroot).
 builder.Services.AddScoped<TestStore>();
 // XP / levels / achievements / quests / shop, notifications, flashcards and focus sessions.

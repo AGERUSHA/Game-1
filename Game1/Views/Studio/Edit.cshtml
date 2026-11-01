@@ -1,0 +1,239 @@
+@model CourseEntity
+@{
+    var admin = User.IsInRole("admin");
+    var tab = ViewData["Tab"] as string ?? "program";
+    dynamic stats = ViewData["Stats"]!;
+    var qCounts = ViewData["QuestionCounts"] as Dictionary<int, int> ?? [];
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = admin ? "a-courses" : "t-courses";
+    ViewData["Role"] = admin ? "admin" : "teacher";
+    var lessons = Model.Modules.SelectMany(m => m.Lessons).ToList();
+    var (statusCls, statusText) = Model.Status switch
+    {
+        "published" => ("badge-success", L.T("Опубликован", "Жарияланған", "Published")),
+        "review" => ("badge-info", L.T("На проверке", "Тексеруде", "In review")),
+        "archived" => ("", L.T("В архиве", "Мұрағатта", "Archived")),
+        _ => ("badge-warning", L.T("Черновик", "Жоба", "Draft")),
+    };
+    (string Icon, string Name) TypeOf(string t) => t switch
+    {
+        "video" => ("play-circle", L.T("Видео", "Бейне", "Video")),
+        "test" => ("clipboard-check", L.T("Тест", "Тест", "Quiz")),
+        "assignment" => ("file-code-2", L.T("Задание", "Тапсырма", "Assignment")),
+        _ => ("file-text", L.T("Статья", "Мақала", "Article")),
+    };
+    string Active(string t) => t == tab ? "active" : "";
+    var confirmLesson = L.T("Удалить урок? Прогресс студентов, попытки теста и сданные работы по нему тоже удалятся.", "Сабақты жою керек пе? Студенттердің прогресі мен жұмыстары да жойылады.", "Delete the lesson? Students' progress, attempts and submissions for it are deleted too.");
+}
+
+<nav class="breadcrumbs"><a href="@(admin ? "/Admin/Courses" : "/Teacher/Courses")">@(admin ? L.T("Курсы платформы", "Платформа курстары", "Platform courses") : L.T("Мои курсы", "Менің курстарым", "My courses"))</a> @Html.Icon("chevron-right") <span>@Model.Title</span></nav>
+<div class="page-head">
+    <div>
+        <div class="flex items-center gap-2 mb-2 wrap"><span class="badge @statusCls">@statusText</span><span class="text-sm muted">@Model.TeacherName</span></div>
+        <h1>@Model.Title</h1>
+        <p>@lessons.Count @L.T("уроков", "сабақ", "lessons") · @stats.Tests @L.T("тестов", "тест", "quizzes") · @stats.Questions @L.T("вопросов", "сұрақ", "questions") · @stats.Students @L.T("студентов", "студент", "students")</p>
+    </div>
+    <div class="flex gap-2 wrap">
+        <a class="btn btn-outline" href="/Studio/Open/@Model.Id">@Html.Icon("eye", "icon-sm") @L.T("Программа глазами студента", "Студент көзімен", "Student view")</a>
+        @if (admin && Model.Status == "published")
+        {
+            <a class="btn btn-outline" href="/Student/CourseDetails/@Model.Id">@Html.Icon("external-link", "icon-sm") @L.T("Открыть в каталоге", "Каталогта ашу", "Open in catalog")</a>
+        }
+    </div>
+</div>
+
+@if (Model.ReviewNote != null && Model.Status == "draft")
+{
+    <div class="status-note mb-5">@Html.Icon("message-square-warning", "icon-sm") <b>@L.T("Администратор вернул курс:", "Әкімші курсты қайтарды:", "Returned by the admin:")</b> @Model.ReviewNote</div>
+}
+
+<div data-tabs-scope>
+    <div class="tabs mb-5">
+        <button class="tab @Active("program")" data-tab="program">@Html.Icon("list-tree", "icon-sm") @L.T("Программа", "Бағдарлама", "Programme")</button>
+        <button class="tab @Active("info")" data-tab="info">@Html.Icon("info", "icon-sm") @L.T("Описание", "Сипаттама", "Details")</button>
+        <button class="tab @Active("materials")" data-tab="materials">@Html.Icon("library", "icon-sm") @L.T("Материалы", "Материалдар", "Materials") · @Model.Materials.Count</button>
+        <button class="tab @Active("publish")" data-tab="publish">@Html.Icon("rocket", "icon-sm") @L.T("Публикация", "Жариялау", "Publish")</button>
+    </div>
+
+    @* ---------------------------------------------------------------- programme *@
+    <section class="settings-panel @Active("program")" data-tab-panel="program">
+        @foreach (var (m, mi) in Model.Modules.Select((m, i) => (m, i)))
+        {
+            <div class="module open">
+                <div class="module-head" style="cursor:default">
+                    <form method="post" asp-action="RenameModule" asp-route-id="@m.Id" class="flex gap-2 grow items-center">
+                        <input class="input" name="title" value="@m.Title" maxlength="200" aria-label="@L.T("Название модуля", "Модуль атауы", "Module title")" style="font-weight:600" />
+                        <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("check", "icon-sm") <span class="hide-sm">@L.T("Сохранить", "Сақтау", "Save")</span></button>
+                    </form>
+                    <div class="studio-actions">
+                        <form method="post" asp-action="MoveModule" asp-route-id="@m.Id" asp-route-dir="-1"><button class="icon-btn" disabled="@(mi == 0)" aria-label="@L.T("Выше", "Жоғары", "Up")">@Html.Icon("arrow-up", "icon-sm")</button></form>
+                        <form method="post" asp-action="MoveModule" asp-route-id="@m.Id" asp-route-dir="1"><button class="icon-btn" disabled="@(mi == Model.Modules.Count - 1)" aria-label="@L.T("Ниже", "Төмен", "Down")">@Html.Icon("arrow-down", "icon-sm")</button></form>
+                        <form method="post" asp-action="DeleteModule" asp-route-id="@m.Id" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@L.T("Удалить модуль со всеми уроками, тестами и заданиями?", "Модульді барлық сабақтарымен жою керек пе?", "Delete the module with all its lessons?")"><button class="icon-btn" aria-label="@L.T("Удалить модуль", "Модульді жою", "Delete module")">@Html.Icon("trash-2", "icon-sm")</button></form>
+                    </div>
+                </div>
+                <div class="module-body"><div style="padding:12px 14px;border-top:1px solid var(--border)">
+                    @if (m.Lessons.Count == 0)
+                    {
+                        <p class="text-sm muted mb-2">@L.T("В модуле пока нет уроков — добавьте первый ниже.", "Модульде әзірге сабақ жоқ.", "No lessons yet — add the first one below.")</p>
+                    }
+                    @foreach (var (l, li) in m.Lessons.Select((l, i) => (l, i)))
+                    {
+                        var (icon, typeName) = TypeOf(l.Type);
+                        <div class="builder-item">
+                            <span class="ibox ibox-sm">@Html.Icon(icon)</span>
+                            <a class="ltitle" href="/Studio/Lesson/@l.Id">@l.Title</a>
+                            <span class="text-sm subtle hide-sm">@typeName · @l.Duration</span>
+                            @if (l.Type == "test" && qCounts.GetValueOrDefault(l.Id) == 0)
+                            {
+                                <span class="badge badge-warning">@L.T("нет вопросов", "сұрақ жоқ", "no questions")</span>
+                            }
+                            else if (l.Type == "video" && string.IsNullOrEmpty(l.VideoUrl))
+                            {
+                                <span class="badge badge-warning">@L.T("нет видео", "бейне жоқ", "no video")</span>
+                            }
+                            else if (l.Type is "video" or "article" && string.IsNullOrWhiteSpace(l.Body))
+                            {
+                                <span class="badge badge-warning">@L.T("нет текста", "мәтін жоқ", "no text")</span>
+                            }
+                            <div class="studio-actions">
+                                <a class="icon-btn" href="/Studio/Lesson/@l.Id" aria-label="@L.T("Редактировать", "Өңдеу", "Edit")">@Html.Icon("pencil", "icon-sm")</a>
+                                <form method="post" asp-action="MoveLesson" asp-route-id="@l.Id" asp-route-dir="-1"><button class="icon-btn" disabled="@(li == 0)" aria-label="@L.T("Выше", "Жоғары", "Up")">@Html.Icon("arrow-up", "icon-sm")</button></form>
+                                <form method="post" asp-action="MoveLesson" asp-route-id="@l.Id" asp-route-dir="1"><button class="icon-btn" disabled="@(li == m.Lessons.Count - 1)" aria-label="@L.T("Ниже", "Төмен", "Down")">@Html.Icon("arrow-down", "icon-sm")</button></form>
+                                <form method="post" asp-action="DeleteLesson" asp-route-id="@l.Id" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@confirmLesson"><button class="icon-btn" aria-label="@L.T("Удалить урок", "Сабақты жою", "Delete lesson")">@Html.Icon("trash-2", "icon-sm")</button></form>
+                            </div>
+                        </div>
+                    }
+                    <form method="post" asp-action="AddLesson" asp-route-id="@m.Id" class="studio-add">
+                        <select class="select" name="type" style="width:auto" aria-label="@L.T("Тип урока", "Сабақ түрі", "Lesson type")">
+                            @foreach (var t in CourseStudio.LessonTypes)
+                            {
+                                <option value="@t">@TypeOf(t).Name</option>
+                            }
+                        </select>
+                        <input class="input" name="title" maxlength="200" placeholder="@L.T("Название нового урока", "Жаңа сабақ атауы", "New lesson title")" aria-label="@L.T("Название нового урока", "Жаңа сабақ атауы", "New lesson title")" />
+                        <button class="btn btn-secondary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить урок", "Сабақ қосу", "Add lesson")</button>
+                    </form>
+                </div></div>
+            </div>
+        }
+        <form method="post" asp-action="AddModule" asp-route-id="@Model.Id" class="card card-soft studio-add mt-4" style="margin-top:16px">
+            <span class="ibox">@Html.Icon("folder-plus")</span>
+            <input class="input" name="title" maxlength="200" placeholder="@L.T($"Модуль {Model.Modules.Count + 1}. Название", $"{Model.Modules.Count + 1}-модуль. Атауы", $"Module {Model.Modules.Count + 1}. Title")" aria-label="@L.T("Название модуля", "Модуль атауы", "Module title")" />
+            <button class="btn btn-primary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить модуль", "Модуль қосу", "Add module")</button>
+        </form>
+    </section>
+
+    @* ---------------------------------------------------------------- details *@
+    <section class="card card-lg settings-panel @Active("info")" data-tab-panel="info" style="max-width:860px">
+        <form method="post" asp-action="SaveInfo" asp-route-id="@Model.Id">
+            <partial name="_InfoForm" model="Model" />
+            <div class="flex justify-end mt-6"><button class="btn btn-primary" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить", "Сақтау", "Save")</button></div>
+        </form>
+    </section>
+
+    @* ---------------------------------------------------------------- materials *@
+    <section class="settings-panel @Active("materials")" data-tab-panel="materials">
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">@L.T("Библиотека курса", "Курс кітапханасы", "Course library")</div>
+                    <p class="text-sm muted">@L.T("Дополнительные видео, статьи, шпаргалки и файлы (PDF, презентации). Студенты курса получат уведомление о новом материале.", "Қосымша бейнелер, мақалалар мен файлдар.", "Extra videos, articles, cheat sheets and files. Enrolled students are notified.")</p>
+                </div>
+                <a class="btn btn-primary" href="/Studio/Material?courseId=@Model.Id">@Html.Icon("plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</a>
+            </div>
+            @if (Model.Materials.Count == 0)
+            {
+                <partial name="_EmptyState" model='new EmptyState("library", L.T("Материалов пока нет", "Материал әзірге жоқ", "No materials yet"), L.T("Добавьте шпаргалку, видео или файл — их увидят все студенты курса.", "Шпаргалка, бейне немесе файл қосыңыз.", "Add a cheat sheet, video or file."))' />
+            }
+            @foreach (var mat in Model.Materials.OrderByDescending(x => x.CreatedAt))
+            {
+                <div class="builder-item">
+                    <span class="ibox ibox-sm">@Html.Icon(mat.FileUrl != null ? "file-down" : mat.VideoUrl != null ? "play-circle" : "file-text")</span>
+                    <a class="ltitle" href="/Studio/Material/@mat.Id">@mat.Title</a>
+                    <span class="text-sm subtle hide-sm">@mat.Meta</span>
+                    <div class="studio-actions">
+                        <a class="icon-btn" href="/Studio/Material/@mat.Id" aria-label="@L.T("Редактировать", "Өңдеу", "Edit")">@Html.Icon("pencil", "icon-sm")</a>
+                        <form method="post" asp-action="DeleteMaterial" asp-route-id="@mat.Id" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@L.T("Удалить материал?", "Материалды жою керек пе?", "Delete this material?")"><button class="icon-btn" aria-label="@L.T("Удалить", "Жою", "Delete")">@Html.Icon("trash-2", "icon-sm")</button></form>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* ---------------------------------------------------------------- publish *@
+    <section class="settings-panel @Active("publish")" data-tab-panel="publish">
+        <div class="grid cols-2" style="gap:20px;align-items:start">
+            <div class="card card-lg">
+                <div class="card-title mb-2">@L.T("Статус курса", "Курс күйі", "Course status")</div>
+                <p class="text-sm muted mb-4">
+                    @(Model.Status switch
+                    {
+                        "draft" => admin ? L.T("Черновик видят только автор и администраторы.", "Жобаны тек автор мен әкімшілер көреді.", "Only the author and admins see a draft.")
+                                         : L.T("Черновик видите только вы. Когда программа будет готова, отправьте курс на проверку администратору.", "Жобаны тек сіз көресіз. Дайын болғанда тексеруге жіберіңіз.", "Only you see a draft. When ready, send it for review."),
+                        "review" => L.T("Курс ждёт проверки администратора. После одобрения он появится в каталоге.", "Курс әкімші тексеруін күтуде.", "Waiting for the admin's review."),
+                        "published" => L.T("Курс в каталоге: студенты могут записаться. Изменения видны сразу.", "Курс каталогта: студенттер жазыла алады.", "In the catalog: students can enrol. Changes are live."),
+                        _ => L.T("Курс в архиве и скрыт из каталога. Прогресс студентов сохранён.", "Курс мұрағатта.", "Archived and hidden. Progress is kept."),
+                    })
+                </p>
+                <div class="flex gap-2 wrap">
+                    @if (admin)
+                    {
+                        if (Model.Status != "published")
+                        {
+                            <form method="post" asp-action="Status" asp-route-id="@Model.Id"><input type="hidden" name="status" value="published" /><button class="btn btn-primary">@Html.Icon("check-circle", "icon-sm") @(Model.Status == "review" ? L.T("Одобрить и опубликовать", "Мақұлдау және жариялау", "Approve and publish") : L.T("Опубликовать", "Жариялау", "Publish"))</button></form>
+                        }
+                        if (Model.Status != "archived")
+                        {
+                            <form method="post" asp-action="Status" asp-route-id="@Model.Id"><input type="hidden" name="status" value="archived" /><button class="btn btn-outline">@Html.Icon("archive", "icon-sm") @L.T("В архив", "Мұрағатқа", "Archive")</button></form>
+                        }
+                    }
+                    else if (Model.Status == "draft")
+                    {
+                        <form method="post" asp-action="Status" asp-route-id="@Model.Id"><input type="hidden" name="status" value="review" /><button class="btn btn-primary">@Html.Icon("send", "icon-sm") @L.T("Отправить на проверку", "Тексеруге жіберу", "Send for review")</button></form>
+                    }
+                    else if (Model.Status == "review")
+                    {
+                        <form method="post" asp-action="Status" asp-route-id="@Model.Id"><input type="hidden" name="status" value="draft" /><button class="btn btn-outline">@Html.Icon("undo-2", "icon-sm") @L.T("Отозвать с проверки", "Тексеруден қайтару", "Withdraw")</button></form>
+                    }
+                    else if (Model.Status == "published")
+                    {
+                        <form method="post" asp-action="Status" asp-route-id="@Model.Id" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@L.T("Снять курс с публикации? Он исчезнет из каталога.", "Курсты жариялаудан алу керек пе?", "Unpublish the course?")"><input type="hidden" name="status" value="draft" /><button class="btn btn-outline">@Html.Icon("eye-off", "icon-sm") @L.T("Снять с публикации", "Жариялаудан алу", "Unpublish")</button></form>
+                    }
+                </div>
+                @if (admin && Model.Status != "draft")
+                {
+                    <form method="post" asp-action="Status" asp-route-id="@Model.Id" class="col gap-2 mt-5">
+                        <input type="hidden" name="status" value="draft" />
+                        <label class="label" for="reason">@L.T("Вернуть автору на доработку", "Авторға пысықтауға қайтару", "Return to the author")</label>
+                        <textarea class="textarea" id="reason" name="reason" rows="2" maxlength="1000" placeholder="@L.T("Что исправить: например, добавить вопросы в тест модуля 2", "Нені түзету керек", "What to fix")"></textarea>
+                        <div><button class="btn btn-danger-soft" type="submit">@Html.Icon("rotate-ccw", "icon-sm") @L.T("Вернуть в черновик", "Жобаға қайтару", "Back to draft")</button></div>
+                    </form>
+                }
+            </div>
+
+            <div class="col gap-5">
+                @if (admin && ViewData["Teachers"] is System.Collections.IEnumerable teachers)
+                {
+                    <form method="post" asp-action="Author" asp-route-id="@Model.Id" class="card card-lg col gap-3">
+                        <div class="card-title">@L.T("Автор курса", "Курс авторы", "Course author")</div>
+                        <p class="text-sm muted">@L.T("Автор может редактировать курс. У демо-курсов автора нет — их меняют только администраторы.", "Автор курсты өңдей алады.", "The author can edit the course. Demo courses have no author account.")</p>
+                        <select class="select" name="teacherId" aria-label="@L.T("Автор", "Автор", "Author")">
+                            <option value="">@L.T("— без автора (только администраторы) —", "— авторсыз —", "— no author (admins only) —")</option>
+                            @foreach (dynamic t in teachers)
+                            {
+                                <option value="@t.Id" selected="@(Model.TeacherId == t.Id)">@t.Name</option>
+                            }
+                        </select>
+                        <div><button class="btn btn-secondary" type="submit">@L.T("Сохранить автора", "Авторды сақтау", "Save author")</button></div>
+                    </form>
+                }
+                <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="card card-lg col gap-3" style="border-color:var(--error-bg)">
+                    <div class="card-title c-error">@Html.Icon("alert-triangle", "icon-sm") @L.T("Удалить курс", "Курсты жою", "Delete course")</div>
+                    <p class="text-sm muted">@L.T("Удалятся все модули, уроки, тесты, задания, материалы и прогресс студентов. Это нельзя отменить. Чтобы подтвердить, введите название курса.", "Барлығы жойылады. Растау үшін курс атауын енгізіңіз.", "Everything is deleted, including students' progress. Type the course title to confirm.")</p>
+                    <input class="input" name="confirm" placeholder="@Model.Title" aria-label="@L.T("Название курса для подтверждения", "Растау үшін курс атауы", "Course title to confirm")" autocomplete="off" />
+                    <div><button class="btn btn-danger" type="submit">@Html.Icon("trash-2", "icon-sm") @L.T("Удалить навсегда", "Біржола жою", "Delete forever")</button></div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>

@@ -34,6 +34,10 @@ public class CourseEntity
 
     [MaxLength(20)] public string Status { get; set; } = "published";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Last change made in the course studio. A demo course edited there is no longer overwritten by CourseSeed.</summary>
+    public DateTime? EditedAt { get; set; }
+    /// <summary>Why the admin sent the course back to draft; shown to the author until the next submission.</summary>
+    [MaxLength(1000)] public string? ReviewNote { get; set; }
 
     public List<ModuleEntity> Modules { get; set; } = [];
     public List<MaterialEntity> Materials { get; set; } = [];

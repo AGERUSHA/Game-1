@@ -1,0 +1,64 @@
+@model CourseEntity
+@* Course details: used on Create and on the "Описание" tab of Edit *@
+<div class="col gap-5">
+    <div class="field">
+        <label class="label" for="ctitle">@L.T("Название курса", "Курс атауы", "Course title") *</label>
+        <input class="input" id="ctitle" name="title" value="@Model.Title" maxlength="200" required placeholder="@L.T("Например: Основы Python", "Мысалы: Python негіздері", "e.g. Python basics")" />
+    </div>
+    <div class="field">
+        <label class="label" for="csub">@L.T("Подзаголовок", "Тақырыпша", "Subtitle")</label>
+        <input class="input" id="csub" name="subtitle" value="@Model.Subtitle" maxlength="200" placeholder="@L.T("Технологии или уровень: «Pandas · NumPy»", "Технологиялар: «Pandas · NumPy»", "Tech or level: “Pandas · NumPy”")" />
+    </div>
+    <div class="field">
+        <label class="label" for="cdesc">@L.T("Описание", "Сипаттама", "Description")</label>
+        <textarea class="textarea" id="cdesc" name="description" rows="3" maxlength="2000" data-counter="#cdescCount" placeholder="@L.T("Чему научится студент и для кого этот курс", "Студент неге үйренеді және курс кімге арналған", "What students learn and who it's for")">@Model.Description</textarea>
+        <small class="hint" id="cdescCount">0 / 2000</small>
+    </div>
+    <div class="field">
+        <label class="label" for="cout">@L.T("Чему вы научитесь — каждый пункт с новой строки", "Не үйренесіз — әр тармақ жаңа жолдан", "What you'll learn — one item per line")</label>
+        <textarea class="textarea" id="cout" name="outcomes" rows="4" maxlength="2000">@Model.Outcomes</textarea>
+    </div>
+    <div class="grid cols-2" style="gap:16px">
+        <div class="field">
+            <label class="label" for="ccat">@L.T("Категория", "Санат", "Category")</label>
+            <input class="input" id="ccat" name="category" value="@Model.Category" maxlength="100" list="catList" />
+            <datalist id="catList">
+                @foreach (var cat in new[] { "Программирование", "Базы данных", "Data Science", "Дизайн", "Искусственный интеллект", "Языки", "Кибербезопасность" })
+                {
+                    <option value="@cat"></option>
+                }
+            </datalist>
+        </div>
+        <div class="field">
+            <label class="label" for="clevel">@L.T("Уровень", "Деңгей", "Level")</label>
+            <select class="select" id="clevel" name="level">
+                @foreach (var lv in CourseStudio.Levels.Append(Model.Level).Where(x => !string.IsNullOrEmpty(x)).Distinct())
+                {
+                    <option value="@lv" selected="@(lv == Model.Level)">@lv</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label class="label" for="chours">@L.T("Длительность, часов", "Ұзақтығы, сағат", "Duration, hours")</label>
+            <input class="input" id="chours" name="hours" type="number" min="0" max="500" value="@Model.Hours" />
+        </div>
+        <div class="field">
+            <label class="label" for="cicon">@L.T("Иконка", "Белгіше", "Icon")</label>
+            <select class="select" id="cicon" name="icon">
+                @foreach (var ic in CourseStudio.Icons)
+                {
+                    <option value="@ic" selected="@(ic == Model.Icon)">@ic</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="field">
+        <span class="label">@L.T("Обложка", "Мұқаба", "Cover")</span>
+        <div class="cover-picker">
+            @foreach (var cv in CourseStudio.Covers)
+            {
+                <label class="cover cover-@cv" title="@cv"><input type="radio" name="cover" value="@cv" checked="@(cv == Model.Cover)" class="sr-only" /></label>
+            }
+        </div>
+    </div>
+</div>
