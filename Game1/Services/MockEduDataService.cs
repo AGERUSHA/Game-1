@@ -279,7 +279,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ grading queue
 
-    public List<Submission> GetSubmissions() =>
+    public virtual List<Submission> GetSubmissions() =>
     [
         new(1, "Акерке Нургали", "АН", "IT-2101", T("Лаб. №4: оптимизация Eloquent и N+1", "№4 зертх.: Eloquent және N+1 оңтайландыру", "Lab 4: Eloquent & N+1 optimization"), "PHP & Laravel", "lab", T("сегодня, 14:20", "бүгін, 14:20", "today, 14:20"), 94, "new", false),
         new(2, "Данияр Сериков", "ДС", "IT-2102", T("Курсовая: REST API и JWT", "Курстық: REST API және JWT", "Coursework: REST API & JWT"), "PHP & Laravel", "course", T("вчера, 19:10", "кеше, 19:10", "yesterday, 19:10"), 89, "new", false),
@@ -289,7 +289,9 @@ public class MockEduDataService(LangService l) : IEduDataService
         new(6, "Тимур Ибраев", "ТИ", "IT-2101", T("Лаб. №3: связи моделей", "№3 зертх.: модель байланыстары", "Lab 3: model relationships"), "PHP & Laravel", "lab", T("неделю назад", "бір апта бұрын", "a week ago"), 91, "graded", false),
     ];
 
-    public SubmissionDetail? GetSubmission(int id)
+    public virtual ReviewStats GetReviewStats() => new(GetSubmissions().Count(s => s.Status is "new" or "review"), 4.2, 85);
+
+    public virtual SubmissionDetail? GetSubmission(int id)
     {
         var s = GetSubmissions().FirstOrDefault(x => x.Id == id);
         if (s is null) return null;
@@ -314,12 +316,18 @@ public class MockEduDataService(LangService l) : IEduDataService
                 }
             }
             """;
-        return new(s, "app/Services/PostFeedService.php", "PHP 8.3 · Laravel 11", code,
+        List<SubmittedFile> files =
+        [
+            new("eloquent_optimization.zip", "14.2 MB", "file-archive"),
+            new("explain_before_after.sql", "3.8 MB", "database"),
+        ];
+        return new(s, files,
+            T("Использовала eager loading и составной индекс — время ответа 840 → 62 мс.", "Eager loading және құрама индекс қолдандым — жауап уақыты 840 → 62 мс.", "Used eager loading and a composite index — response time 840 → 62 ms."),
+            "app/Services/PostFeedService.php", "PHP 8.3 · Laravel 11", code,
             T("Синтаксических ошибок нет. Количество SQL-запросов снизилось со 142 до 3 благодаря with() и withCount(). Пагинация курсором экономит память.",
               "Синтаксистік қате жоқ. with() және withCount() арқасында SQL-сұраулар 142-ден 3-ке азайды.",
               "No syntax errors. SQL queries dropped from 142 to 3 thanks to with() and withCount(). Cursor pagination saves memory."),
-            2, ["eloquent_optimization.zip · 14.2 MB", "explain_before_after.sql · 3.8 MB"],
-            T("Использовала eager loading и составной индекс — время ответа 840 → 62 мс.", "Eager loading және құрама индекс қолдандым — жауап уақыты 840 → 62 мс.", "Used eager loading and a composite index — response time 840 → 62 ms."));
+            2);
     }
 
     // ------------------------------------------------------------------ study modules

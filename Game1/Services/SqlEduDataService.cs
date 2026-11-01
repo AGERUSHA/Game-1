@@ -10,7 +10,8 @@ namespace Game1.Services;
 /// XP / level / streak / league, achievements, notifications, flashcards, calendar, quests, shop.
 /// The teacher and admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
 /// </summary>
-public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression) : MockEduDataService(l)
+public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression,
+    AssignmentStore assignments) : MockEduDataService(l)
 {
     private ClaimsPrincipal? Principal => http.HttpContext?.User;
 
@@ -316,6 +317,75 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         ".png" or ".jpg" or ".jpeg" or ".fig" => "image",
         _ => "file-code-2",
     };
+
+    // ------------------------------------------------------------------ grading queue (teacher)
+
+    /// <summary>Works handed in on the teacher's own courses; an admin sees every course.</summary>
+    private IQueryable<SubmissionEntity> ReviewQueue() => UserId is int uid
+        ? assignments.Reviewable(uid, Principal?.IsInRole("admin") == true)
+        : db.Submissions.Where(_ => false);
+
+    /// <summary>Stored status to the one the grading page shows: a work waiting for review is "new".</summary>
+    private static string QueueStatus(string status) => status switch
+    {
+        "graded" => "graded",
+        "returned" => "returned",
+        _ => "new",
+    };
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+
+    private Submission QueueRow(SubmissionEntity s, string student, string? group, string title, string course, int maxScore) =>
+        new(s.Id, student, Initials(student), group ?? T("Без группы", "Топсыз", "No group"), title, course,
+            "assignment", Ago(s.SubmittedAt), 0, QueueStatus(s.Status), s.Late, maxScore);
+
+    public override List<Submission> GetSubmissions()
+    {
+        var rows = ReviewQueue().Select(s => new
+        {
+            Sub = s,
+            Student = (s.User.FirstName + " " + s.User.LastName).Trim(),
+            s.User.Group,
+            s.Assignment.Title,
+            Course = s.Assignment.Course.Title,
+            s.Assignment.MaxScore,
+        }).ToList();
+
+        // Waiting for review first, then reworks, graded last; oldest hand-in on top.
+        return rows
+            .OrderBy(r => r.Sub.Status == "graded" ? 2 : r.Sub.Status == "returned" ? 1 : 0)
+            .ThenBy(r => r.Sub.SubmittedAt)
+            .Select(r => QueueRow(r.Sub, r.Student, r.Group, r.Title, r.Course, r.MaxScore))
+            .ToList();
+    }
+
+    public override SubmissionDetail? GetSubmission(int id)
+    {
+        var s = ReviewQueue()
+            .Include(x => x.Files)
+            .Include(x => x.User)
+            .Include(x => x.Assignment).ThenInclude(a => a.Course)
+            .FirstOrDefault(x => x.Id == id);
+        if (s == null) return null;
+
+        var student = (s.User.FirstName + " " + s.User.LastName).Trim();
+        var info = QueueRow(s, student, s.User.Group, s.Assignment.Title, s.Assignment.Course.Title, s.Assignment.MaxScore);
+        var files = s.Files.Select(f => new SubmittedFile(f.FileName, Size(f.Size), FileIcon(f.FileName), f.Id)).ToList();
+        var preview = assignments.Preview(s.Files);
+        return new SubmissionDetail(info, files, s.Comment is { Length: > 0 } c ? c : null,
+            preview?.Name, preview?.Language, preview?.Code, Score: s.Score, Feedback: s.Feedback, Xp: s.Assignment.Xp);
+    }
+
+    public override ReviewStats GetReviewStats()
+    {
+        var rows = ReviewQueue().Select(s => new { s.Status, s.Score, s.SubmittedAt, s.GradedAt, s.Assignment.MaxScore }).ToList();
+        var graded = rows.Where(r => r.Status == "graded" && r.Score != null && r.GradedAt != null && r.MaxScore > 0).ToList();
+        return new ReviewStats(
+            rows.Count(r => r.Status == "submitted"),
+            graded.Count == 0 ? null : Math.Round(graded.Average(r => (r.GradedAt!.Value - r.SubmittedAt).TotalHours), 1),
+            graded.Count == 0 ? null : (int)Math.Round(graded.Average(r => r.Score!.Value * 100.0 / r.MaxScore)));
+    }
 
     // ------------------------------------------------------------------ progress, XP, notifications
 

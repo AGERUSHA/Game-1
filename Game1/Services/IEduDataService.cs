@@ -59,6 +59,7 @@ public interface IEduDataService
     // ---- Teacher ----
     List<Submission> GetSubmissions();
     SubmissionDetail? GetSubmission(int id);
+    ReviewStats GetReviewStats();
     List<Course> GetTeacherCourses();
     List<StudentRow> GetStudents();
     List<ReportItem> GetReports();

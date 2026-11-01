@@ -106,8 +106,16 @@ public record ShopItem(string Icon, string Kind, string Title, string Text, int 
 /// <summary>Kind: lab | course | test. Status: new | review | returned | graded.</summary>
 public record Submission(int Id, string Student, string Initials, string Group, string Title, string Course, string Kind,
     string SubmittedAgo, int AiMatch, string Status, bool Late, int MaxScore = 100);
-public record SubmissionDetail(Submission Info, string FileName, string Language, string Code, string AiSummary,
-    int Plagiarism, string[] Files, string? StudentComment);
+/// <summary>
+/// One work open for grading. Everything the teacher does not have yet is null and hides its block:
+/// the code window only appears for a text file we can read, the AI check only once there is a real one.
+/// </summary>
+public record SubmissionDetail(Submission Info, List<SubmittedFile> Files, string? StudentComment,
+    string? FileName = null, string? Language = null, string? Code = null, string? AiSummary = null,
+    int? Plagiarism = null, int? Score = null, string? Feedback = null, int Xp = 0);
+
+/// <summary>Header of the grading page: how many works wait, how fast they get graded, the cohort average.</summary>
+public record ReviewStats(int Pending, double? TurnaroundHours, int? CohortAverage);
 
 // ---- Chart payload consumed by wwwroot/js/edu.js ----
 public record ChartSeries(string Label, int[] Data, string Color = "primary");
