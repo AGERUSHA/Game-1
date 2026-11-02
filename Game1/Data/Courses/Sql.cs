@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class Sql
+public static partial class Sql
 {
     public static CourseDef Course => new(
         "SQL и базы данных", "SQL Server · PostgreSQL", "Базы данных", "Данияр Ахметов", "indigo", "database", "Начальный", 24,

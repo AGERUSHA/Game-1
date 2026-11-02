@@ -220,6 +220,28 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
         return Json(new { ok = true, added });
     }
 
+    // ------------------------------------------------------------------ teacher: translate studio texts
+
+    /// <summary>Form fields "f_title", "f_body"… (Russian) → {kk:{title,body…}, en:{…}} for the KZ / EN tabs.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "teacher,admin")]
+    public async Task<IActionResult> Translate()
+    {
+        var fields = Request.Form.Where(f => f.Key.StartsWith("f_") && f.Value.ToString().Trim().Length > 0)
+            .Take(10).ToDictionary(f => f.Key[2..], f => f.Value.ToString());
+        if (fields.Count == 0) return Fail("Нечего переводить.", "Аударатын ештеңе жоқ.", "Nothing to translate.");
+        if (fields.Values.Sum(v => v.Length) > 40_000) return Fail("Текст слишком длинный для перевода за раз.", "Мәтін тым ұзын.", "The text is too long to translate at once.");
+
+        object Lang() => new { type = "object", additionalProperties = false, required = fields.Keys.ToArray(),
+            properties = fields.Keys.ToDictionary(k => k, _ => (object)new { type = "string" }) };
+        var schema = new { type = "object", additionalProperties = false, required = new[] { "kk", "en" }, properties = new { kk = Lang(), en = Lang() } };
+        var prompt = "Переведи поля учебного курса с русского на казахский (kk) и английский (en). Сохрани разметку (##, -, 1., >, **, `код`, блоки ```), "
+            + "не переводи код, имена команд и идентификаторы. В поле options сохрани число строк и их порядок.\n\n"
+            + string.Join("\n\n", fields.Select(f => $"<{f.Key}>\n{f.Value}\n</{f.Key}>"));
+        var (result, error) = await ai.JsonAsync<Dictionary<string, Dictionary<string, string>>>(
+            "Ты — переводчик учебных материалов по IT для студентов Казахстана.", prompt, schema, maxTokens: 16000);
+        return result == null ? Fail(error) : Json(new { ok = true, kk = result.GetValueOrDefault("kk"), en = result.GetValueOrDefault("en") });
+    }
+
     // ------------------------------------------------------------------ teacher: draft review of a submission
 
     private record DraftReview(int Score, string Summary, string[] Strengths, string[] Issues, string Feedback);

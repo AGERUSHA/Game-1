@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class JavaScript
+public static partial class JavaScript
 {
     public static CourseDef Course => new(
         "Modern JavaScript", "ES2024 · TypeScript", "Программирование", "Тимур Касымов", "fuchsia", "braces", "Средний", 40,

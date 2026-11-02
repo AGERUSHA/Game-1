@@ -19,6 +19,8 @@ public class CourseEntity
 
     /// <summary>"What you'll learn" — one item per line.</summary>
     [MaxLength(2000)] public string Outcomes { get; set; } = "";
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 
     /// <summary>Author account; null for the demo courses seeded on first start.</summary>
     public int? TeacherId { get; set; }
@@ -49,6 +51,8 @@ public class ModuleEntity
     public int CourseId { get; set; }
     public CourseEntity Course { get; set; } = null!;
     [MaxLength(200)] public string Title { get; set; } = "";
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
     public int Order { get; set; }
     public List<LessonEntity> Lessons { get; set; } = [];
 }
@@ -68,6 +72,8 @@ public class LessonEntity
     public string Body { get; set; } = "";
     /// <summary>YouTube / video link for video lessons.</summary>
     [MaxLength(500)] public string? VideoUrl { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 }
 
 /// <summary>Library item of a course. Type: video | pdf | article | presentation.</summary>
@@ -82,6 +88,8 @@ public class MaterialEntity
     [MaxLength(50)] public string Meta { get; set; } = "";
     public string Body { get; set; } = "";
     [MaxLength(500)] public string? VideoUrl { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
     /// <summary>Uploaded file under wwwroot/uploads/materials (null until the teacher uploads one).</summary>
     [MaxLength(300)] public string? FileUrl { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -156,6 +164,8 @@ public class QuestionEntity
     [MaxLength(2000)] public string? Code { get; set; }
     /// <summary>Why the right answer is right — shown in the review after the test.</summary>
     [MaxLength(2000)] public string? Explanation { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 }
 
 /// <summary>

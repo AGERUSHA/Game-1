@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class EnglishForIt
+public static partial class EnglishForIt
 {
     public static CourseDef Course => new(
         "English for IT", "B1 → B2", "Языки", "Sarah Collins", "indigo", "languages", "B1–B2", 18,

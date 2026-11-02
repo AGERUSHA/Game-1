@@ -1,0 +1,20 @@
+@* RU / KZ / EN switch of a studio form, with "translate with AI" filling the KZ and EN tabs from the Russian text *@
+@inject AiTutor Ai
+<div class="i18n-bar">
+    <div class="segmented" role="tablist" aria-label="@L.T("Язык", "Тіл", "Language")">
+        <button type="button" class="active" data-lang-tab="ru">RU</button>
+        <button type="button" data-lang-tab="kk">KZ</button>
+        <button type="button" data-lang-tab="en">EN</button>
+    </div>
+    @if (Ai.IsConfigured)
+    {
+        <button type="button" class="btn btn-ghost btn-sm" data-ai-translate
+                data-busy="@L.T("AI переводит…", "AI аударуда…", "AI is translating…")"
+                data-done="@L.T("Готово — проверьте перевод на вкладках KZ и EN и сохраните.", "Дайын — KZ және EN қойындыларын тексеріп, сақтаңыз.", "Done — check the KZ and EN tabs and save.")"
+                data-empty="@L.T("Сначала заполните текст на русском.", "Алдымен орысша мәтінді толтырыңыз.", "Fill in the Russian text first.")"
+                data-failed="@L.T("Не удалось перевести. Попробуйте ещё раз.", "Аудару мүмкін болмады.", "Translation failed. Try again.")">
+            @Html.Icon("languages", "icon-sm") @L.T("Перевести с AI", "AI-мен аудару", "Translate with AI")
+        </button>
+    }
+    <span class="text-sm muted" data-ai-translate-state role="status"></span>
+</div>

@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class Algorithms
+public static partial class Algorithms
 {
     public static CourseDef Course => new(
         "Алгоритмы и структуры данных", "C# · Big O", "Программирование", "Ерлан Сейткали", "deep", "git-branch", "Продвинутый", 36,

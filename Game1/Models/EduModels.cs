@@ -127,3 +127,9 @@ public record ChartSpec(string Type, string[] Labels, ChartSeries[] Series, bool
 /// </summary>
 public record EmptyState(string Icon, string Title, string Text, string? For = null,
     string? ActionText = null, string? ActionHref = null, string Mood = "is-thinking");
+
+// ---- Course studio translations (Views/Studio/_I18nPanes.cshtml) ----
+/// <summary>Kazakh and English versions of a studio form: the entity's I18n JSON and the translatable fields.</summary>
+public record I18nForm(string? Json, params I18nField[] Fields);
+/// <summary>Input: form input name without the language suffix; Field: key in the I18n JSON; Rows: 0 = single-line input.</summary>
+public record I18nField(string Input, string Field, string Label, int Rows = 0, bool Mono = false);

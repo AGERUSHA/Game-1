@@ -1,4 +1,5 @@
 using Game1.Models;
+using Game1.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Game1.Data;
@@ -214,6 +215,7 @@ public static partial class TestSeed
                     Options = string.Join('\n', q.Options), Code = q.Code,
                 });
             l.Duration = $"{test.Questions.Count} вопр.";
+            Translate(l.Title, qs, test);
         }
 
         var due = 7 + 3 * assigned.Count;
@@ -242,5 +244,45 @@ public static partial class TestSeed
         }
         (difficulty, minutes, questions) = ("medium", 10, []);
         return false;
+    }
+
+    // ------------------------------------------------------------------ translations
+
+    /// <summary>A question in Kazakh or English: same position in the quiz, same option order.</summary>
+    private record Tq(string Text, string Topic, string Explanation, string[] Options);
+
+    private static readonly Lazy<Dictionary<string, Dictionary<string, Tq[]>>> Translations = new(() => new()
+    {
+        ["kk"] = Kk1.Concat(Kk2).ToDictionary(),
+        ["en"] = En1.Concat(En2).ToDictionary(),
+    });
+
+    /// <summary>Writes the Kazakh / English versions into each question's I18n (see Services/ContentText).</summary>
+    private static void Translate(string quiz, Q[] questions, TestEntity test)
+    {
+        var langs = Translations.Value
+            .Select(t => (Lang: t.Key, Items: t.Value.GetValueOrDefault(quiz)))
+            .Where(t => t.Items != null).ToList();
+        foreach (var (lang, items) in langs)
+            if (items!.Length != questions.Length)
+                throw new InvalidOperationException($"Quiz «{quiz}»: {lang} has {items.Length} questions, expected {questions.Length}.");
+
+        for (var i = 0; i < questions.Length; i++)
+        {
+            var entity = test.Questions.FirstOrDefault(q => q.Text == questions[i].Text);
+            if (entity == null) continue;
+            var fields = new Dictionary<string, Dictionary<string, string>>();
+            foreach (var (lang, items) in langs)
+            {
+                var t = items![i];
+                if (t.Options.Length != questions[i].Options.Length)
+                    throw new InvalidOperationException($"Quiz «{quiz}», question {i + 1}: {lang} has {t.Options.Length} options, expected {questions[i].Options.Length}.");
+                fields[lang] = new()
+                {
+                    ["Text"] = t.Text, ["Topic"] = t.Topic, ["Explanation"] = t.Explanation, ["Options"] = string.Join('\n', t.Options),
+                };
+            }
+            entity.I18n = ContentText.Write(fields);
+        }
     }
 }

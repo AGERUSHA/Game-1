@@ -9,7 +9,7 @@ namespace Game1.Services;
 /// A teacher may change only courses they own; an admin may change any course.
 /// Every change stamps the course's EditedAt, so a demo course edited here is no longer reset by CourseSeed.
 /// </summary>
-public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier notifier, IWebHostEnvironment env)
+public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier notifier, IWebHostEnvironment env, ContentText content)
 {
     public static readonly string[] Covers = ["violet", "indigo", "fuchsia", "blue", "plum", "deep"];
     public static readonly string[] Icons = ["book-open", "server", "database", "braces", "bar-chart-3", "pen-tool", "git-branch", "brain-circuit", "languages", "shield", "globe", "cpu", "code-2", "smartphone", "calculator", "flask-conical"];
@@ -48,10 +48,11 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
     public Task<AssignmentEntity?> AssignmentOfAsync(int lessonId) =>
         db.Assignments.FirstOrDefaultAsync(a => a.LessonId == lessonId);
 
-    private Task SaveAsync(CourseEntity c)
+    private async Task SaveAsync(CourseEntity c)
     {
         c.EditedAt = DateTime.UtcNow;
-        return db.SaveChangesAsync();
+        await db.SaveChangesAsync();
+        content.Invalidate();   // translations are looked up by text, which may just have changed
     }
 
     /// <summary>Course cards for the teacher / admin lists: lessons, students, rating and average completion.</summary>
@@ -76,9 +77,10 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
     public record CourseInfo(string Title, string Subtitle, string Category, string Description, string Outcomes,
         string Cover, string Icon, string Level, int Hours);
 
-    public async Task<CourseEntity> CreateAsync(CourseInfo info, int authorId, string authorName)
+    /// <param name="i18n">Kazakh / English texts of the course (see ContentText.Write).</param>
+    public async Task<CourseEntity> CreateAsync(CourseInfo info, int authorId, string authorName, string? i18n = null)
     {
-        var c = new CourseEntity { TeacherId = authorId, TeacherName = authorName, Status = "draft" };
+        var c = new CourseEntity { TeacherId = authorId, TeacherName = authorName, Status = "draft", I18n = i18n };
         Apply(c, info);
         c.Modules.Add(new ModuleEntity { Title = "Модуль 1", Order = 0 });
         db.Courses.Add(c);
@@ -288,7 +290,7 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
         return null;
     }
 
-    public async Task SaveQuestionAsync(LessonEntity l, TestEntity t, int? questionId, QuestionForm f, string[] options)
+    public async Task SaveQuestionAsync(LessonEntity l, TestEntity t, int? questionId, QuestionForm f, string[] options, string? i18n = null)
     {
         var q = questionId is int id ? t.Questions.FirstOrDefault(x => x.Id == id) : null;
         if (q == null)
@@ -297,6 +299,7 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
             t.Questions.Add(q);
         }
         q.Text = Clip(f.Text.Trim(), 1000);
+        q.I18n = i18n;
         q.Options = Clip(string.Join('\n', options), 2000);
         q.Correct = f.Correct - 1;
         q.Topic = Clip(f.Topic ?? "", 100);
@@ -348,7 +351,7 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
     public record MaterialForm(string Title, string Type, string Meta, string Body, string? VideoUrl);
 
     /// <summary>Creates or updates a material; an uploaded file replaces the old one. Returns an error key or null.</summary>
-    public async Task<string?> SaveMaterialAsync(CourseEntity c, MaterialEntity? m, MaterialForm f, IFormFile? file)
+    public async Task<string?> SaveMaterialAsync(CourseEntity c, MaterialEntity? m, MaterialForm f, IFormFile? file, string? i18n = null)
     {
         if (string.IsNullOrWhiteSpace(f.Title)) return "title";
         string? url = null;
@@ -367,6 +370,7 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
         var isNew = m == null;
         m ??= new MaterialEntity { CourseId = c.Id };
         m.Title = Clip(f.Title, 200);
+        m.I18n = i18n;
         m.Type = f.Type is "video" or "article" or "pdf" or "presentation" ? f.Type : "article";
         m.Body = f.Body.Replace("\r", "");
         m.VideoUrl = string.IsNullOrWhiteSpace(f.VideoUrl) ? null : Clip(f.VideoUrl.Trim(), 500);

@@ -31,6 +31,17 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
         return RedirectToAction(action, route);
     }
 
+    /// <summary>
+    /// Kazakh / English versions of a form's texts: input "title_kk" goes to {"kk":{"Title":…}}.
+    /// Russian (the author's language) stays in the plain fields.
+    /// </summary>
+    private static string? I18n(IFormCollection f, params (string Input, string Field)[] fields) =>
+        ContentText.Write(ContentText.Translated.ToDictionary(lang => lang,
+            lang => fields.ToDictionary(x => x.Field, x => f[$"{x.Input}_{lang}"].ToString())));
+
+    private static readonly (string, string)[] CourseFields =
+        [("title", "Title"), ("subtitle", "Subtitle"), ("description", "Description"), ("outcomes", "Outcomes")];
+
     private static CourseStudio.CourseInfo Info(IFormCollection f) => new(
         f["title"].ToString(), f["subtitle"].ToString(), f["category"].ToString(), f["description"].ToString(),
         f["outcomes"].ToString(), f["cover"].ToString(), f["icon"].ToString(), f["level"].ToString(),
@@ -53,7 +64,7 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
                 Outcomes = info.Outcomes, Cover = info.Cover, Icon = info.Icon, Level = info.Level, Hours = info.Hours });
         }
         var name = await db.Users.Where(u => u.Id == MyId).Select(u => (u.FirstName + " " + u.LastName).Trim()).FirstAsync();
-        var c = await studio.CreateAsync(info, MyId, name);
+        var c = await studio.CreateAsync(info, MyId, name, I18n(form, CourseFields));
         return Ok("Курс создан. Теперь соберите программу.", "Курс жасалды. Енді бағдарламаны құрыңыз.", "Course created. Now build the programme.",
             nameof(Edit), new { id = c.Id, tab = "program" });
     }
@@ -86,6 +97,7 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
         var info = Info(form);
         if (string.IsNullOrWhiteSpace(info.Title))
             return Fail("Название курса не может быть пустым.", "Курс атауы бос болмауы керек.", "The title can't be empty.", nameof(Edit), new { id, tab = "info" });
+        c.I18n = I18n(form, CourseFields);
         await studio.UpdateInfoAsync(c, info);
         return Ok("Описание курса сохранено", "Курс сипаттамасы сақталды", "Course details saved", nameof(Edit), new { id, tab = "info" });
     }
@@ -151,9 +163,10 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> RenameModule(int id, string? title)
+    public async Task<IActionResult> RenameModule(int id, string? title, IFormCollection form)
     {
         if (await studio.FindModuleAsync(id, MyId, IsAdmin) is not { } m) return NotFound();
+        m.I18n = I18n(form, ("title", "Title"));
         if (!string.IsNullOrWhiteSpace(title)) await studio.RenameModuleAsync(m, title);
         return Ok("Модуль переименован", "Модуль атауы өзгертілді", "Module renamed", nameof(Edit), new { id = m.CourseId, tab = "program" });
     }
@@ -197,14 +210,18 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveLesson(int id, string title, string? duration, string? body, string? videoUrl, int? moduleId)
+    public async Task<IActionResult> SaveLesson(int id, string title, string? duration, string? body, string? videoUrl, int? moduleId, IFormCollection form)
     {
+        foreach (var lang in ContentText.Translated)
+            if (form[$"video_{lang}"].ToString() is { Length: > 0 } v && VideoLinks.Embed(v) == null)
+                return Fail($"Ссылка на видео ({lang.ToUpperInvariant()}) не распознана — нужна ссылка YouTube.", $"Бейне сілтемесі ({lang.ToUpperInvariant()}) танылмады.", $"The {lang.ToUpperInvariant()} video link is not a YouTube link.", nameof(Lesson), new { id });
         if (await studio.FindLessonAsync(id, MyId, IsAdmin) is not { } l) return NotFound();
         if (string.IsNullOrWhiteSpace(title))
             return Fail("Название урока не может быть пустым.", "Сабақ атауы бос болмауы керек.", "The lesson title can't be empty.", nameof(Lesson), new { id });
         if (l.Type == "video" && !string.IsNullOrWhiteSpace(videoUrl) && VideoLinks.Embed(videoUrl) == null)
             return Fail("Ссылка на видео не распознана. Вставьте ссылку YouTube вида https://www.youtube.com/watch?v=…",
                 "Бейне сілтемесі танылмады. YouTube сілтемесін қойыңыз.", "Video link not recognised. Paste a YouTube link.", nameof(Lesson), new { id });
+        l.I18n = I18n(form, ("title", "Title"), ("body", "Body"), ("video", "VideoUrl"), ("duration", "Duration"));
         await studio.UpdateLessonAsync(l, new(title, duration ?? "", body ?? "", videoUrl, moduleId));
         return Ok("Урок сохранён", "Сабақ сақталды", "Lesson saved", nameof(Lesson), new { id });
     }
@@ -237,17 +254,25 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveQuestion(int id, int? qid, string text, string options, int correct, string? topic, string? code, string? explanation)
+    public async Task<IActionResult> SaveQuestion(int id, int? qid, string text, string options, int correct, string? topic, string? code, string? explanation, IFormCollection form)
     {
         if (await studio.FindLessonAsync(id, MyId, IsAdmin) is not { } l || await studio.TestOfAsync(id) is not { } t) return NotFound();
-        var form = new CourseStudio.QuestionForm(text ?? "", options ?? "", correct, topic, code, explanation);
-        switch (CourseStudio.Check(form, out var opts))
+        var question = new CourseStudio.QuestionForm(text ?? "", options ?? "", correct, topic, code, explanation);
+        switch (CourseStudio.Check(question, out var opts))
         {
             case "text": return Fail("Введите текст вопроса.", "Сұрақ мәтінін енгізіңіз.", "Enter the question.", nameof(Lesson), new { id, q = qid });
             case "options": return Fail("Нужно от 2 до 6 вариантов ответа — каждый с новой строки.", "2–6 жауап нұсқасы керек — әрқайсысы жаңа жолдан.", "Give 2–6 options, one per line.", nameof(Lesson), new { id, q = qid });
             case "correct": return Fail("Номер правильного ответа должен совпадать с одним из вариантов.", "Дұрыс жауап нөмірі нұсқалардың біріне сәйкес келуі керек.", "The right answer number must match an option.", nameof(Lesson), new { id, q = qid });
         }
-        await studio.SaveQuestionAsync(l, t, qid, form, opts);
+        // A translation keeps the options in the same order, so the right answer stays at the same position.
+        foreach (var lang in ContentText.Translated)
+            if (form[$"options_{lang}"].ToString() is { Length: > 0 } o
+                && o.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length != opts.Length)
+                return Fail($"В переводе ({lang.ToUpperInvariant()}) должно быть столько же вариантов ответа, сколько в оригинале: {opts.Length}.",
+                    $"Аудармада ({lang.ToUpperInvariant()}) жауап нұсқалары түпнұсқадағыдай болуы керек: {opts.Length}.",
+                    $"The {lang.ToUpperInvariant()} translation needs the same number of options as the original: {opts.Length}.", nameof(Lesson), new { id, q = qid });
+        await studio.SaveQuestionAsync(l, t, qid, question, opts,
+            I18n(form, ("text", "Text"), ("options", "Options"), ("explanation", "Explanation"), ("topic", "Topic")));
         return Ok(qid == null ? "Вопрос добавлен" : "Вопрос сохранён", qid == null ? "Сұрақ қосылды" : "Сұрақ сақталды", qid == null ? "Question added" : "Question saved", nameof(Lesson), new { id });
     }
 
@@ -291,7 +316,7 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
     }
 
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(CourseStudio.MaxMaterialMb * 1024L * 1024 + 1_000_000)]
-    public async Task<IActionResult> SaveMaterial(int? id, int courseId, string title, string type, string? meta, string? body, string? videoUrl, IFormFile? file)
+    public async Task<IActionResult> SaveMaterial(int? id, int courseId, string title, string type, string? meta, string? body, string? videoUrl, IFormFile? file, IFormCollection form)
     {
         MaterialEntity? m = null;
         if (id is int mid && (m = await studio.FindMaterialAsync(mid, MyId, IsAdmin)) == null) return NotFound();
@@ -299,7 +324,8 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
         if (!string.IsNullOrWhiteSpace(videoUrl) && VideoLinks.Embed(videoUrl) == null)
             return Fail("Ссылка на видео не распознана — нужна ссылка YouTube.", "Бейне сілтемесі танылмады.", "Not a YouTube link.", nameof(Material), new { id, courseId });
 
-        var error = await studio.SaveMaterialAsync(c, m, new(title ?? "", type ?? "article", meta ?? "", body ?? "", videoUrl), file);
+        var error = await studio.SaveMaterialAsync(c, m, new(title ?? "", type ?? "article", meta ?? "", body ?? "", videoUrl), file,
+            I18n(form, ("title", "Title"), ("body", "Body"), ("video", "VideoUrl"), ("meta", "Meta")));
         return error switch
         {
             "title" => Fail("Введите название материала.", "Материал атауын енгізіңіз.", "Enter a title.", nameof(Material), new { id, courseId }),

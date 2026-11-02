@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class MachineLearning
+public static partial class MachineLearning
 {
     public static CourseDef Course => new(
         "Основы машинного обучения", "scikit-learn · Models", "Искусственный интеллект", "Мадина Омарова", "violet", "brain-circuit", "Средний", 34,

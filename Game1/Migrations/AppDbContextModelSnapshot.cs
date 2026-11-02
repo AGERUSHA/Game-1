@@ -171,6 +171,9 @@ namespace Game1.Migrations
                     b.Property<int>("Hours")
                         .HasColumnType("int");
 
+                    b.Property<string>("I18n")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -503,6 +506,9 @@ namespace Game1.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("I18n")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("ModuleId")
                         .HasColumnType("int");
 
@@ -551,6 +557,9 @@ namespace Game1.Migrations
                     b.Property<string>("FileUrl")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("I18n")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Meta")
                         .IsRequired()
@@ -618,6 +627,9 @@ namespace Game1.Migrations
 
                     b.Property<int>("CourseId")
                         .HasColumnType("int");
+
+                    b.Property<string>("I18n")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Order")
                         .HasColumnType("int");
@@ -729,6 +741,9 @@ namespace Game1.Migrations
                     b.Property<string>("Explanation")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("I18n")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Options")
                         .IsRequired()

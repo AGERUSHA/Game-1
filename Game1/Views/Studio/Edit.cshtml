@@ -61,7 +61,7 @@
         {
             <div class="module open">
                 <div class="module-head" style="cursor:default">
-                    <form method="post" asp-action="RenameModule" asp-route-id="@m.Id" class="flex gap-2 grow items-center">
+                    <form method="post" asp-action="RenameModule" asp-route-id="@m.Id" class="flex gap-2 grow items-center" id="rename-@m.Id">
                         <input class="input" name="title" value="@m.Title" maxlength="200" aria-label="@L.T("Название модуля", "Модуль атауы", "Module title")" style="font-weight:600" />
                         <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("check", "icon-sm") <span class="hide-sm">@L.T("Сохранить", "Сақтау", "Save")</span></button>
                     </form>
@@ -72,6 +72,12 @@
                     </div>
                 </div>
                 <div class="module-body"><div style="padding:12px 14px;border-top:1px solid var(--border)">
+                    @{ var mt = ContentText.Parse(m.I18n); }
+                    <div class="flex gap-2 wrap items-center mb-3 text-sm">
+                        <span class="subtle">@L.T("Название модуля:", "Модуль атауы:", "Module title:")</span>
+                        <input class="input input-sm" form="rename-@m.Id" name="title_kk" value="@(mt.GetValueOrDefault("kk")?.GetValueOrDefault("Title"))" placeholder="KZ" aria-label="@L.T("Название на казахском", "Қазақша атауы", "Title in Kazakh")" style="flex:1;min-width:160px" />
+                        <input class="input input-sm" form="rename-@m.Id" name="title_en" value="@(mt.GetValueOrDefault("en")?.GetValueOrDefault("Title"))" placeholder="EN" aria-label="@L.T("Название на английском", "Ағылшынша атауы", "Title in English")" style="flex:1;min-width:160px" />
+                    </div>
                     @if (m.Lessons.Count == 0)
                     {
                         <p class="text-sm muted mb-2">@L.T("В модуле пока нет уроков — добавьте первый ниже.", "Модульде әзірге сабақ жоқ.", "No lessons yet — add the first one below.")</p>

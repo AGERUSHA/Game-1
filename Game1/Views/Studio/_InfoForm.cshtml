@@ -1,23 +1,31 @@
 @model CourseEntity
 @* Course details: used on Create and on the "Описание" tab of Edit *@
-<div class="col gap-5">
-    <div class="field">
-        <label class="label" for="ctitle">@L.T("Название курса", "Курс атауы", "Course title") *</label>
-        <input class="input" id="ctitle" name="title" value="@Model.Title" maxlength="200" required placeholder="@L.T("Например: Основы Python", "Мысалы: Python негіздері", "e.g. Python basics")" />
+<div class="col gap-5" data-lang-scope>
+    <partial name="_LangBar" />
+    <div data-lang-pane="ru" class="active">
+        <div class="field">
+            <label class="label" for="ctitle">@L.T("Название курса", "Курс атауы", "Course title") *</label>
+            <input class="input" id="ctitle" name="title" data-i18n="title" value="@Model.Title" maxlength="200" required placeholder="@L.T("Например: Основы Python", "Мысалы: Python негіздері", "e.g. Python basics")" />
+        </div>
+        <div class="field">
+            <label class="label" for="csub">@L.T("Подзаголовок", "Тақырыпша", "Subtitle")</label>
+            <input class="input" id="csub" name="subtitle" data-i18n="subtitle" value="@Model.Subtitle" maxlength="200" placeholder="@L.T("Технологии или уровень: «Pandas · NumPy»", "Технологиялар: «Pandas · NumPy»", "Tech or level: “Pandas · NumPy”")" />
+        </div>
+        <div class="field">
+            <label class="label" for="cdesc">@L.T("Описание", "Сипаттама", "Description")</label>
+            <textarea class="textarea" id="cdesc" name="description" data-i18n="description" rows="3" maxlength="2000" data-counter="#cdescCount" placeholder="@L.T("Чему научится студент и для кого этот курс", "Студент неге үйренеді және курс кімге арналған", "What students learn and who it's for")">@Model.Description</textarea>
+            <small class="hint" id="cdescCount">0 / 2000</small>
+        </div>
+        <div class="field">
+            <label class="label" for="cout">@L.T("Чему вы научитесь — каждый пункт с новой строки", "Не үйренесіз — әр тармақ жаңа жолдан", "What you'll learn — one item per line")</label>
+            <textarea class="textarea" id="cout" name="outcomes" data-i18n="outcomes" rows="4" maxlength="2000">@Model.Outcomes</textarea>
+        </div>
     </div>
-    <div class="field">
-        <label class="label" for="csub">@L.T("Подзаголовок", "Тақырыпша", "Subtitle")</label>
-        <input class="input" id="csub" name="subtitle" value="@Model.Subtitle" maxlength="200" placeholder="@L.T("Технологии или уровень: «Pandas · NumPy»", "Технологиялар: «Pandas · NumPy»", "Tech or level: “Pandas · NumPy”")" />
-    </div>
-    <div class="field">
-        <label class="label" for="cdesc">@L.T("Описание", "Сипаттама", "Description")</label>
-        <textarea class="textarea" id="cdesc" name="description" rows="3" maxlength="2000" data-counter="#cdescCount" placeholder="@L.T("Чему научится студент и для кого этот курс", "Студент неге үйренеді және курс кімге арналған", "What students learn and who it's for")">@Model.Description</textarea>
-        <small class="hint" id="cdescCount">0 / 2000</small>
-    </div>
-    <div class="field">
-        <label class="label" for="cout">@L.T("Чему вы научитесь — каждый пункт с новой строки", "Не үйренесіз — әр тармақ жаңа жолдан", "What you'll learn — one item per line")</label>
-        <textarea class="textarea" id="cout" name="outcomes" rows="4" maxlength="2000">@Model.Outcomes</textarea>
-    </div>
+    <partial name="_I18nPanes" model='new I18nForm(Model.I18n,
+        new I18nField("title", "Title", L.T("Название курса", "Курс атауы", "Course title")),
+        new I18nField("subtitle", "Subtitle", L.T("Подзаголовок", "Тақырыпша", "Subtitle")),
+        new I18nField("description", "Description", L.T("Описание", "Сипаттама", "Description"), 3),
+        new I18nField("outcomes", "Outcomes", L.T("Чему вы научитесь — каждый пункт с новой строки", "Не үйренесіз — әр тармақ жаңа жолдан", "What you will learn — one item per line"), 4))' />
     <div class="grid cols-2" style="gap:16px">
         <div class="field">
             <label class="label" for="ccat">@L.T("Категория", "Санат", "Category")</label>

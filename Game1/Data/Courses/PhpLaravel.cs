@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class PhpLaravel
+public static partial class PhpLaravel
 {
     public static CourseDef Course => new(
         "PHP & Laravel", "Backend Development", "Программирование", "Айгерим Нурланова", "violet", "server", "Средний", 32,

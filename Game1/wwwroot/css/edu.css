@@ -1492,3 +1492,7 @@ button.perm:disabled { cursor: default; opacity: 1; }
 .q-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 14px; }
 .q-opts .ok { color: var(--success-ink); font-weight: 600; }
 .status-note { padding: 12px 14px; border-radius: var(--r); background: var(--warning-bg); color: var(--warning-ink); font-size: 14px; }
+.i18n-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.i18n-bar .segmented button { min-width: 48px; }
+[data-lang-pane]:not(.active) { display: none; }
+[data-lang-pane] { display: flex; flex-direction: column; gap: 20px; }

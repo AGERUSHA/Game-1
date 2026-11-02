@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class UxDesign
+public static partial class UxDesign
 {
     public static CourseDef Course => new(
         "UI/UX дизайн", "Figma · Design Systems", "Дизайн", "Алия Жумабаева", "plum", "pen-tool", "Начальный", 20,

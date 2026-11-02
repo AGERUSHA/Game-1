@@ -2,7 +2,7 @@ using static Game1.Data.Courses.Def;
 
 namespace Game1.Data.Courses;
 
-public static class PythonData
+public static partial class PythonData
 {
     public static CourseDef Course => new(
         "Python для анализа данных", "Pandas · NumPy · Matplotlib", "Data Science", "Мадина Омарова", "blue", "bar-chart-3", "Начальный", 28,

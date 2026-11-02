@@ -47,45 +47,55 @@
         <form method="post" asp-action="SaveLesson" asp-route-id="@Model.Id" class="card card-lg col gap-5">
             <div class="card-title">@L.T("Урок", "Сабақ", "Lesson")</div>
             <div class="field">
-                <label class="label" for="ltitle">@L.T("Название", "Атауы", "Title")</label>
-                <input class="input" id="ltitle" name="title" value="@Model.Title" maxlength="200" required />
+                <label class="label" for="lmodule">@L.T("Модуль", "Модуль", "Module")</label>
+                <select class="select" id="lmodule" name="moduleId">
+                    @foreach (var m in modules)
+                    {
+                        <option value="@m.Id" selected="@(m.Id == Model.ModuleId)">@m.Title</option>
+                    }
+                </select>
             </div>
-            <div class="grid cols-2" style="gap:16px">
-                <div class="field">
-                    <label class="label" for="lmodule">@L.T("Модуль", "Модуль", "Module")</label>
-                    <select class="select" id="lmodule" name="moduleId">
-                        @foreach (var m in modules)
-                        {
-                            <option value="@m.Id" selected="@(m.Id == Model.ModuleId)">@m.Title</option>
-                        }
-                    </select>
-                </div>
-                @if (Model.Type != "test")
-                {
+            <div class="col gap-5" data-lang-scope>
+                <partial name="_LangBar" />
+                <div data-lang-pane="ru" class="active">
                     <div class="field">
-                        <label class="label" for="ldur">@L.T("Длительность", "Ұзақтығы", "Duration")</label>
-                        <input class="input" id="ldur" name="duration" value="@Model.Duration" maxlength="30" placeholder="@(Model.Type == "video" ? "12:40" : L.T("10 мин", "10 мин", "10 min"))" />
+                        <label class="label" for="ltitle">@L.T("Название", "Атауы", "Title")</label>
+                        <input class="input" id="ltitle" name="title" data-i18n="title" value="@Model.Title" maxlength="200" required />
                     </div>
-                }
-            </div>
-            @if (Model.Type == "video")
-            {
-                <div class="field">
-                    <label class="label" for="lvideo">@L.T("Ссылка на видео YouTube", "YouTube бейне сілтемесі", "YouTube video link")</label>
-                    <input class="input" id="lvideo" name="videoUrl" value="@Model.VideoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" />
-                    <small class="hint">@L.T("Подойдёт обычная ссылка, youtu.be или shorts. Видео должно разрешать встраивание на сайты.", "Кәдімгі сілтеме, youtu.be немесе shorts.", "A regular, youtu.be or shorts link. The video must allow embedding.")</small>
+                    @if (Model.Type != "test")
+                    {
+                        <div class="field">
+                            <label class="label" for="ldur">@L.T("Длительность", "Ұзақтығы", "Duration")</label>
+                            <input class="input" id="ldur" name="duration" value="@Model.Duration" maxlength="30" placeholder="@(Model.Type == "video" ? "12:40" : L.T("10 мин", "10 мин", "10 min"))" />
+                        </div>
+                    }
+                    @if (Model.Type == "video")
+                    {
+                        <div class="field">
+                            <label class="label" for="lvideo">@L.T("Ссылка на видео YouTube", "YouTube бейне сілтемесі", "YouTube video link")</label>
+                            <input class="input" id="lvideo" name="videoUrl" value="@Model.VideoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" />
+                            <small class="hint">@L.T("Подойдёт обычная ссылка, youtu.be или shorts. Видео должно разрешать встраивание на сайты.", "Кәдімгі сілтеме, youtu.be немесе shorts.", "A regular, youtu.be or shorts link. The video must allow embedding.")</small>
+                        </div>
+                        @if (embed != null)
+                        {
+                            <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
+                                <iframe src="@embed" title="@Model.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                            </div>
+                        }
+                    }
+                    <div class="field">
+                        <label class="label" for="lbody">@(Model.Type == "assignment" ? L.T("Условие задания", "Тапсырма шарты", "Task") : L.T("Текст урока", "Сабақ мәтіні", "Lesson text"))</label>
+                        <textarea class="textarea" id="lbody" name="body" data-i18n="body" rows="@(Model.Type == "test" ? 3 : 16)" style="font-family:var(--font-mono);font-size:13.5px">@Model.Body</textarea>
+                        <small class="hint">@bodyHint</small>
+                    </div>
                 </div>
-                @if (embed != null)
-                {
-                    <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
-                        <iframe src="@embed" title="@Model.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                    </div>
+                @{
+                    var fields = new List<I18nField> { new("title", "Title", L.T("Название", "Атауы", "Title")) };
+                    if (Model.Type != "test") fields.Add(new("duration", "Duration", L.T("Длительность (если своё видео)", "Ұзақтығы (өз бейнесі болса)", "Duration (if it has its own video)")));
+                    if (Model.Type == "video") fields.Add(new("video", "VideoUrl", L.T("Своё видео YouTube на этом языке (необязательно)", "Осы тілдегі өз YouTube бейнесі (міндетті емес)", "Its own YouTube video in this language (optional)")));
+                    fields.Add(new("body", "Body", Model.Type == "assignment" ? L.T("Условие задания", "Тапсырма шарты", "Task") : L.T("Текст урока", "Сабақ мәтіні", "Lesson text"), Model.Type == "test" ? 3 : 16, Mono: true));
                 }
-            }
-            <div class="field">
-                <label class="label" for="lbody">@(Model.Type == "assignment" ? L.T("Условие задания", "Тапсырма шарты", "Task") : L.T("Текст урока", "Сабақ мәтіні", "Lesson text"))</label>
-                <textarea class="textarea" id="lbody" name="body" rows="@(Model.Type == "test" ? 3 : 16)" style="font-family:var(--font-mono);font-size:13.5px">@Model.Body</textarea>
-                <small class="hint">@bodyHint</small>
+                <partial name="_I18nPanes" model="new I18nForm(Model.I18n, fields.ToArray())" />
             </div>
             <div class="flex justify-end"><button class="btn btn-primary" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить урок", "Сабақты сақтау", "Save lesson")</button></div>
         </form>
@@ -187,17 +197,27 @@
             <form method="post" asp-action="SaveQuestion" asp-route-id="@Model.Id" class="card card-lg col gap-4" id="qform">
                 @if (editing != null) { <input type="hidden" name="qid" value="@editing.Id" /> }
                 <div class="card-title">@(editing != null ? L.T("Редактирование вопроса", "Сұрақты өңдеу", "Edit question") : L.T("Новый вопрос", "Жаңа сұрақ", "New question"))</div>
-                <div class="field"><label class="label" for="qtext">@L.T("Вопрос", "Сұрақ", "Question")</label><textarea class="textarea" id="qtext" name="text" rows="2" maxlength="1000" required>@editing?.Text</textarea></div>
-                <div class="field"><label class="label" for="qcode">@L.T("Код к вопросу (необязательно)", "Сұраққа код (міндетті емес)", "Code (optional)")</label><textarea class="textarea" id="qcode" name="code" rows="3" maxlength="2000" style="font-family:var(--font-mono);font-size:13px">@editing?.Code</textarea></div>
-                <div class="field">
-                    <label class="label" for="qopts">@L.T("Варианты ответа — каждый с новой строки (2–6)", "Жауап нұсқалары — әрқайсысы жаңа жолдан (2–6)", "Options — one per line (2–6)")</label>
-                    <textarea class="textarea" id="qopts" name="options" rows="5" maxlength="2000" required>@editing?.Options</textarea>
+                <div class="col gap-4" data-lang-scope>
+                    <partial name="_LangBar" />
+                    <div data-lang-pane="ru" class="active">
+                        <div class="field"><label class="label" for="qtext">@L.T("Вопрос", "Сұрақ", "Question")</label><textarea class="textarea" id="qtext" name="text" data-i18n="text" rows="2" maxlength="1000" required>@editing?.Text</textarea></div>
+                        <div class="field">
+                            <label class="label" for="qopts">@L.T("Варианты ответа — каждый с новой строки (2–6)", "Жауап нұсқалары — әрқайсысы жаңа жолдан (2–6)", "Options — one per line (2–6)")</label>
+                            <textarea class="textarea" id="qopts" name="options" data-i18n="options" rows="5" maxlength="2000" required>@editing?.Options</textarea>
+                        </div>
+                        <div class="field"><label class="label" for="qtopic">@L.T("Тема (для разбора ошибок)", "Тақырып", "Topic")</label><input class="input" id="qtopic" name="topic" data-i18n="topic" value="@editing?.Topic" maxlength="100" /></div>
+                        <div class="field"><label class="label" for="qexp">@L.T("Объяснение — почему ответ правильный", "Түсіндірме", "Explanation")</label><textarea class="textarea" id="qexp" name="explanation" data-i18n="explanation" rows="2" maxlength="2000">@editing?.Explanation</textarea><small class="hint">@L.T("Студент увидит его в разборе после теста.", "Студент тесттен кейін көреді.", "Shown in the review after the quiz.")</small></div>
+                    </div>
+                    <partial name="_I18nPanes" model='new I18nForm(editing?.I18n,
+                        new I18nField("text", "Text", L.T("Вопрос", "Сұрақ", "Question"), 2),
+                        new I18nField("options", "Options", L.T("Варианты в том же порядке, каждый с новой строки", "Нұсқалар сол ретпен, әрқайсысы жаңа жолдан", "Options in the same order, one per line"), 5),
+                        new I18nField("topic", "Topic", L.T("Тема", "Тақырып", "Topic")),
+                        new I18nField("explanation", "Explanation", L.T("Объяснение", "Түсіндірме", "Explanation"), 2))' />
                 </div>
                 <div class="grid cols-2" style="gap:16px">
                     <div class="field"><label class="label" for="qcorrect">@L.T("Номер правильного ответа", "Дұрыс жауап нөмірі", "Right option number")</label><input class="input" id="qcorrect" name="correct" type="number" min="1" max="6" value="@((editing?.Correct ?? 0) + 1)" required /></div>
-                    <div class="field"><label class="label" for="qtopic">@L.T("Тема (для разбора ошибок)", "Тақырып", "Topic")</label><input class="input" id="qtopic" name="topic" value="@editing?.Topic" maxlength="100" /></div>
+                    <div class="field"><label class="label" for="qcode">@L.T("Код к вопросу (необязательно)", "Сұраққа код (міндетті емес)", "Code (optional)")</label><textarea class="textarea" id="qcode" name="code" rows="3" maxlength="2000" style="font-family:var(--font-mono);font-size:13px">@editing?.Code</textarea></div>
                 </div>
-                <div class="field"><label class="label" for="qexp">@L.T("Объяснение — почему ответ правильный", "Түсіндірме", "Explanation")</label><textarea class="textarea" id="qexp" name="explanation" rows="2" maxlength="2000">@editing?.Explanation</textarea><small class="hint">@L.T("Студент увидит его в разборе после теста.", "Студент тесттен кейін көреді.", "Shown in the review after the quiz.")</small></div>
                 <div class="flex justify-end gap-2">
                     @if (editing != null) { <a class="btn btn-ghost" href="/Studio/Lesson/@Model.Id">@L.T("Отмена", "Болдырмау", "Cancel")</a> }
                     <button class="btn btn-primary" type="submit">@Html.Icon(editing != null ? "save" : "plus", "icon-sm") @(editing != null ? L.T("Сохранить вопрос", "Сұрақты сақтау", "Save question") : L.T("Добавить вопрос", "Сұрақ қосу", "Add question"))</button>

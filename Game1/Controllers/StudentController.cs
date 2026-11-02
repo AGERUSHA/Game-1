@@ -10,7 +10,7 @@ namespace Game1.Controllers;
 /// <summary>Student area. Courses, lessons and materials come from SQL Server; the rest is still mock data (IEduDataService).</summary>
 [Authorize(Roles = "student,admin")]
 public class StudentController(IEduDataService data, CourseStore store, TestStore tests, AssignmentStore assignments,
-    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai) : Controller
+    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -130,7 +130,7 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
     public async Task<IActionResult> Answer(int attemptId, int index, int option)
     {
         var r = await tests.AnswerAsync(MyId, attemptId, index, option);
-        return r.Error == null ? Json(new { ok = r.Ok, correct = r.Correct, explanation = r.Explanation })
+        return r.Error == null ? Json(new { ok = r.Ok, correct = r.Correct, explanation = content.XN(r.Explanation, L.Current) })
                                : Json(new { error = r.Error });
     }
 

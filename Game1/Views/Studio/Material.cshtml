@@ -22,10 +22,6 @@
 <form method="post" asp-action="SaveMaterial" enctype="multipart/form-data" class="card card-lg col gap-5" style="max-width:860px">
     @if (!isNew) { <input type="hidden" name="id" value="@Model.Id" /> }
     <input type="hidden" name="courseId" value="@Model.CourseId" />
-    <div class="field">
-        <label class="label" for="mtitle">@L.T("Название", "Атауы", "Title")</label>
-        <input class="input" id="mtitle" name="title" value="@Model.Title" maxlength="200" required />
-    </div>
     <div class="grid cols-2" style="gap:16px">
         <div class="field">
             <label class="label" for="mtype">@L.T("Тип", "Түрі", "Type")</label>
@@ -42,26 +38,40 @@
         </div>
     </div>
     <div class="field">
-        <label class="label" for="mvideo">@L.T("Ссылка на видео YouTube (необязательно)", "YouTube сілтемесі (міндетті емес)", "YouTube link (optional)")</label>
-        <input class="input" id="mvideo" name="videoUrl" value="@Model.VideoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" />
-    </div>
-    @if (embed != null)
-    {
-        <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
-            <iframe src="@embed" title="@Model.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        </div>
-    }
-    <div class="field">
         <label class="label" for="mfile">@L.T("Файл (необязательно)", "Файл (міндетті емес)", "File (optional)")</label>
         <input class="input" id="mfile" name="file" type="file" accept=".pdf,.pptx,.docx,.xlsx,.zip,.png,.jpg,.ipynb,.sql,.txt" />
         <small class="hint">PDF, PPTX, DOCX, XLSX, ZIP, PNG, JPG, IPYNB, SQL, TXT · @L.T($"до {CourseStudio.MaxMaterialMb} МБ", $"{CourseStudio.MaxMaterialMb} МБ-қа дейін", $"up to {CourseStudio.MaxMaterialMb} MB")
             @if (Model.FileUrl != null) { <span>· @L.T("сейчас загружен", "қазір жүктелген", "current"): <a href="@Model.FileUrl" download>@L.T("файл", "файл", "file")</a> (@Model.Meta)</span> }
         </small>
     </div>
-    <div class="field">
-        <label class="label" for="mbody">@L.T("Текст", "Мәтін", "Text")</label>
-        <textarea class="textarea" id="mbody" name="body" rows="12" style="font-family:var(--font-mono);font-size:13.5px">@Model.Body</textarea>
-        <small class="hint">@L.T("Поддерживается то же оформление, что в уроках: ## заголовок, - список, > подсказка, ```код```.", "Сабақтардағыдай безендіру.", "Same formatting as lessons: ## heading, - list, > tip, ```code```.")</small>
+    <div class="col gap-5" data-lang-scope>
+        <partial name="_LangBar" />
+        <div data-lang-pane="ru" class="active">
+            <div class="field">
+                <label class="label" for="mtitle">@L.T("Название", "Атауы", "Title")</label>
+                <input class="input" id="mtitle" name="title" data-i18n="title" value="@Model.Title" maxlength="200" required />
+            </div>
+            <div class="field">
+                <label class="label" for="mvideo">@L.T("Ссылка на видео YouTube (необязательно)", "YouTube сілтемесі (міндетті емес)", "YouTube link (optional)")</label>
+                <input class="input" id="mvideo" name="videoUrl" value="@Model.VideoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" />
+            </div>
+            @if (embed != null)
+            {
+                <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
+                    <iframe src="@embed" title="@Model.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                </div>
+            }
+            <div class="field">
+                <label class="label" for="mbody">@L.T("Текст", "Мәтін", "Text")</label>
+                <textarea class="textarea" id="mbody" name="body" data-i18n="body" rows="12" style="font-family:var(--font-mono);font-size:13.5px">@Model.Body</textarea>
+                <small class="hint">@L.T("Поддерживается то же оформление, что в уроках: ## заголовок, - список, > подсказка, ```код```.", "Сабақтардағыдай безендіру.", "Same formatting as lessons: ## heading, - list, > tip, ```code```.")</small>
+            </div>
+        </div>
+        <partial name="_I18nPanes" model='new I18nForm(Model.I18n,
+            new I18nField("title", "Title", L.T("Название", "Атауы", "Title")),
+            new I18nField("meta", "Meta", L.T("Подпись: длительность или время чтения", "Ұзақтығы немесе оқу уақыты", "Label: length or reading time")),
+            new I18nField("video", "VideoUrl", L.T("Своё видео YouTube на этом языке (необязательно)", "Осы тілдегі өз YouTube бейнесі (міндетті емес)", "Its own YouTube video in this language (optional)")),
+            new I18nField("body", "Body", L.T("Текст", "Мәтін", "Text"), 12, Mono: true))' />
     </div>
     <div class="flex justify-end gap-2">
         <a class="btn btn-ghost" href="/Studio/Edit/@Model.CourseId?tab=materials">@L.T("Отмена", "Болдырмау", "Cancel")</a>

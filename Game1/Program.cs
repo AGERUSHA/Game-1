@@ -52,6 +52,7 @@ builder.Services.AddScoped<IEduDataService, SqlEduDataService>();
 builder.Services.AddScoped<CourseStore>();
 builder.Services.AddScoped<CourseStudio>();
 builder.Services.AddSingleton<AiTutor>();
+builder.Services.AddSingleton<ContentText>();
 // Tests (answers checked on the server) and assignment hand-in (files in App_Data, not wwwroot).
 builder.Services.AddScoped<TestStore>();
 // XP / levels / achievements / quests / shop, notifications, flashcards and focus sessions.
