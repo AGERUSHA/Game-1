@@ -9,6 +9,8 @@
         "risk" => ("badge-warning", L.T("В зоне риска", "Қауіп аймағында", "At risk")),
         _ => ("", L.T("Неактивен", "Белсенді емес", "Inactive"))
     };
+    var groups = Model.Select(s => s.Group).Where(g => !string.IsNullOrWhiteSpace(g) && g != "—").Distinct().OrderBy(g => g).ToList();
+    var avgProgress = Model.Count == 0 ? 0 : (int)Math.Round(Model.Average(s => (double)s.Progress));
 }
 
 <div class="page-head">
@@ -23,12 +25,18 @@
 </div>
 
 <div class="grid cols-4 mb-6 stagger">
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Всего", "Барлығы", "Total")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">422</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активные", "Белсенді", "Active")</span><span class="ibox ibox-success">@Html.Icon("user-check")</span></div><div class="stat-value">321</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В зоне риска", "Қауіп аймағында", "At risk")</span><span class="ibox ibox-warning">@Html.Icon("alert-triangle")</span></div><div class="stat-value">27</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">65<small>%</small></div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Всего", "Барлығы", "Total")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">@Model.Count</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активные", "Белсенді", "Active")</span><span class="ibox ibox-success">@Html.Icon("user-check")</span></div><div class="stat-value">@Model.Count(s => s.Status == "active")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В зоне риска", "Қауіп аймағында", "At risk")</span><span class="ibox ibox-warning">@Html.Icon("alert-triangle")</span></div><div class="stat-value">@Model.Count(s => s.Status == "risk")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">@avgProgress<small>%</small></div></div>
 </div>
 
+@if (Model.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("users", L.T("Студентов пока нет", "Студенттер әлі жоқ", "No students yet"), L.T("Здесь появятся студенты, записавшиеся на ваши курсы. Если курс ведёте вы, но он закреплён за другим автором, попросите администратора передать его вам.", "Мұнда курстарыңызға жазылған студенттер шығады. Курсты сіз жүргізсеңіз, бірақ ол басқа авторға тіркелген болса, әкімшіден оны сізге беруді сұраңыз.", "Students enrolled in your courses will show up here. If you teach a course that is assigned to another author, ask an admin to hand it over."), null, L.T("Мои курсы", "Курстарым", "My courses"), "/Teacher/Courses")' />
+}
+else
+{
 <section class="card card-flush">
     <div class="toolbar" style="padding:16px;margin:0;border-bottom:1px solid var(--border)">
         <div class="input-group search">
@@ -37,7 +45,7 @@
         </div>
         <select class="select select-sm" style="width:auto" data-select-filter="#studentsTable" aria-label="@L.T("Группа", "Топ", "Group")">
             <option value="all">@L.T("Все группы", "Барлық топтар", "All groups")</option>
-            <option value="IT-2101">IT-2101</option><option value="IT-2102">IT-2102</option><option value="IT-2103">IT-2103</option>
+            @foreach (var g in groups) { <option value="@g">@g</option> }
         </select>
         <div class="segmented ml-auto" data-filter-target="#studentsTable">
             <button class="active" data-filter="all">@L.T("Все", "Барлығы", "All")</button>
@@ -92,18 +100,10 @@
     </div>
         <partial name="_EmptyState" model='new EmptyState("search-x", L.T("Ничего не найдено", "Ештеңе табылмады", "Nothing found"), L.T("Попробуйте изменить запрос или фильтр.", "Сұрауды немесе сүзгіні өзгертіп көріңіз.", "Try a different query or filter."), "#studentsTable")' />
     <div class="flex items-center justify-between wrap gap-3" style="padding:14px 16px;border-top:1px solid var(--border)">
-        <span class="text-sm muted">@L.T("Показано", "Көрсетілді", "Showing") 1–10 @L.T("из", "/", "of") 422</span>
-        <div class="flex gap-1">
-            <button class="btn btn-outline btn-sm btn-icon" disabled aria-label="Prev">@Html.Icon("chevron-left", "icon-sm")</button>
-            <button class="btn btn-primary btn-sm btn-icon">1</button>
-            <button class="btn btn-ghost btn-sm btn-icon">2</button>
-            <button class="btn btn-ghost btn-sm btn-icon">3</button>
-            <button class="btn btn-ghost btn-sm btn-icon">…</button>
-            <button class="btn btn-ghost btn-sm btn-icon">43</button>
-            <button class="btn btn-outline btn-sm btn-icon" aria-label="Next">@Html.Icon("chevron-right", "icon-sm")</button>
-        </div>
+        <span class="text-sm muted">@L.T($"Всего студентов: {Model.Count}", $"Барлық студенттер: {Model.Count}", $"{Model.Count} students in total")</span>
     </div>
 </section>
+}
 
 <div class="modal-backdrop" id="inviteModal">
     <div class="modal">

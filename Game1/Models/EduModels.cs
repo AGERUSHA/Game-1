@@ -72,7 +72,8 @@ public record Achievement(string Emoji, string Title, string Description, bool U
 
 public record XpEvent(string Title, string Source, int Amount, string Date, string Icon);
 
-public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive);
+/// <param name="IdleDays">Days since the student last studied; -1 when unknown.</param>
+public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive, int IdleDays = -1);
 
 public record ReportItem(string Key, string Icon, string Title, string Description, string Updated, string[] Formats);
 

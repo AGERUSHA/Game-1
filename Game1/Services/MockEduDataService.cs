@@ -10,7 +10,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 {
     protected string T(string ru, string kk, string en) => l.T(ru, kk, en);
 
-    private string[] WeekDays => l.Current switch
+    protected string[] WeekDays => l.Current switch
     {
         "kk" => ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс"],
         "en" => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -24,7 +24,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         _ => ["Май", "Июн", "Июл", "Авг", "Сен", "Окт"]
     };
 
-    private string[] Weeks(int n) => Enumerable.Range(1, n).Select(i => T($"Нед {i}", $"{i}-апта", $"Wk {i}")).ToArray();
+    protected string[] Weeks(int n) => Enumerable.Range(1, n).Select(i => T($"Нед {i}", $"{i}-апта", $"Wk {i}")).ToArray();
 
     // ------------------------------------------------------------------ user
 
@@ -508,7 +508,7 @@ public class MockEduDataService(LangService l) : IEduDataService
 
     // ------------------------------------------------------------------ teacher
 
-    public List<Course> GetTeacherCourses() =>
+    public virtual List<Course> GetTeacherCourses() =>
     [
         MockCourses()[0] with { Completion = 68, Students = 124 },
         new(9, T("Laravel: продвинутый уровень", "Laravel: жоғары деңгей", "Advanced Laravel"), "Queues · Events · Testing", T("Программирование", "Бағдарламалау", "Programming"),
@@ -522,7 +522,7 @@ public class MockEduDataService(LangService l) : IEduDataService
             "Айгерим Нурланова", 14, 0, 0, 0, "blue", "plug", T("14 ч", "14 сағ", "14 h"), T("Средний", "Орташа", "Intermediate"), "draft", 0),
     ];
 
-    public List<StudentRow> GetStudents() =>
+    public virtual List<StudentRow> GetStudents() =>
     [
         new(1, "Акерке Серикова", "akerke@edu.ai", "IT-2101", 4, 72, 87, 1250, "active", T("Сейчас онлайн", "Қазір онлайн", "Online now")),
         new(2, "Нурсултан Абенов", "nursultan@edu.ai", "IT-2101", 3, 91, 94, 2140, "active", T("10 мин назад", "10 мин бұрын", "10 min ago")),
@@ -550,25 +550,25 @@ public class MockEduDataService(LangService l) : IEduDataService
             T("Ключевые показатели по всем курсам за выбранный период.", "Таңдалған кезеңдегі барлық курс бойынша негізгі көрсеткіштер.", "Key metrics across all courses for the selected period."), T("30 сен", "30 қыр", "Sep 30"), ["PDF"]),
     ];
 
-    public ChartSpec GetStudentActivity() => new("line", WeekDays,
+    public virtual ChartSpec GetStudentActivity() => new("line", WeekDays,
     [
         new(T("Эта неделя", "Осы апта", "This week"), [142, 168, 155, 190, 176, 98, 84]),
         new(T("Прошлая неделя", "Өткен апта", "Last week"), [120, 135, 150, 148, 160, 90, 70], "teal")
     ]);
 
-    public ChartSpec GetCourseCompletion() => new("doughnut",
+    public virtual ChartSpec GetCourseCompletion() => new("doughnut",
         [T("Завершили", "Аяқтағандар", "Completed"), T("В процессе", "Үдерісте", "In progress"), T("Не начали", "Бастамағандар", "Not started")],
         [new(T("Студенты", "Студенттер", "Students"), [58, 31, 11])], Suffix: "%");
 
-    public ChartSpec GetTeacherTestPerformance() => new("bar",
+    public virtual ChartSpec GetTeacherTestPerformance() => new("bar",
         ["MVC", "Laravel", "Eloquent", "SQL JOIN", "REST", "Blade"],
         [new(T("Средний балл", "Орташа балл", "Average score"), [84, 88, 67, 61, 79, 90])], Suffix: "%");
 
-    public ChartSpec GetScoreDistribution() => new("bar",
+    public virtual ChartSpec GetScoreDistribution() => new("bar",
         ["0–49", "50–59", "60–69", "70–79", "80–89", "90–100"],
         [new(T("Студенты", "Студенттер", "Students"), [6, 11, 24, 48, 63, 39])]);
 
-    public ChartSpec GetXpEarned() => new("line", Weeks(8),
+    public virtual ChartSpec GetXpEarned() => new("line", Weeks(8),
     [
         new("XP", [4200, 5100, 4800, 6300, 7100, 6900, 8200, 9100])
     ]);

@@ -8,7 +8,8 @@ namespace Game1.Services;
 /// <summary>
 /// SQL Server–backed data for the signed-in user: courses and progress, tests, assignments,
 /// XP / level / streak / league, achievements, notifications, flashcards, calendar, quests, shop.
-/// The teacher and admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
+/// The teacher screens (students, activity, completion, test results) read the same database;
+/// the few admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
 /// </summary>
 public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression,
     AssignmentStore assignments, ContentText content) : MockEduDataService(l)
@@ -691,6 +692,201 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                 : mine.Any(o => o.Equipped) ? "equipped" : mine.Count > 0 ? "owned" : "buy";
             return new ShopItem(s.Icon, s.Kind, Pick(s.Title), Pick(s.Text), s.Price, state, s.Tone, s.Key, count);
         }).ToList();
+    }
+
+    // ------------------------------------------------------------------ teacher
+
+    /// <summary>
+    /// The courses whose data the signed-in user may see on the teacher screens:
+    /// a teacher's own courses, every course for an admin, nothing for anyone else.
+    /// </summary>
+    private List<int> TaughtCourseIds()
+    {
+        if (UserId is not int uid || Principal is not { } p) return [];
+        if (p.IsInRole("admin")) return db.Courses.Select(c => c.Id).ToList();
+        return p.IsInRole("teacher") ? db.Courses.Where(c => c.TeacherId == uid).Select(c => c.Id).ToList() : [];
+    }
+
+    /// <summary>Ids of the students enrolled in those courses.</summary>
+    private List<int> TaughtStudentIds(List<int> courseIds) =>
+        courseIds.Count == 0 ? [] :
+        db.Enrollments.Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student")
+            .Select(e => e.UserId).Distinct().ToList();
+
+    /// <summary>Monday of the current week, UTC.</summary>
+    private static DateTime Monday() => DateTime.UtcNow.Date.AddDays(-(((int)DateTime.UtcNow.Date.DayOfWeek + 6) % 7));
+
+    /// <summary>Best result per test, as a percentage, for the given students in the given courses.</summary>
+    private List<(int UserId, int TestId, string Title, int Score)> BestScores(List<int> courseIds, List<int>? studentIds = null) =>
+        courseIds.Count == 0 ? [] :
+        db.TestAttempts
+            .Where(a => a.FinishedAt != null && courseIds.Contains(a.Test.CourseId)
+                     && a.User.Role == "student" && (studentIds == null || studentIds.Contains(a.UserId)))
+            .Select(a => new { a.UserId, a.TestId, a.Test.Title, a.Score })
+            .ToList()
+            .GroupBy(a => (a.UserId, a.TestId, a.Title))
+            .Select(g => (g.Key.UserId, g.Key.TestId, g.Key.Title, Score: g.Max(a => a.Score)))
+            .ToList();
+
+    /// <summary>The teacher's own courses with their real student count and average completion.</summary>
+    public override List<Course> GetTeacherCourses()
+    {
+        var ids = TaughtCourseIds();
+        if (ids.Count == 0) return [];
+        var rows = db.Courses.Where(c => ids.Contains(c.Id)).Select(c => new
+        {
+            c.Id, c.Title, c.Subtitle, c.Category, c.Description, c.TeacherName, c.Cover, c.Icon, c.Hours, c.Level, c.Status,
+            Lessons = c.Modules.SelectMany(m => m.Lessons).Count(),
+            Students = db.Enrollments.Count(e => e.CourseId == c.Id),
+            Rating = db.Enrollments.Where(e => e.CourseId == c.Id && e.Rating != null).Average(e => (double?)e.Rating),
+            Done = db.LessonCompletions.Count(x => x.Lesson.Module.CourseId == c.Id),
+        }).ToList();
+        return rows.Select(r => new Course(r.Id, X(r.Title), X(r.Subtitle), X(r.Category), X(r.Description), r.TeacherName,
+            r.Lessons, 0, Math.Round(r.Rating ?? 0, 1), r.Students, r.Cover, r.Icon, D($"{r.Hours} ч"), X(r.Level), r.Status,
+            Completion: r.Students == 0 || r.Lessons == 0 ? 0 : Math.Min(100, r.Done * 100 / (r.Students * r.Lessons)))).ToList();
+    }
+
+    /// <summary>
+    /// Every student enrolled in the teacher's courses: progress over the lessons of those courses,
+    /// average of their best test results, total XP, and how long ago they last studied.
+    /// </summary>
+    public override List<StudentRow> GetStudents()
+    {
+        var ids = TaughtCourseIds();
+        if (ids.Count == 0) return [];
+
+        var enrolled = db.Enrollments.Where(e => ids.Contains(e.CourseId) && e.User.Role == "student")
+            .Select(e => new
+            {
+                e.UserId, e.CourseId, e.LastActivityAt,
+                e.User.FirstName, e.User.LastName, e.User.Email, e.User.Group, e.User.LastLoginAt,
+            })
+            .ToList();
+        if (enrolled.Count == 0) return [];
+
+        var studentIds = enrolled.Select(e => e.UserId).Distinct().ToList();
+
+        var lessons = db.Lessons.Where(x => ids.Contains(x.Module.CourseId))
+            .Select(x => x.Module.CourseId).ToList()
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+
+        var done = db.LessonCompletions
+            .Where(c => studentIds.Contains(c.UserId) && ids.Contains(c.Lesson.Module.CourseId))
+            .Select(c => new { c.UserId, CourseId = c.Lesson.Module.CourseId }).ToList()
+            .GroupBy(c => (c.UserId, c.CourseId)).ToDictionary(g => g.Key, g => g.Count());
+
+        var avgScore = BestScores(ids, studentIds)
+            .GroupBy(a => a.UserId)
+            .ToDictionary(g => g.Key, g => (int)Math.Round(g.Average(a => (double)a.Score)));
+
+        var xp = db.XpEvents.Where(x => studentIds.Contains(x.UserId)).Select(x => new { x.UserId, x.Amount }).ToList()
+            .GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+        return enrolled.GroupBy(e => e.UserId).Select(g =>
+        {
+            var u = g.First();
+            var total = g.Sum(e => lessons.GetValueOrDefault(e.CourseId));
+            var finished = g.Sum(e => Math.Min(done.GetValueOrDefault((e.UserId, e.CourseId)), lessons.GetValueOrDefault(e.CourseId)));
+            var progress = total == 0 ? 0 : finished * 100 / total;
+            var score = avgScore.GetValueOrDefault(u.UserId);
+            var last = g.Max(e => e.LastActivityAt > (e.LastLoginAt ?? e.LastActivityAt) ? e.LastActivityAt : e.LastLoginAt!.Value);
+            var idle = (DateTime.UtcNow - last).TotalDays;
+            // A name the view can take initials from: no empty parts.
+            var name = string.Join(' ', $"{u.FirstName} {u.LastName}".Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            return new StudentRow(u.UserId, name.Length > 0 ? name : u.Email, u.Email, u.Group ?? "—",
+                g.Select(e => e.CourseId).Distinct().Count(), progress, score, xp.GetValueOrDefault(u.UserId),
+                idle > 14 ? "inactive" : progress < 30 || (score > 0 && score < 60) ? "risk" : "active",
+                Ago(last), (int)idle);
+        }).OrderBy(s => s.Name).ToList();
+    }
+
+    /// <summary>Unique students who finished a lesson or a test on each weekday, this week against the last.</summary>
+    public override ChartSpec GetStudentActivity()
+    {
+        var ids = TaughtCourseIds();
+        var monday = Monday();
+        var from = monday.AddDays(-7);
+        List<(int UserId, DateTime At)> hits = [];
+        if (ids.Count > 0)
+        {
+            hits = [.. db.LessonCompletions
+                .Where(c => c.CompletedAt >= from && ids.Contains(c.Lesson.Module.CourseId) && c.User.Role == "student")
+                .Select(c => new { c.UserId, At = c.CompletedAt }).ToList()
+                .Select(c => (c.UserId, c.At))];
+            hits.AddRange(db.TestAttempts
+                .Where(a => a.FinishedAt != null && a.FinishedAt >= from && ids.Contains(a.Test.CourseId) && a.User.Role == "student")
+                .Select(a => new { a.UserId, At = a.FinishedAt!.Value }).ToList()
+                .Select(a => (a.UserId, a.At)));
+        }
+
+        HashSet<int>[] week = [.. Enumerable.Range(0, 7).Select(_ => new HashSet<int>())];
+        HashSet<int>[] before = [.. Enumerable.Range(0, 7).Select(_ => new HashSet<int>())];
+        foreach (var (user, at) in hits)
+        {
+            var day = (int)(at.Date - monday).TotalDays;
+            if (day is >= 0 and < 7) week[day].Add(user);
+            else if (day is >= -7 and < 0) before[day + 7].Add(user);
+        }
+        return new ChartSpec("line", WeekDays,
+        [
+            new(T("Эта неделя", "Осы апта", "This week"), [.. week.Select(s => s.Count)]),
+            new(T("Прошлая неделя", "Өткен апта", "Last week"), [.. before.Select(s => s.Count)], "teal"),
+        ]);
+    }
+
+    /// <summary>Share of the teacher's students who finished every lesson, started, or have not started yet.</summary>
+    public override ChartSpec GetCourseCompletion()
+    {
+        var students = GetStudents();
+        string[] labels = [T("Завершили", "Аяқтағандар", "Completed"), T("В процессе", "Үдерісте", "In progress"), T("Не начали", "Бастамағандар", "Not started")];
+        if (students.Count == 0) return new("doughnut", labels, [new(T("Студенты", "Студенттер", "Students"), [0, 0, 0])], Suffix: "%");
+        var done = students.Count(s => s.Progress >= 100) * 100 / students.Count;
+        var going = students.Count(s => s.Progress is > 0 and < 100) * 100 / students.Count;
+        return new("doughnut", labels, [new(T("Студенты", "Студенттер", "Students"), [done, going, 100 - done - going])], Suffix: "%");
+    }
+
+    /// <summary>Average best score per test, for the eight tests the most students have taken.</summary>
+    public override ChartSpec GetTeacherTestPerformance()
+    {
+        var per = BestScores(TaughtCourseIds())
+            .GroupBy(a => (a.TestId, a.Title))
+            .Select(g => new { g.Key.Title, Students = g.Count(), Avg = (int)Math.Round(g.Average(a => (double)a.Score)) })
+            .OrderByDescending(x => x.Students).Take(8).ToList();
+        return new ChartSpec("bar", [.. per.Select(x => X(x.Title))],
+            [new(T("Средний балл", "Орташа балл", "Average score"), [.. per.Select(x => x.Avg)])], Suffix: "%");
+    }
+
+    /// <summary>How the students' best test results are spread over score bands.</summary>
+    public override ChartSpec GetScoreDistribution()
+    {
+        int[] edges = [50, 60, 70, 80, 90];
+        var buckets = new int[6];
+        foreach (var a in BestScores(TaughtCourseIds()))
+        {
+            var i = 0;
+            while (i < edges.Length && a.Score >= edges[i]) i++;
+            buckets[i]++;
+        }
+        return new ChartSpec("bar", ["0–49", "50–59", "60–69", "70–79", "80–89", "90–100"],
+            [new(T("Результаты", "Нәтижелер", "Results"), buckets)]);
+    }
+
+    /// <summary>XP earned by the teacher's students over the last eight weeks.</summary>
+    public override ChartSpec GetXpEarned()
+    {
+        var studentIds = TaughtStudentIds(TaughtCourseIds());
+        var from = Monday().AddDays(-49);
+        var buckets = new int[8];
+        if (studentIds.Count > 0)
+        {
+            foreach (var e in db.XpEvents.Where(x => studentIds.Contains(x.UserId) && x.CreatedAt >= from)
+                         .Select(x => new { x.Amount, x.CreatedAt }).ToList())
+            {
+                var i = (int)((e.CreatedAt.Date - from).TotalDays / 7);
+                if (i is >= 0 and < 8) buckets[i] += e.Amount;
+            }
+        }
+        return new ChartSpec("line", Weeks(8), [new("XP", buckets)]);
     }
 
     // ------------------------------------------------------------------ admin

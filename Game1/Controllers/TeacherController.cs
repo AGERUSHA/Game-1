@@ -8,9 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Game1.Controllers;
 
-/// <summary>Teacher area. Grading works on real submissions from SQL Server; the rest is still mock data.</summary>
+/// <summary>Teacher area on SQL Server: own courses, enrolled students, their progress, activity and test
+/// results, and grading of real submissions. Only the report catalog (Reports) is still demo data.</summary>
 [Authorize(Roles = "teacher,admin")]
-public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio) : Controller
+public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio, Notifier notifier) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsAdmin => User.IsInRole("admin");
@@ -30,6 +31,24 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
     }
 
     public IActionResult CreateCourse() => RedirectToAction("Create", "Studio");
+
+    /// <summary>Nudges a student of one of the teacher's own courses: a real notification in their bell.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Remind(int id)
+    {
+        var mine = IsAdmin ? db.Courses.Select(c => c.Id) : db.Courses.Where(c => c.TeacherId == MyId).Select(c => c.Id);
+        if (!await db.Enrollments.AnyAsync(e => e.UserId == id && mine.Contains(e.CourseId))) return NotFound();
+
+        await notifier.NotifyAsync(id, "reminder", new
+        {
+            from = await MyNameAsync(),
+            text = L.T("Вы давно не заходили в курс — продолжите с того места, где остановились.",
+                       "Курсқа кіргеніңізге көп болды — тоқтаған жеріңізден жалғастырыңыз.",
+                       "You have not studied for a while — pick up where you left off."),
+        }, "/Student/Courses");
+        TempData["Success"] = L.T("Напоминание отправлено студенту", "Студентке еске салу жіберілді", "Reminder sent to the student");
+        return RedirectToAction(nameof(Dashboard));
+    }
 
     public IActionResult Analytics() => View(data);
 
