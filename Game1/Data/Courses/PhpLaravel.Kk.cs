@@ -177,7 +177,7 @@ public static partial class PhpLaravel
                     Ережелер бөлек класқа көшеді, ал контроллер таза болады: `public function store(StorePostRequest $request)`.
 
                     > POST әдісі бар әр форманың ішінде `@csrf` ұмытпаңыз. Онсыз Laravel сұрауды 419 қатесімен қабылдамайды.
-                    """),
+                    """, "S1aIMKXWe9o", "1:00:21"),
                 L("Шпаргалка: Artisan командалары", """
                     Artisan — Laravel-дің консольдық көмекшісі. Командалар уақытты үнемдейді: дайындама файлдар жасайды және базаны басқарады.
 
@@ -285,7 +285,7 @@ public static partial class PhpLaravel
                     `Post::where('published', true)->get()` мынаған айналады: `SELECT * FROM posts WHERE published = 1`.
 
                     > Жазба болмаса, `find()` `null` қайтарады. Контроллерлерде `findOrFail()` ыңғайлырақ: ол 404 бетін өзі көрсетеді.
-                    """),
+                    """, "DAQPotoedCs", "49:32"),
                 L("Eloquent Relationships", """
                     Байланыстар кестелердің бір-біріне қатысын сипаттайды. Eloquent-те байланыс — жай ғана модельдің әдісі.
 
@@ -465,7 +465,7 @@ public static partial class PhpLaravel
                 «Көп-көпке» байланысының (belongsToMany) толық талдауы: аралық кесте, ондағы қосымша өрістер, `attach`, `detach` және `sync` әдістері.
 
                 hasMany және belongsTo меңгергеннен кейін, «Eloquent Relationships» сабағынан соң қараңыз.
-                """),
+                """, "WUXZxiCbpfA", "1:07:39"),
             M("REST API-ге кіріспе", """
                 HTTP-дің барлық әдістері: GET, POST, PUT, PATCH және DELETE немен ерекшеленеді және қайсысын қашан қолдану керек.
 

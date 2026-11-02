@@ -39,6 +39,14 @@
             <iframe src="@Model.VideoEmbed" title="@m.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0"
                     allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
+        @if (Model.ForeignVideo)
+        {
+            <div class="flex items-center gap-2 text-sm muted mt-2">@Html.Icon("captions", "icon-sm")
+                <span>@L.T("Видео на другом языке. Субтитры: ⚙ Настройки → Субтитры → Перевести → Русский.",
+                           "Бейне басқа тілде. Қазақша субтитр: ⚙ Баптаулар → Субтитрлер → Автоаудару → Қазақ тілі.",
+                           "The video is in another language. Subtitles: ⚙ Settings → Subtitles → Auto-translate → English.")</span>
+            </div>
+        }
     }
 
     @if (paragraphs.Length > 0)

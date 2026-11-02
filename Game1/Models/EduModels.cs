@@ -39,10 +39,11 @@ public record Material(string Title, string Type, string Course, string Meta, st
 
 /// <summary>Lesson page: the lesson, where it sits in the course, and its neighbours.</summary>
 public record LessonPage(Course Course, string Module, Lesson Lesson, string Body, string? VideoEmbed,
-    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null);
+    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null, bool ForeignVideo = false);
 
 /// <summary>Material page: text / video / file of one library item.</summary>
-public record MaterialPage(Material Material, int CourseId, string Body, string? VideoEmbed, string? FileUrl);
+/// <summary>ForeignVideo: the video is not in the viewer's language (no own-language video was added), so captions are on.</summary>
+public record MaterialPage(Material Material, int CourseId, string Body, string? VideoEmbed, string? FileUrl, bool ForeignVideo = false);
 
 /// <summary>Status: available | passed | retake | locked. LastAttemptId → result page of the latest finished attempt.</summary>
 public record TestItem(int Id, string Title, string Course, int Questions, int Minutes, int? BestScore, string Status, int Attempts, string Difficulty,

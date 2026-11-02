@@ -136,11 +136,12 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
         var flat = GetCurriculum(row.CourseId).SelectMany(m => m.Lessons).ToList();
         var i = flat.FindIndex(x => x.Id == lessonId);
-        var video = ContentText.Field(row.I18n, l.Current, "VideoUrl") ?? row.VideoUrl;
-        return new LessonPage(course, X(row.Module), flat[i], X(row.Body), VideoLinks.Embed(video),
+        var own = ContentText.Field(row.I18n, l.Current, "VideoUrl");
+        var foreign = own == null && l.Current != "ru" && row.VideoUrl != null;
+        return new LessonPage(course, X(row.Module), flat[i], X(row.Body), VideoLinks.Embed(own ?? row.VideoUrl, l.Current, foreign),
             i > 0 ? flat[i - 1].Id : null, i < flat.Count - 1 ? flat[i + 1].Id : null, i + 1, flat.Count,
             db.Tests.Where(t => t.LessonId == lessonId).Select(t => (int?)t.Id).FirstOrDefault(),
-            db.Assignments.Where(a => a.LessonId == lessonId).Select(a => (int?)a.Id).FirstOrDefault());
+            db.Assignments.Where(a => a.LessonId == lessonId).Select(a => (int?)a.Id).FirstOrDefault(), foreign);
     }
 
     // ------------------------------------------------------------------ materials
@@ -166,8 +167,9 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         if (r == null || GetCourse(r.m.CourseId) is not { } course) return null;
         var privileged = Principal?.IsInRole("admin") == true || db.Courses.Any(c => c.Id == course.Id && c.TeacherId == uid);
         if (!course.Enrolled && !privileged) return null;
-        var video = ContentText.Field(r.m.I18n, l.Current, "VideoUrl") ?? r.m.VideoUrl;
-        return new MaterialPage(ToMaterial(r.m, r.Course, r.Mark), course.Id, X(r.m.Body), VideoLinks.Embed(video), r.m.FileUrl);
+        var own = ContentText.Field(r.m.I18n, l.Current, "VideoUrl");
+        var foreign = own == null && l.Current != "ru" && r.m.VideoUrl != null;
+        return new MaterialPage(ToMaterial(r.m, r.Course, r.Mark), course.Id, X(r.m.Body), VideoLinks.Embed(own ?? r.m.VideoUrl, l.Current, foreign), r.m.FileUrl, foreign);
     }
 
     private Material ToMaterial(MaterialEntity m, string course, MaterialMark? mark) =>
