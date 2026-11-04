@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
     public DbSet<LessonCompletion> LessonCompletions => Set<LessonCompletion>();
     public DbSet<MaterialMark> MaterialMarks => Set<MaterialMark>();
+    /// <summary>Content language chosen per user and course (see Services/CourseLang).</summary>
+    public DbSet<CourseLanguage> CourseLanguages => Set<CourseLanguage>();
 
     // Tests and assignments.
     public DbSet<TestEntity> Tests => Set<TestEntity>();
@@ -64,6 +66,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<LessonCompletion>().HasIndex(c => new { c.UserId, c.LessonId }).IsUnique();
         b.Entity<LessonCompletion>().HasOne(c => c.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<LessonCompletion>().HasOne(c => c.Lesson).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<CourseLanguage>().HasIndex(x => new { x.UserId, x.CourseId }).IsUnique();
+        b.Entity<CourseLanguage>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CourseLanguage>().HasOne(x => x.Course).WithMany().OnDelete(DeleteBehavior.NoAction);
         b.Entity<MaterialMark>().HasIndex(m => new { m.UserId, m.MaterialId }).IsUnique();
         b.Entity<MaterialMark>().HasOne(m => m.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<MaterialMark>().HasOne(m => m.Material).WithMany().OnDelete(DeleteBehavior.NoAction);

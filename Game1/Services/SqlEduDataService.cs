@@ -12,12 +12,22 @@ namespace Game1.Services;
 /// the few admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
 /// </summary>
 public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression,
-    AssignmentStore assignments, ContentText content) : MockEduDataService(l)
+    AssignmentStore assignments, ContentText content, CourseLang courseLang) : MockEduDataService(l)
 {
-    /// <summary>Course content (titles, lesson texts, questions) in the UI language; Russian when not translated.</summary>
+    /// <summary>Course content in the UI language — for lists that span courses (feeds, teacher charts).</summary>
     private string X(string? text) => content.X(text, l.Current);
     private string? XN(string? text) => content.XN(text, l.Current);
     private string D(string? duration) => ContentText.Duration(duration, l.Current);
+
+    // ---- content of one course: its own language, chosen by the student (Services/CourseLang) ----
+
+    /// <summary>The language this course is read in; unrelated to the interface language.</summary>
+    private string Loc(int courseId) => courseLang.For(courseId);
+
+    /// <summary>Text of a course in that course's language.</summary>
+    private string XC(int courseId, string? text) => content.X(text, Loc(courseId));
+    private string? XNC(int courseId, string? text) => content.XN(text, Loc(courseId));
+    private string DC(int courseId, string? duration) => ContentText.Duration(duration, Loc(courseId));
 
     private ClaimsPrincipal? Principal => http.HttpContext?.User;
 
@@ -93,13 +103,14 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             Mine = db.Enrollments.Where(e => e.UserId == uid && e.CourseId == c.Id).Select(e => new { e.Rating }).FirstOrDefault(),
         }).ToList();
 
+        // Every card speaks its own course's language; only "N ч" follows the interface.
         return rows.Select(r => new Course(
-            r.c.Id, X(r.c.Title), X(r.c.Subtitle), X(r.c.Category), X(r.c.Description), r.c.TeacherName,
+            r.c.Id, XC(r.c.Id, r.c.Title), XC(r.c.Id, r.c.Subtitle), XC(r.c.Id, r.c.Category), XC(r.c.Id, r.c.Description), r.c.TeacherName,
             r.Lessons, r.Lessons == 0 ? 0 : Math.Min(100, r.Done * 100 / r.Lessons), Math.Round(r.Rating ?? 0, 1), r.Students,
-            r.c.Cover, r.c.Icon, T($"{r.c.Hours} ч", $"{r.c.Hours} сағ", $"{r.c.Hours} h"), X(r.c.Level), r.c.Status,
+            r.c.Cover, r.c.Icon, T($"{r.c.Hours} ч", $"{r.c.Hours} сағ", $"{r.c.Hours} h"), XC(r.c.Id, r.c.Level), r.c.Status,
             Enrolled: r.Mine != null)
         {
-            Outcomes = X(r.c.Outcomes).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            Outcomes = XC(r.c.Id, r.c.Outcomes).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             MyRating = r.Mine?.Rating,
         }).ToList();
     }
@@ -125,8 +136,10 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             if (enrolled && !currentGiven) { currentGiven = true; return "current"; }
             return "locked";
         }
-        return modules.Select(m => new CourseModule(X(m.Title),
-            m.Lessons.Select(x => new Lesson(X(x.Title), x.Type, ContentText.Field(x.I18n, l.Current, "Duration") ?? D(x.Duration), Status(x.Id), x.Id)).ToList())).ToList();
+        var loc = Loc(courseId);
+        return modules.Select(m => new CourseModule(XC(courseId, m.Title),
+            m.Lessons.Select(x => new Lesson(XC(courseId, x.Title), x.Type,
+                ContentText.Field(x.I18n, loc, "Duration") ?? DC(courseId, x.Duration), Status(x.Id), x.Id)).ToList())).ToList();
     }
 
     public override LessonPage? GetLesson(int lessonId)
@@ -137,9 +150,11 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
         var flat = GetCurriculum(row.CourseId).SelectMany(m => m.Lessons).ToList();
         var i = flat.FindIndex(x => x.Id == lessonId);
-        var own = ContentText.Field(row.I18n, l.Current, "VideoUrl");
-        var foreign = own == null && l.Current != "ru" && row.VideoUrl != null;
-        return new LessonPage(course, X(row.Module), flat[i], X(row.Body), VideoLinks.Embed(own ?? row.VideoUrl, l.Current, foreign),
+        var loc = Loc(row.CourseId);
+        var own = ContentText.Field(row.I18n, loc, "VideoUrl");
+        var foreign = own == null && loc != "ru" && row.VideoUrl != null;
+        return new LessonPage(course, XC(row.CourseId, row.Module), flat[i], XC(row.CourseId, row.Body),
+            VideoLinks.Embed(own ?? row.VideoUrl, loc, foreign),
             i > 0 ? flat[i - 1].Id : null, i < flat.Count - 1 ? flat[i + 1].Id : null, i + 1, flat.Count,
             db.Tests.Where(t => t.LessonId == lessonId).Select(t => (int?)t.Id).FirstOrDefault(),
             db.Assignments.Where(a => a.LessonId == lessonId).Select(a => (int?)a.Id).FirstOrDefault(), foreign);
@@ -168,13 +183,16 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         if (r == null || GetCourse(r.m.CourseId) is not { } course) return null;
         var privileged = Principal?.IsInRole("admin") == true || db.Courses.Any(c => c.Id == course.Id && c.TeacherId == uid);
         if (!course.Enrolled && !privileged) return null;
-        var own = ContentText.Field(r.m.I18n, l.Current, "VideoUrl");
-        var foreign = own == null && l.Current != "ru" && r.m.VideoUrl != null;
-        return new MaterialPage(ToMaterial(r.m, r.Course, r.Mark), course.Id, X(r.m.Body), VideoLinks.Embed(own ?? r.m.VideoUrl, l.Current, foreign), r.m.FileUrl, foreign);
+        var loc = Loc(r.m.CourseId);
+        var own = ContentText.Field(r.m.I18n, loc, "VideoUrl");
+        var foreign = own == null && loc != "ru" && r.m.VideoUrl != null;
+        return new MaterialPage(ToMaterial(r.m, r.Course, r.Mark), course.Id, XC(r.m.CourseId, r.m.Body),
+            VideoLinks.Embed(own ?? r.m.VideoUrl, loc, foreign), r.m.FileUrl, foreign);
     }
 
     private Material ToMaterial(MaterialEntity m, string course, MaterialMark? mark) =>
-        new(X(m.Title), m.Type, X(course), D(X(m.Meta)), Ago(m.CreatedAt), m.Id, mark?.Saved == true, mark?.ViewedAt != null);
+        new(XC(m.CourseId, m.Title), m.Type, XC(m.CourseId, course), DC(m.CourseId, XC(m.CourseId, m.Meta)),
+            Ago(m.CreatedAt), m.Id, mark?.Saved == true, mark?.ViewedAt != null);
 
     /// <summary>"2 дня назад" / "2 күн бұрын" / "2 days ago".</summary>
     private string Ago(DateTime utc)
@@ -229,15 +247,20 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         {
             var locked = r.LessonId is int lid && LessonStatuses(r.CourseId).GetValueOrDefault(lid, "locked") == "locked";
             var status = r.Best >= r.PassScore ? "passed" : r.Attempts > 0 ? "retake" : locked ? "locked" : "available";
-            return new TestItem(r.Id, X(r.Title), X(r.Course), r.Questions, r.Minutes, r.Best, status, r.Attempts, Difficulty(r.Difficulty),
+            return new TestItem(r.Id, XC(r.CourseId, r.Title), XC(r.CourseId, r.Course), r.Questions, r.Minutes, r.Best, status, r.Attempts, Difficulty(r.Difficulty),
                 r.PassScore, r.Last, r.CourseId);
         }).ToList();
     }
 
-    public override List<Question> GetQuestions(int testId) =>
-        db.Questions.Where(q => q.TestId == testId).OrderBy(q => q.Order).ToList()
+    /// <summary>Questions, answer options and hints in the language of the test's course.</summary>
+    public override List<Question> GetQuestions(int testId)
+    {
+        var courseId = db.Tests.Where(t => t.Id == testId).Select(t => t.CourseId).FirstOrDefault();
+        return db.Questions.Where(q => q.TestId == testId).OrderBy(q => q.Order)
             .Select(q => new { q.Text, q.Options, q.Correct, q.Topic, q.Code, q.Explanation }).ToList()
-            .Select(q => new Question(X(q.Text), X(q.Options).Split('\n'), q.Correct, X(q.Topic), q.Code, XN(q.Explanation))).ToList();
+            .Select(q => new Question(XC(courseId, q.Text), XC(courseId, q.Options).Split('\n'), q.Correct,
+                XC(courseId, q.Topic), q.Code, XNC(courseId, q.Explanation))).ToList();
+    }
 
     public override AttemptView? GetAttempt(int attemptId)
     {
@@ -264,7 +287,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         var r = QueryAssignments(db.Assignments.Where(x => x.Id == id && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == x.CourseId))).FirstOrDefault();
         if (r == null) return null;
         var files = r.Submission?.Files.Select(f => new SubmittedFile(f.FileName, Size(f.Size), FileIcon(f.FileName), f.Id)).ToList() ?? [];
-        return new AssignmentDetail(r.Info, X(r.Module), X(r.Entity.Description), r.Entity.Xp,
+        return new AssignmentDetail(r.Info, XC(r.Entity.CourseId, r.Module), XC(r.Entity.CourseId, r.Entity.Description), r.Entity.Xp,
             r.Entity.Formats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), r.Entity.MaxMb,
             r.Submission?.GraderName ?? r.Teacher, r.Submission?.GraderName != null ? T("Проверил работу", "Жұмысты тексерді", "Reviewer") : T("Преподаватель курса", "Курс оқытушысы", "Course teacher"),
             r.Submission?.Feedback, null, r.Submission?.Comment, files,
@@ -295,7 +318,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                 "submitted" => "submitted",
                 _ => due < DateTime.UtcNow ? "overdue" : "todo",
             };
-            var info = new Assignment(X(r.x.Title), X(r.Course), due is { } dd ? DueText(dd) : T("Без срока", "Мерзімсіз", "No deadline"),
+            var info = new Assignment(XC(r.x.CourseId, r.x.Title), XC(r.x.CourseId, r.Course), due is { } dd ? DueText(dd) : T("Без срока", "Мерзімсіз", "No deadline"),
                 status, r.Sub?.Status == "graded" ? r.Sub.Score : null, r.x.MaxScore, daysLeft, r.x.Id);
             return new AssignmentRow(info, r.x, r.Sub, r.Teacher, r.Module);
         }).ToList();

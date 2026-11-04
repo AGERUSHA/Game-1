@@ -119,6 +119,22 @@ public class LessonCompletion
     public DateTime CompletedAt { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>
+/// The content language a user picked for one course (kk | ru | en) — independent of the UI language.
+/// One row per user and course; visitors who are not signed in keep the choice in a cookie.
+/// </summary>
+public class CourseLanguage
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    public int CourseId { get; set; }
+    public CourseEntity Course { get; set; } = null!;
+    /// <summary>kk | ru | en</summary>
+    [MaxLength(5)] public string Locale { get; set; } = "ru";
+    public DateTime ChosenAt { get; set; } = DateTime.UtcNow;
+}
+
 /// <summary>Student × material: opened at least once ("studied") and / or bookmarked.</summary>
 public class MaterialMark
 {

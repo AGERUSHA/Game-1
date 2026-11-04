@@ -44,6 +44,8 @@ builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new T
 
 // UI language (KZ / RU / EN) — stored in a cookie, RU by default.
 builder.Services.AddScoped<LangService>();
+// Content language of each course, kept apart from the UI language (Services/CourseLang).
+builder.Services.AddScoped<CourseLang>();
 
 // Users / profile from SQL Server; course content is still mock data (see SqlEduDataService).
 builder.Services.AddScoped<IEduDataService, SqlEduDataService>();
