@@ -12,13 +12,26 @@ namespace Game1.Controllers;
 /// <summary>Admin area. Users are managed in SQL Server; the rest is still demo UI.</summary>
 [Authorize(Roles = "admin")]
 public class AdminController(IEduDataService data, AppDbContext db, IPasswordHasher<User> hasher, LangService L,
-    EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log, CourseStudio studio) : Controller
+    EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log, CourseStudio studio,
+    GameService games) : Controller
 {
     private static readonly string[] AllowedRoles = ["student", "teacher", "admin"];
 
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public IActionResult Index() => RedirectToAction(nameof(Dashboard));
+
+    /// <summary>Game zone statistics: plays, scores, completion, hardest questions and rounds the anti-cheat rejected.</summary>
+    public async Task<IActionResult> Games(int days = 30)
+    {
+        days = days is 7 or 30 or 90 or 365 ? days : 30;
+        var since = DateTime.UtcNow.AddDays(-days);
+        ViewData["Days"] = days;
+        ViewData["Leaders"] = await games.WeeklyLeadersAsync(take: 10);
+        return View(new GameStatsPanel(L.T("Все игры", "Барлық ойындар", "All games"),
+            L.T($"Вся платформа за {days} дн.", $"Бүкіл платформа, {days} күн", $"Whole platform, last {days} days"),
+            await games.GameRowsAsync(null, since), await games.HardestAsync(since), null, await games.FlaggedAsync(), true));
+    }
 
     public IActionResult Dashboard() => View(data);
 

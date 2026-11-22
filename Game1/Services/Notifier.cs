@@ -38,15 +38,18 @@ public static class NotificationTexts
 {
     public record Text(string Category, string Icon, string Tone, string Label, string Title, string Body, string? Action);
 
-    public static Text Render(NotificationEntity n, LangService L)
+    /// <param name="course">Translates course text (course, lesson, assignment names) into the language of the
+    /// notification's course; the wording around it stays in the interface language.</param>
+    public static Text Render(NotificationEntity n, LangService L, Func<string, string>? course = null)
     {
         var a = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(n.Args) ?? [];
-        string S(string k) => a.TryGetValue(k, out var v) ? v.ToString() : "";
+        string Raw(string k) => a.TryGetValue(k, out var v) ? v.ToString() : "";
+        string S(string k) => k is "title" or "course" && course != null && n.Kind is not ("announcement" or "reminder" or "approved") ? course(Raw(k)) : Raw(k);
         return n.Kind switch
         {
             "level" => new("achievements", "zap", "primary", L.T("Уровень", "Деңгей", "Level"),
                 L.T($"Вы достигли {S("level")} уровня!", $"Сіз {S("level")}-деңгейге жеттіңіз!", $"You reached level {S("level")}!"),
-                L.T("Ух получает новые аксессуары на 3, 5, 8, 12 и 16 уровнях.", "Ух 3, 5, 8, 12 және 16-деңгейлерде жаңа аксессуар алады.", "Hoot gets new accessories at levels 3, 5, 8, 12 and 16."),
+                L.T("Мысықай получает новые аксессуары на 3, 5, 8, 12 и 16 уровнях.", "Мысықай 3, 5, 8, 12 және 16-деңгейлерде жаңа аксессуар алады.", "Mysykai gets new accessories at levels 3, 5, 8, 12 and 16."),
                 L.T("Смотреть", "Қарау", "View")),
             "achievement" => new("achievements", "trophy", "warning", L.T("Достижение", "Жетістік", "Achievement"),
                 L.T($"Новое достижение «{Achievements.Title(S("key"), L)}»", $"Жаңа жетістік: «{Achievements.Title(S("key"), L)}»", $"New achievement: “{Achievements.Title(S("key"), L)}”"),

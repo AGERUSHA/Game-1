@@ -88,7 +88,7 @@ else
 
         <div data-fc-done @(cards.Count == 0 ? "" : "hidden")>
             <div class="card">
-                <partial name="_EmptyState" model='new EmptyState("party-popper", L.T("Колода на сегодня пройдена!", "Бүгінгі колода өтілді!", "Done for today!"), L.T("Ух доволен. Следующие карточки вернутся по расписанию повторений.", "Ух риза. Келесі карточкалар кесте бойынша қайтады.", "Hoot is proud. The next cards will come back on schedule."), ActionText: L.T("Все колоды", "Барлық колодалар", "All decks"), ActionHref: "/Student/Flashcards?deck=" + (decks.Where(d => d.Id != Model.Id).OrderByDescending(d => d.Due).FirstOrDefault()?.Id ?? Model.Id), Mood: "is-cheer")' />
+                <partial name="_EmptyState" model='new EmptyState("party-popper", L.T("Колода на сегодня пройдена!", "Бүгінгі колода өтілді!", "Done for today!"), L.T("Мысықай довольна. Следующие карточки вернутся по расписанию повторений.", "Мысықай риза. Келесі карточкалар кесте бойынша қайтады.", "Mysykai is proud. The next cards will come back on schedule."), ActionText: L.T("Все колоды", "Барлық колодалар", "All decks"), ActionHref: "/Student/Flashcards?deck=" + (decks.Where(d => d.Id != Model.Id).OrderByDescending(d => d.Due).FirstOrDefault()?.Id ?? Model.Id), Mood: "is-cheer")' />
             </div>
         </div>
     </section>

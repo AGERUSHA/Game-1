@@ -43,21 +43,34 @@
       ex: { ru: "sort() без функции сравнивает как строки: \"10\" &lt; \"3\". Нужно sort((a, b) =&gt; a - b).", kk: "Функциясыз sort() жол ретінде салыстырады: \"10\" &lt; \"3\".", en: "sort() without a comparator compares strings: \"10\" &lt; \"3\". Use sort((a, b) =&gt; a - b)." } },
   ];
 
-  const ROUND = 10, SECONDS = 20;
-  let round, i, score, combo, correct, spent, clock, locked, review;
+  const ROUND = 10, SECONDS = 20, LIVES = 3;
+  let round, i, score, combo, correct, spent, clock, locked, review, steps, lives;
 
   function start() {
     const lang = G.option("lang") || "all";
     const pool = lang === "all" ? BANK : BANK.filter(b => b.lang === lang);
     round = G.sample(pool, Math.min(ROUND, pool.length));
-    i = 0; score = 0; combo = 0; correct = 0; spent = 0; review = [];
-    G.hud.score(0); G.hud.combo(0);
+    i = 0; score = 0; combo = 0; correct = 0; spent = 0; review = []; steps = []; lives = LIVES;
+    G.hud.score(0); G.hud.combo(0); G.hud.lives(lives, LIVES);
+    G.hints.setup({ max: 3, perStep: 1, provider: hint });
     clock?.stop(); clock = G.timer(SECONDS, (l, t) => G.hud.timer(l, t), () => answer(null));
     show();
   }
 
+  /** Level 1 — what to trace by hand; level 2 — one wrong option struck out. Never the answer. */
+  function hint(level) {
+    const q = round[i]; if (!q || locked) return null;
+    if (level === 1) return T.nudge.replace("{n}", q.code.split("\n").length);
+    const wrong = Array.from(document.querySelectorAll("[data-ans]:not(:disabled)")).filter(b => b.dataset.ans !== q.a);
+    if (!wrong.length) return T.nudge.replace("{n}", q.code.split("\n").length);
+    const drop = wrong[G.rnd(wrong.length)];
+    drop.classList.add("out"); drop.disabled = true;
+    return T.nudgeDrop;
+  }
+
   function show() {
     const q = round[i]; locked = false;
+    G.hints.step();
     G.hud.progress(i + 1, round.length);
     $("[data-out-lang]").textContent = q.lang.toUpperCase();
     $("[data-out-code]").innerHTML = q.code.split("\n").map((ln, n) => `<div class="g-line"><span class="ln">${n + 1}</span><span>${G.highlight(ln, q.lang) || " "}</span></div>`).join("");
@@ -71,6 +84,7 @@
     if (locked) return; locked = true; clock.stop();
     const q = round[i], used = SECONDS - clock.left; spent += used;
     const ok = btn && btn.dataset.ans === q.a;
+    steps.push({ q: q.code, answer: btn?.dataset.ans || "", right: q.a, ok: !!ok, explain: G.plain(G.tr(q.ex)), ms: used * 1000 });
     document.querySelectorAll("[data-ans]").forEach(b => { b.disabled = true; if (b.dataset.ans === q.a) b.classList.add("ok"); });
     if (ok) {
       combo++; correct++;
@@ -78,7 +92,7 @@
       score += pts; G.hud.score(score); G.hud.combo(combo); G.floatText(btn, "+" + pts);
       combo >= 3 ? G.sfx.combo() : G.sfx.ok(); G.owl.good();
     } else {
-      btn?.classList.add("no"); combo = 0; G.hud.combo(0); G.sfx.bad(); G.owl.bad();
+      btn?.classList.add("no"); combo = 0; lives--; G.hud.combo(0); G.hud.lives(lives, LIVES); G.sfx.bad(); G.owl.bad();
       review.push(`<code>${G.esc(q.code.split("\n").pop())}</code> → <b>${G.esc(q.a)}</b>. ${G.tr(q.ex)}`);
     }
     const e = $("[data-out-explain]");
@@ -86,17 +100,21 @@
     e.hidden = false; $("[data-out-next]").hidden = false;
   }
 
-  function next() { if (i >= round.length - 1) return finish(); i++; show(); }
+  function next() { if (lives <= 0 || i >= round.length - 1) return finish(); i++; show(); }
 
   function finish() {
     clock.stop();
-    const n = round.length;
+    const n = round.length, asked = Math.min(i + 1, n), out = lives <= 0, hinted = G.hints.used;
+    const seen = Math.max(1, asked);
     G.finish("output", {
-      win: correct >= n / 2, score, base: Math.min(100, correct * 8 + Math.round(score / 100)), perfect: correct === n,
-      stars: correct === n ? 3 : correct >= n * .7 ? 2 : correct >= n / 2 ? 1 : 0,
-      title: T.done, text: `${correct} / ${n}`,
-      stats: [{ label: T.correct, value: `${correct}/${n}` }, { label: T.score, value: score }, { label: T.avg, value: (spent / n).toFixed(1) + "s" }],
-      review,
+      win: !out && correct >= n / 2, over: out, score, base: Math.min(100, correct * 8 + Math.round(score / 100)),
+      perfect: correct === n && !hinted,
+      stars: out ? 0 : correct === n && !hinted ? 3 : correct >= n * .7 ? 2 : correct >= n / 2 ? 1 : 0,
+      title: out ? T.overLives : T.done, text: `${correct} / ${out ? asked : n}`,
+      stats: [{ label: T.correct, value: `${correct}/${out ? asked : n}` }, { label: T.score, value: score },
+              { label: T.avg, value: (spent / seen).toFixed(1) + "s" },
+              ...(hinted ? [{ label: T.hints, value: hinted }] : [])],
+      review, steps,
     });
   }
 

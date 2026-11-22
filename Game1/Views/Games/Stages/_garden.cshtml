@@ -1,11 +1,13 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
-        ("pencil-line", L.T("Пишите CSS в редакторе — горшки Уха едут на новые места сразу, пока вы печатаете.", "Редакторда CSS жазыңыз — Ух құмыралары сіз тере салысымен жаңа орынға жылжиды.", "Type CSS in the editor — Hoot's pots move to their new places as you type.")),
+        ("pencil-line", L.T("Пишите CSS в редакторе — горшки Мысықай едут на новые места сразу, пока вы печатаете.", "Редакторда CSS жазыңыз — Мысықайдың құмыралары сіз тере салысымен жаңа орынға жылжиды.", "Type CSS in the editor — Mysykai's pots move to their new places as you type.")),
         ("target", L.T("Уровень пройден, когда каждый горшок встал ровно на свой светлый след.", "Әр құмыра өзінің ашық ізіне дәл тұрғанда деңгей өтеді.", "A level is solved when every pot sits exactly on its pale footprint.")),
         ("star", L.T("3 звезды — если уложились в число свойств «по норме», без подсказки.", "3 жұлдыз — «нормадағы» қасиет санына сыйсаңыз, кеңессіз.", "3 stars if you match the par number of properties without a hint.")),
         ("sprout", L.T("10 уровней: сначала flexbox, потом grid.", "10 деңгей: алдымен flexbox, сосын grid.", "10 levels: flexbox first, then grid.")),
+        ("lightbulb", L.T("Подсказки — 2 на уровень (клавиша H): скажут норму и группу свойств, но не сами свойства и значения.", "Кеңес — деңгейге 2 (H пернесі): норманы және қасиет тобын айтады, қасиеттің өзін емес.", "2 hints per level (key H): they give the par and the family of properties — never the property or its value.")),
+        ("flag", L.T("«Сдаться» покажет решение, но уровень закроется без звёзд — игра окончена.", "«Бас тарту» шешімді көрсетеді, бірақ деңгей жұлдызсыз жабылады — ойын бітті.", "“Give up” shows the solution but closes the level with no stars — game over.")),
     };
     ViewData["Options"] = new (string, string, string)[]
     {
@@ -71,9 +73,24 @@
         solved = L.T("Растения на местах! {s}", "Өсімдіктер орнында! {s}", "Plants in place! {s}"),
         allDone = L.T("Оранжерея расцвела!", "Жылыжай гүлдеді!", "The greenhouse is in bloom!"),
         given = L.T("Решение: {r}", "Шешім: {r}", "Solution: {r}"),
-        hintShown = L.T("Нужные свойства: {h}", "Қажет қасиеттер: {h}", "Properties you need: {h}"),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        gaveUp = L.T("Вы сдались — уровень закрыт", "Сіз бас тарттыңыз — деңгей жабылды", "You gave up — level closed"),
+        gaveUpText = L.T("Решение показано, но звёзд за него нет. Разберите его и пройдите уровень сами.", "Шешім көрсетілді, бірақ жұлдыз жоқ. Талдап, деңгейді өзіңіз өтіңіз.", "The solution is shown but earns no stars. Study it and solve the level yourself."),
+        nudgePar = L.T("Нужное число свойств: {n}. Сейчас горшки стоят не так {a} — значит, менять надо именно это направление.", "{n} қасиет жетеді. Қазір құмыралар {a} дұрыс емес — сол бағытты өзгерту керек.", "{n} properties are enough. Right now the pots are off {a} — that's the direction to fix."),
+        nudgeGroup = L.T("Ищите среди свойств: {g}. Нужно {n} — значение подберите сами.", "Қасиеттер арасынан іздеңіз: {g}. {n} керек — мәнін өзіңіз табыңыз.", "Look among these properties: {g}. You need {n} — the value is yours to pick."),
+        axisX = L.T("по горизонтали", "көлденең", "horizontally"),
+        axisY = L.T("по вертикали", "тігінен", "vertically"),
+        axisBoth = L.T("и по горизонтали, и по вертикали", "көлденең де, тігінен де", "both horizontally and vertically"),
+        axisNone = L.T("почти верно", "дәл таяу", "almost right"),
+        groups = new {
+            main = L.T("выравнивание по главной оси — justify-*", "негізгі ось бойынша теңестіру — justify-*", "alignment along the main axis — justify-*"),
+            cross = L.T("выравнивание по поперечной оси — align-*", "көлденең ось бойынша теңестіру — align-*", "alignment along the cross axis — align-*"),
+            gap = L.T("расстояние между элементами — gap", "элементтер арасы — gap", "the space between items — gap"),
+            tracks = L.T("дорожки сетки — grid-template-*", "тор жолдары — grid-template-*", "grid tracks — grid-template-*"),
+            item = L.T("свойства самого элемента — grid-column / grid-row / order", "элементтің өз қасиеттері — grid-column / grid-row / order", "the item's own properties — grid-column / grid-row / order"),
+        },
         solvedCount = L.T("Пройдено", "Өтілді", "Solved"),
         stars = L.T("Звёзды", "Жұлдыздар", "Stars"),
-        cheer = L.T("Ух доволен — всё ровно!", "Ух риза — бәрі тегіс!", "Hoot is pleased — all lined up!"),
+        cheer = L.T("Мысықай довольна — всё ровно!", "Мысықай риза — бәрі тегіс!", "Mysykai is pleased — all lined up!"),
     }));
 </script>

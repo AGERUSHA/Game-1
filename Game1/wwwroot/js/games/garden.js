@@ -1,4 +1,4 @@
-/* CSS greenhouse — place Hoot's pots with real flexbox and grid; the target is measured from the solution, so it always matches the board. */
+/* CSS greenhouse — place Mysykai's pots with real flexbox and grid; the target is measured from the solution, so it always matches the board. */
 (function () {
   "use strict";
   const G = window.EduGames, T = window.GRD_T, $ = (s) => document.querySelector(s);
@@ -10,7 +10,7 @@
       kind: "flex", base: "display:flex", sol: "justify-content:flex-end", par: 1, pots: 1 },
 
     { t: { ru: "Ровно посередине", kk: "Дәл ортасында", en: "Dead centre" },
-      d: { ru: "Ух любит симметрию: поставьте горшок по центру по горизонтали.", kk: "Ух симметрияны ұнатады: құмыраны көлденеңінен ортаға қойыңыз.", en: "Hoot likes symmetry: centre the pot horizontally." },
+      d: { ru: "Мысықай любит симметрию: поставьте горшок по центру по горизонтали.", kk: "Мысықай симметрияны ұнатады: құмыраны көлденеңінен ортаға қойыңыз.", en: "Mysykai likes symmetry: centre the pot horizontally." },
       kind: "flex", base: "display:flex", sol: "justify-content:center", par: 1, pots: 1 },
 
     { t: { ru: "Три на полке", kk: "Сөреде үшеу", en: "Three on the shelf" },
@@ -26,7 +26,7 @@
       kind: "flex", base: "display:flex", sol: "justify-content:center;align-items:center", par: 2, pots: 1 },
 
     { t: { ru: "Задом наперёд", kk: "Кері қарай", en: "Back to front" },
-      d: { ru: "Ух пересадил растения в обратном порядке — разверните ряд, не трогая разметку.", kk: "Ух өсімдіктерді кері ретпен отырғызды — қатарды аударыңыз.", en: "Hoot replanted them in reverse — flip the row around." },
+      d: { ru: "Мысықай пересадила растения в обратном порядке — разверните ряд, не трогая разметку.", kk: "Мысықай өсімдіктерді кері ретпен отырғызды — қатарды аударыңыз.", en: "Mysykai replanted them in reverse — flip the row around." },
       kind: "flex", base: "display:flex;justify-content:space-between", sol: "flex-direction:row-reverse", par: 1, pots: 3 },
 
     { t: { ru: "Башня у стены", kk: "Қабырғадағы мұнара", en: "Tower by the wall" },
@@ -84,6 +84,7 @@
   function load() {
     const L = LEVELS[lvl];
     solvedNow = false; givenUp = false; hinted = false;
+    G.hints.setup({ max: 2, perStep: 0, provider: hint });
     renderLevels();
     G.hud.progress(lvl + 1, LEVELS.length);
     $("[data-grd-kind]").textContent = L.kind === "grid" ? T.grid : T.flex;
@@ -155,22 +156,43 @@
     if (lvl < LEVELS.length - 1) $("[data-grd-next]").hidden = false;
     const st = stars(), total = Object.values(st).reduce((x, y) => x + y, 0), solved = Object.keys(st).length;
     G.finish("garden", {
-      win: true, score: total * 10, base: 10 + s * 5, perfect: s === 3, stars: s,
+      steps: [{ q: G.plain(G.tr(LEVELS[lvl].d)), answer: css, right: LEVELS[lvl].sol, ok: true, explain: "" }],
+      win: true, score: total * 10, base: 10 + s * 5, perfect: s === 3 && !G.hints.used, stars: s,
       title: lvl === LEVELS.length - 1 ? T.allDone : `${T.level} ${lvl + 1} ✓`,
       text: css.trim(),
-      stats: [{ label: T.solvedCount, value: `${solved}/${LEVELS.length}` }, { label: T.stars, value: `★ ${total}` }],
+      stats: [{ label: T.solvedCount, value: `${solved}/${LEVELS.length}` }, { label: T.stars, value: `★ ${total}` },
+              ...(G.hints.used ? [{ label: T.hints, value: G.hints.used }] : [])],
     });
   }
 
-  function hint() {
+  /**
+   * Level 1 — how many declarations the par solution needs and along which axis the pots have to move;
+   * level 2 — the group of properties to look in (alignment, order, grid tracks…), still not the property
+   * and never its value. Typing the rule stays the player's job; "Сдаться" is what shows the answer.
+   */
+  function hint(level) {
     const L = LEVELS[lvl];
+    if (solvedNow || givenUp) return null;
     hinted = true;
-    const props = L.sol.split(";").map(d => d.split(":")[0].trim()).join(", ");
+    if (level === 1) {
+      const pots = Array.from($("[data-grd-garden]").children), ghosts = Array.from($("[data-grd-ghost]").children);
+      const off = pots.reduce((acc, p, i) => {
+        const a = p.getBoundingClientRect(), b = ghosts[i]?.getBoundingClientRect(); if (!b) return acc;
+        if (Math.abs(a.left - b.left) > TOL) acc.x = true;
+        if (Math.abs(a.top - b.top) > TOL) acc.y = true;
+        return acc;
+      }, { x: false, y: false });
+      const axis = off.x && off.y ? T.axisBoth : off.x ? T.axisX : off.y ? T.axisY : T.axisNone;
+      return T.nudgePar.replace("{n}", L.par).replace("{a}", axis);
+    }
+    const props = L.sol.split(";").map(d => d.split(":")[0].trim()).filter(Boolean);
+    const group = props.some(p => /template|areas|auto-/.test(p)) ? "tracks"
+      : props.some(p => /^(grid-column|grid-row|order|align-self|justify-self)/.test(p)) ? "item"
+      : props.some(p => /gap/.test(p)) ? "gap"
+      : props.some(p => /align/.test(p)) ? "cross" : "main";
     const el = $("[data-grd-hint]");
-    el.hidden = false;
-    el.innerHTML = T.hintShown.replace("{h}", `<code>${G.esc(props)}</code>`);
-    $("[data-grd-hint-btn]").disabled = true;
-    G.owl.think();
+    if (el) { el.hidden = false; el.textContent = T.groups[group]; }
+    return T.nudgeGroup.replace("{g}", T.groups[group]).replace("{n}", props.length);
   }
 
   function giveUp() {
@@ -187,13 +209,20 @@
     renderLevels();
     if (lvl < LEVELS.length - 1) $("[data-grd-next]").hidden = false;
     G.owl.think();
+    const total = Object.values(stars()).reduce((x, y) => x + y, 0);
+    G.gameOver("garden", {
+      steps: [{ q: G.plain(G.tr(L.d)), answer: "", right: L.sol, ok: false, explain: G.plain(G.tr(L.d)) }],
+      score: total * 10, base: 0, stars: 0,
+      title: T.gaveUp, text: T.gaveUpText,
+      stats: [{ label: T.stars, value: `★ ${total}` }, ...(G.hints.used ? [{ label: T.hints, value: G.hints.used }] : [])],
+    });
   }
 
   document.addEventListener("input", e => { if (e.target.matches("[data-grd-input]")) apply(); });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-lvl]"); if (b && !b.disabled) { lvl = +b.dataset.lvl; load(); return; }
     if (e.target.closest("[data-grd-next]")) { lvl = Math.min(LEVELS.length - 1, lvl + 1); load(); }
-    if (e.target.closest("[data-grd-hint-btn]")) hint();
+    if (e.target.closest("[data-grd-hint-btn]")) G.hints.use();
     if (e.target.closest("[data-grd-give]")) giveUp();
   });
   window.addEventListener("resize", () => { if (!$("[data-game-stage]").hidden) apply(); });

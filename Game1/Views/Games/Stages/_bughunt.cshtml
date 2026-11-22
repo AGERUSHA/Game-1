@@ -1,11 +1,12 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
         ("mouse-pointer-click", L.T("Нажмите на строку, в которой ошибка.", "Қатесі бар жолды басыңыз.", "Click the line that contains the bug.")),
         ("tags", L.T("Угадайте тип ошибки — бонус +50 очков.", "Қате түрін табыңыз — +50 ұпай бонус.", "Name the bug type for a +50 bonus.")),
         ("flame", L.T("Верные ответы подряд дают комбо-множитель.", "Қатарынан дұрыс жауаптар комбо береді.", "Correct answers in a row build a combo multiplier.")),
-        ("heart", L.T("3 жизни. Ошибка или конец таймера — минус жизнь.", "3 өмір. Қате немесе таймер біту — минус өмір.", "3 lives. A miss or timeout costs a life.")),
+        ("heart", L.T("3 жизни. Ошибка или конец таймера — минус жизнь, на нуле игра окончена.", "3 өмір. Қате немесе таймер біту — минус өмір, нөлде ойын бітеді.", "3 lives. A miss or timeout costs a life; at zero the game is over.")),
+        ("lightbulb", L.T("Подсказки — 3 на раунд (клавиша H). Они сужают поиск: тип ошибки, затем половина файла. Строку находите сами.", "Кеңес — раундқа 3 (H пернесі). Олар іздеуді тарылтады: қате түрі, сосын файлдың жартысы. Жолды өзіңіз табасыз.", "3 hints per round (key H). They narrow the search — bug type, then which half of the file. The line is yours to find.")),
     };
     ViewData["Options"] = new (string, string, string)[]
     {
@@ -53,5 +54,10 @@
         score = L.T("Очки", "Ұпай", "Score"),
         done = L.T("Охота окончена", "Аң аулау аяқталды", "Hunt over"),
         outOfLives = L.T("Жизни закончились", "Өмір бітті", "Out of lives"),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        nudgeType = L.T("Ищите ошибку типа «{t}» — просмотрите код именно с этой стороны.", "«{t}» түріндегі қатені іздеңіз — кодты осы жағынан қараңыз.", "Look for a “{t}” bug — read the code with that in mind."),
+        nudgeHalf = L.T("Ошибка в {h} файла — строки {a}–{b}. +5 секунд на поиск.", "Қате файлдың {h} — {a}–{b} жолдар. Іздеуге +5 секунд.", "The bug is in the {h} of the file — lines {a}–{b}. +5 seconds."),
+        topHalf = L.T("первой половине", "бірінші жартысында", "first half"),
+        bottomHalf = L.T("второй половине", "екінші жартысында", "second half"),
     }));
 </script>

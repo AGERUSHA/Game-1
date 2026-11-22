@@ -163,13 +163,30 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
 .g-choice.ok { border-color: #16A34A; background: var(--success-bg); } .g-choice.ok .key { background: #16A34A; color: #fff; }
 .g-choice.no { border-color: #DC2626; background: var(--error-bg); } .g-choice.no .key { background: #DC2626; color: #fff; }
 .g-choice:disabled { cursor: default; }
+.g-choice.out { opacity: .4; text-decoration: line-through; border-style: dashed; }   /* struck out by a hint */
 .g-explain { margin-top: 14px; padding: 14px 16px; border-radius: var(--r); background: var(--gsoft); border: 1px solid color-mix(in srgb, var(--ga) 30%, transparent); font-size: 14.5px; line-height: 1.6; }
 .g-explain code { font-family: var(--font-mono); background: var(--surface); padding: 1px 6px; border-radius: 6px; }
 .g-task { font-size: clamp(17px, 2.4vw, 20px); font-weight: 700; letter-spacing: -.01em; margin-bottom: 14px; }
 .g-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-full); font-size: 12px; font-weight: 700; background: var(--gsoft); color: var(--gink); }
 
+/* Hints: one shared button, a limited budget, and a nudge line above the board */
+.game-hint { flex-shrink: 0; gap: 6px; border: 1px solid var(--warning); color: var(--warning-ink); background: var(--warning-bg); }
+.game-hint b { font: 800 13px var(--font-mono); min-width: 14px; }
+.game-hint:not(:disabled):hover { background: color-mix(in srgb, var(--warning) 22%, var(--warning-bg)); }
+.game-hint.spent { opacity: .5; border-color: var(--border); color: var(--text-3); background: var(--surface-2); }
+.game-hintbox { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--r-sm);
+  background: var(--warning-bg); border: 1px dashed var(--warning); color: var(--warning-ink); font-size: 14px; line-height: 1.5; }
+.game-hintbox .icon { flex-shrink: 0; margin-top: 2px; }
+.game-hintbox.in { animation: hintIn .3s var(--ease); }
+.pz-lives { display: inline-block; margin-left: 6px; font-weight: 700; color: var(--error-ink); }
+@keyframes hintIn { from { opacity: 0; transform: translateY(-6px); } }
+
 /* Result dialog */
 .game-result { text-align: center; max-width: 460px; }
+.r-over { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; padding: 8px 14px; border-radius: var(--r-full);
+  background: var(--error-bg); color: var(--error-ink); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+.r-over b { font-weight: 800; }
+.is-over .r-stars { filter: grayscale(.5); opacity: .8; }
 .r-stars { display: flex; justify-content: center; gap: 6px; font-size: 44px; line-height: 1; margin-top: -4px; }
 .r-star { color: var(--surface-3); -webkit-text-stroke: 1px var(--border-strong); transform: scale(.4); opacity: 0; animation: rStar .5s var(--ease) forwards; animation-delay: var(--d); }
 .r-star.on { color: #FBBF24; -webkit-text-stroke: 1px #D97706; filter: drop-shadow(0 4px 10px rgba(245, 158, 11, .5)); }
@@ -437,3 +454,106 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
 .g-code, .pz-code, .sd-editor textarea, .sd-result, .rx-input, .rx-cols code, .kt, .question-code, .grd-css { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 .blitz-card .g-tag { align-self: flex-start; }
 .rx-input input:focus, .rx-input input:focus-visible { outline: none; box-shadow: none; }
+
+/* ---------- 3D mode (js/games/edu3d.js) ---------- */
+.edu3d-canvas { display: block; width: 100% !important; height: 100% !important; touch-action: manipulation; }
+
+/* Codle: the 3D "screen" */
+.kodl { max-width: 600px; }
+.kodl-stage { width: 100%; display: flex; justify-content: center; }
+.kodl-3d { position: relative; width: 100%; height: clamp(300px, 46vh, 480px); border-radius: 24px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, #3B1D7A 0%, #1E1240 55%, #120A2A 100%);
+  box-shadow: inset 0 0 0 1px rgba(196, 181, 253, .18), 0 24px 60px -24px rgba(76, 29, 149, .6); }
+.kodl-3d::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(60% 40% at 50% 110%, rgba(236, 72, 153, .22), transparent 70%); }
+.kodl.is-3d .kodl-msg { margin-top: -4px; }
+
+/* Helps */
+.kodl-helps { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kodl-help { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 10px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: .2s var(--ease); }
+.kodl-help:hover:not(:disabled) { border-color: var(--ga); background: var(--gsoft); transform: translateY(-1px); }
+.kodl-help:disabled { opacity: .45; cursor: default; }
+.kodl-help small { font-size: 11px; font-weight: 700; color: var(--error-ink); }
+.kodl-help .icon { color: var(--ga); flex-shrink: 0; }
+@media (max-width: 480px) { .kodl-help span { font-size: 11.5px; } .kodl-help { flex-direction: column; gap: 2px; padding: 6px 4px; } }
+
+.kodl-hint { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.kodl-term { font: 800 15px var(--font-mono); letter-spacing: .08em; color: var(--gink); }
+.kk.removed { opacity: .25; text-decoration: line-through; }
+
+/* 2D fallback additions */
+.kodl-row.active .kt:not(.filled) { border-color: color-mix(in srgb, var(--ga) 55%, var(--border-strong)); }
+.kt.ghost { color: #16A34A; opacity: .45; }
+.kt.jump { animation: ktJump .5s var(--ease); }
+@keyframes ktJump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .kt.jump { animation: none; } }
+@media (max-width: 480px) {
+  .kodl-3d { height: clamp(230px, 36vh, 320px); border-radius: 18px; }
+  .kodl { gap: 10px; }
+  .kodl-hint { padding: 8px 12px; font-size: 13px; }
+}
+/* On phones the on-screen keyboard needs the corner the mascot sits in */
+@media (max-width: 640px) { .game-app:has(.kodl:not([hidden])) .game-owl { display: none; } }
+
+/* ---------- My history (Play page) ---------- */
+.game-history { max-width: 760px; margin-left: auto; margin-right: auto; }
+.game-app:has([data-game-stage]:not([hidden])) .game-history { display: none; }
+
+/* ---------- Review in the result dialog / round page ---------- */
+.game-result { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.r-review ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; text-align: left; }
+.rv { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.rv.bad { border-color: color-mix(in srgb, var(--error-ink) 35%, var(--border)); }
+.rv-q { display: flex; gap: 8px; font-size: 14px; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+.rv-mark { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: #fff; background: #16A34A; }
+.rv.bad .rv-mark { background: #DC2626; }
+.rv-a { margin-top: 6px; font-size: 13px; word-break: break-word; }
+.rv-a s { color: var(--error-ink); } .rv-a b { color: var(--success-ink); }
+.rv-why { margin-top: 6px; font-size: 13px; color: var(--text-2); }
+.rv-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.rv-ai { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--primary-light); font-size: 13.5px; }
+.r-lines .r-flag span { color: var(--error-ink); }
+.r-lines .r-saving { opacity: .7; }
+.rv-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+
+/* ---------- Intro: what it teaches, tips ---------- */
+.label-caps.block { display: flex; align-items: center; gap: 6px; }
+.game-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+@media (max-width: 640px) { .game-guide { grid-template-columns: 1fr; } }
+.gg-card { padding: 14px 16px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+.gg-card .label-caps { display: flex; align-items: center; gap: 6px; color: var(--gink); }
+.gg-card p { margin: 8px 0 0; font-size: 14px; }
+.gg-card ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; color: var(--text-2); }
+.gg-course { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 10px; border-radius: 10px; background: var(--gsoft); color: var(--gink); font-size: 13px; max-width: 100%; }
+.gg-course span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Tutorial overlay ---------- */
+.tutorial { position: fixed; inset: 0; z-index: 300; display: grid; place-items: end center; padding: 16px; background: rgba(14, 11, 24, .45); backdrop-filter: blur(3px); }
+.tutorial[hidden] { display: none; }
+.tutorial-card { position: relative; width: min(620px, 100%); display: flex; gap: 16px; align-items: flex-end; padding: 20px 20px 18px;
+  border-radius: 24px; background: var(--surface); box-shadow: var(--sh-lg); border: 1px solid var(--border); margin-bottom: 4vh; animation: tutIn .35s var(--ease); }
+.tutorial-cat { width: 120px; height: 110px; flex-shrink: 0; margin-top: -60px; }
+.tutorial-body { flex: 1; min-width: 0; }
+.tutorial-text { margin: 8px 0 0; font-size: 16px; font-weight: 600; line-height: 1.45; min-height: 3em; }
+.tutorial-text.in { animation: tutText .3s var(--ease); }
+.tutorial-dots { display: flex; gap: 5px; margin-top: 10px; }
+.tutorial-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); transition: .2s; }
+.tutorial-dots i.done { background: var(--primary-300, #C4B5FD); } .tutorial-dots i.on { width: 22px; border-radius: 4px; background: var(--primary); }
+@keyframes tutIn { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+@keyframes tutText { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 520px) { .tutorial-card { flex-direction: column; align-items: stretch; } .tutorial-cat { width: 96px; height: 88px; margin: -56px auto 0; } }
+@media (prefers-reduced-motion: reduce) { .tutorial-card, .tutorial-text.in { animation: none; } }
+
+/* ---------- 3D scenes of the games (js/games/games3d.js) ---------- */
+.g3d { position: relative; width: 100%; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(120% 100% at 50% 0%, #EDE9FE 0%, #DDD6FE 45%, #C4B5FD 100%);
+  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, .15), 0 18px 44px -24px rgba(76, 29, 149, .45); }
+[data-theme="dark"] .g3d, .theme-night .g3d { background: radial-gradient(120% 100% at 50% 0%, #3B1D7A 0%, #1E1240 55%, #120A2A 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .g3d { background: radial-gradient(120% 100% at 50% 0%, #3B1D7A 0%, #1E1240 55%, #120A2A 100%); } }
+.g3d-banner { height: clamp(170px, 26vh, 240px); margin-bottom: 16px; }
+.g3d-board { height: clamp(280px, 46vh, 420px); }
+.g3d-sort { height: clamp(260px, 40vh, 380px); margin-bottom: 12px; }
+.g3d-hidden { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap; }
+.g3d-hidden * { animation: none !important; }
+@media (max-width: 480px) { .g3d-banner { height: 150px; border-radius: 16px; } .g3d-board { height: 300px; } }

@@ -57,6 +57,7 @@
         <a class="@A("a-users")" aria-current="@Cur("a-users")" href="/Admin/Users">@Html.Icon("user-cog") @L.T("Пользователи", "Пайдаланушылар", "Users")</a>
         <a class="@A("a-roles")" aria-current="@Cur("a-roles")" href="/Admin/Roles">@Html.Icon("key-round") @L.T("Роли", "Рөлдер", "Roles")</a>
         <a class="@A("a-courses")" aria-current="@Cur("a-courses")" href="/Admin/Courses">@Html.Icon("layers") @L.T("Курсы", "Курстар", "Courses")</a>
+        <a class="@A("a-games")" aria-current="@Cur("a-games")" href="/Admin/Games">@Html.Icon("gamepad-2") @L.T("Игры", "Ойындар", "Games")</a>
         <a class="@A("a-audit")" aria-current="@Cur("a-audit")" href="/Admin/Audit">@Html.Icon("scroll-text") @L.T("Журнал и безопасность", "Журнал және қауіпсіздік", "Audit & security")</a>
         <a class="@A("a-center")" aria-current="@Cur("a-center")" href="/Admin/Center">@Html.Icon("server-cog") @L.T("Центр управления", "Басқару орталығы", "Control center")</a>
         <a class="@A("a-settings")" aria-current="@Cur("a-settings")" href="/Admin/Settings">@Html.Icon("sliders-horizontal") @L.T("Система", "Жүйе", "System")</a>
@@ -65,10 +66,12 @@
 
     @if (me == "student")
     {
+    var st = Data.GetStudent();
+    var left = Math.Max(0, st.NextLevelXp - st.Xp);
     <a class="sidebar-promo" href="/Student/Xp" style="color:#fff">
-        <b>@L.T("Уровень 8", "8-деңгей", "Level 8") · 1 250 XP</b>
-        <p>@L.T("Ещё 250 XP до уровня 9 — вы почти у цели!", "9-деңгейге дейін тағы 250 XP — мақсатқа жақынсыз!", "250 XP to level 9 — almost there!")</p>
-        @Html.Progress(50, "progress-sm progress-white")
+        <b>@L.T($"Уровень {st.Level}", $"{st.Level}-деңгей", $"Level {st.Level}") · @UiHelpers.Num(st.Xp) XP</b>
+        <p>@L.T($"Ещё {UiHelpers.Num(left)} XP до уровня {st.Level + 1}", $"{st.Level + 1}-деңгейге дейін тағы {UiHelpers.Num(left)} XP", $"{UiHelpers.Num(left)} XP to level {st.Level + 1}")</p>
+        @Html.Progress(st.LevelPercent, "progress-sm progress-white")
     </a>
     }
 

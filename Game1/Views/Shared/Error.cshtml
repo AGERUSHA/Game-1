@@ -4,7 +4,7 @@
     var (title, text, mood) = Model.StatusCode switch
     {
         404 => (L.T("Страница не найдена", "Бет табылмады", "Page not found"),
-                L.T("Ух облетел весь сайт, но такой страницы нет. Возможно, ссылка устарела или в адресе опечатка.", "Ух бүкіл сайтты аралап шықты, бірақ мұндай бет жоқ. Сілтеме ескірген немесе мекенжайда қате болуы мүмкін.", "Hoot searched the whole site, but this page doesn't exist. The link may be outdated or mistyped."),
+                L.T("Мысықай обошла весь сайт, но такой страницы нет. Возможно, ссылка устарела или в адресе опечатка.", "Мысықай бүкіл сайтты аралап шықты, бірақ мұндай бет жоқ. Сілтеме ескірген немесе мекенжайда қате болуы мүмкін.", "Mysykai searched the whole site, but this page doesn't exist. The link may be outdated or mistyped."),
                 "is-sad"),
         403 => (L.T("Нет доступа", "Қолжетімділік жоқ", "Access denied"),
                 L.T("У вашей роли нет доступа к этой странице.", "Сіздің рөліңізге бұл бетке кіруге рұқсат жоқ.", "Your role doesn't have access to this page."),

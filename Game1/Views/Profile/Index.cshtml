@@ -1,4 +1,5 @@
 @model IEduDataService
+@inject GameCatalog GameTitles
 @{
     ViewData["Title"] = L.T("Профиль", "Профиль", "Profile");
     var s = Model.GetStudent();
@@ -95,6 +96,37 @@
         </section>
     </div>
 </div>
+
+@if (ViewData["GameStats"] is Dictionary<string, Game1.Models.GameStat> gameStats)
+{
+    var gameActivity = ViewData["GameActivity"] as int[] ?? [];
+    var favourite = gameStats.Values.OrderByDescending(x => x.Plays).FirstOrDefault();
+    <section class="card mt-6">
+        <div class="card-head">
+            <div><div class="card-title">@Html.Icon("gamepad-2", "icon-sm") @L.T("Игры", "Ойындар", "Games")</div><div class="card-sub">@L.T("Активность в игровой зоне за 18 недель", "Ойын аймағындағы белсенділік, 18 апта", "Game zone activity, last 18 weeks")</div></div>
+            <a class="btn btn-ghost btn-sm" href="/Games/History">@L.T("Моя история", "Менің тарихым", "My history") @Html.Icon("arrow-right", "icon-sm")</a>
+        </div>
+        @if (gameStats.Count == 0)
+        {
+            <p class="text-sm muted">@L.T("Вы ещё не играли.", "Әлі ойнаған жоқсыз.", "You haven't played yet.") <a href="/Games">@L.T("Открыть игровую зону", "Ойын аймағын ашу", "Open the game zone")</a></p>
+        }
+        else
+        {
+            <div class="gh-stats" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                <div><small>@L.T("Сыграно", "Ойналды", "Played")</small><b>@gameStats.Values.Sum(x => x.Plays)</b></div>
+                <div><small>@L.T("Побед", "Жеңіс", "Wins")</small><b>@gameStats.Values.Sum(x => x.Wins)</b></div>
+                <div><small>XP</small><b>+@UiHelpers.Num(gameStats.Values.Sum(x => x.TotalXp))</b></div>
+                <div><small>@L.T("Любимая", "Сүйікті", "Favourite")</small><b style="font-size:14px">@(favourite != null ? GameTitles.Find(favourite.GameId)?.Title : "—")</b></div>
+            </div>
+            <div class="heatmap mt-4" role="img" aria-label="@L.T("Игры по дням", "Күндер бойынша ойындар", "Games per day")">
+                @foreach (var v in gameActivity)
+                {
+                    <i class="l@(Math.Min(4, v))" title="@v"></i>
+                }
+            </div>
+        }
+    </section>
+}
 
 <div class="modal-backdrop" id="editProfile">
     <div class="modal">

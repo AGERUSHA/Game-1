@@ -40,6 +40,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AiMessage> AiMessages => Set<AiMessage>();
     public DbSet<LeagueResult> LeagueResults => Set<LeagueResult>();
 
+    // Game zone history (Models/GameEntities.cs)
+    public DbSet<GameSession> GameSessions => Set<GameSession>();
+    public DbSet<GameStat> GameStats => Set<GameStat>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>().HasIndex(u => u.Email).IsUnique();
@@ -98,6 +102,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<CardReview>().HasOne(x => x.Card).WithMany().OnDelete(DeleteBehavior.NoAction);
         b.Entity<AiMessage>().HasIndex(x => new { x.UserId, x.CreatedAt });
         b.Entity<LeagueResult>().HasIndex(x => new { x.UserId, x.WeekStart }).IsUnique();
+
+        b.Entity<GameSession>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GameSession>().HasIndex(x => new { x.UserId, x.GameId });
+        b.Entity<GameSession>().HasIndex(x => new { x.GameId, x.FinishedAt });
+        b.Entity<GameStat>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GameStat>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
         b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
     }
 }

@@ -232,16 +232,16 @@ public class Progression(AppDbContext db, Notifier notifier)
 
     // ------------------------------------------------------------------ shop
 
-    /// <summary>Kind: boost (consumable) | owl (Ух accessory) | theme. Only one theme is worn at a time.</summary>
+    /// <summary>Kind: boost (consumable) | owl (mascot accessory) | theme. Only one theme is worn at a time.</summary>
     public record ShopDef(string Key, string Icon, string Kind, int Price, string Tone, string[] Title, string[] Text);
 
     public static readonly ShopDef[] Shop =
     [
         new("freeze", "snowflake", "boost", 200, "info", ["Заморозка серии", "Серияны мұздату", "Streak freeze"], ["Сохраняет серию, если пропустите день", "Күн өткізіп алсаңыз, серияны сақтайды", "Keeps your streak if you miss a day"]),
         new("booster", "rocket", "boost", 300, "warning", ["Бустер ×2 XP", "×2 XP бустер", "×2 XP booster"], ["Двойной XP за уроки, тесты, карточки и фокус на 1 час", "1 сағатқа сабақ, тест, карточка мен фокус үшін екі есе XP", "Double XP for lessons, tests, cards and focus for 1 hour"]),
-        new("glasses", "glasses", "owl", 150, "primary", ["Очки отличника", "Үздік көзілдірігі", "Honor-roll glasses"], ["Ух носит очки с любого уровня", "Ух кез келген деңгейде көзілдірік киеді", "Hoot wears glasses at any level"]),
-        new("phones", "headphones", "owl", 250, "primary", ["Наушники", "Құлаққап", "Headphones"], ["Ух всегда в наушниках", "Ух әрқашан құлаққапта", "Hoot always wears headphones"]),
-        new("gold", "crown", "owl", 500, "warning", ["Золотая шапка", "Алтын қалпақ", "Golden cap"], ["Шапка магистра для Ух", "Ух үшін магистр қалпағы", "A master's cap for Hoot"]),
+        new("glasses", "glasses", "owl", 150, "primary", ["Очки отличника", "Үздік көзілдірігі", "Honor-roll glasses"], ["Мысықай носит очки с любого уровня", "Мысықай кез келген деңгейде көзілдірік киеді", "Mysykai wears glasses at any level"]),
+        new("phones", "headphones", "owl", 250, "primary", ["Наушники", "Құлаққап", "Headphones"], ["Мысықай всегда в наушниках", "Мысықай әрқашан құлаққапта", "Mysykai always wears headphones"]),
+        new("gold", "crown", "owl", 500, "warning", ["Золотая шапка", "Алтын қалпақ", "Golden cap"], ["Шапка магистра для Мысықай", "Мысықай үшін магистр қалпағы", "A master's cap for Mysykai"]),
         new("night", "moon-star", "theme", 350, "info", ["Тема «Ночное небо»", "«Түнгі аспан» тақырыбы", "“Night sky” theme"], ["Звёздный фон в тёмной теме", "Қараңғы тақырыпта жұлдызды фон", "A starry background in dark mode"]),
         new("aurora", "palette", "theme", 1500, "success", ["Тема «Аврора»", "«Аврора» тақырыбы", "“Aurora” theme"], ["Бирюзово-фиолетовые акценты", "Көкшіл-күлгін акценттер", "Teal and violet accents"]),
     ];

@@ -33,21 +33,23 @@
       decoys: ["    const mid = (lo + hi) / 2;", "  while (lo < hi - 1) {"] },
   ];
 
-  const ROUND = 4;
-  let round, idx, pool, prog, checks, hints, score, solved, perfectAll, review, dragFrom;
+  const ROUND = 4, LIVES = 3;
+  let round, idx, pool, prog, checks, hints, score, solved, perfectAll, review, dragFrom, steps, lives;
 
   function start() {
     const lang = G.option("lang") || "all";
     const list = lang === "all" ? BANK : BANK.filter(b => b.lang === lang);
     round = G.sample(list, Math.min(ROUND, list.length));
-    idx = 0; score = 0; solved = 0; perfectAll = true; review = [];
-    G.hud.score(0);
+    idx = 0; score = 0; solved = 0; perfectAll = true; review = []; steps = []; lives = LIVES;
+    G.hud.score(0); G.hud.lives(lives, LIVES);
+    G.hints.setup({ max: 3, perStep: 2, provider: hint });
     load();
   }
 
   function load() {
     const p = round[idx];
     checks = 0; hints = 0;
+    G.hints.step();
     pool = G.shuffle([...p.lines.map((t, k) => ({ t, k, decoy: false })), ...p.decoys.map((t, k) => ({ t, k: 100 + k, decoy: true }))]);
     prog = [];
     G.hud.progress(idx + 1, round.length);
@@ -75,6 +77,8 @@
     const ok = prog.length === p.lines.length && marks.every(Boolean);
     render(marks);
     const msg = $("[data-pz-msg]"); msg.hidden = false;
+    const task = G.tr(p.task) || p.lines[0];
+    if (ok || checks === 1) steps.push({ q: task, answer: prog.map(it => it.t).join("\n"), right: p.lines.join("\n"), ok, explain: ok ? "" : T.wrong });
     if (ok) {
       const pts = Math.max(25, 120 - (checks - 1) * 30 - hints * 30);
       score += pts; solved++; G.hud.score(score);
@@ -84,35 +88,56 @@
       $("[data-pz-check]").hidden = true; $("[data-pz-next]").hidden = false; $("[data-pz-hint]").disabled = true; $("[data-pz-reset]").disabled = true;
       $("[data-pz-pool]").innerHTML = "";
     } else {
-      msg.innerHTML = prog.length < p.lines.length ? T.shortProg.replace("{n}", p.lines.length) + " " + T.wrong : T.wrong;
+      lives--; G.hud.lives(lives, LIVES);
+      msg.innerHTML = (prog.length < p.lines.length ? T.shortProg.replace("{n}", p.lines.length) + " " + T.wrong : T.wrong)
+        + ` <span class="pz-lives">${G.esc(T.livesLeft.replace("{n}", Math.max(0, lives)))}</span>`;
       G.sfx.bad(); G.owl.bad(); G.shake($("[data-pz-prog]"));
       const decoyUsed = prog.find(it => it.decoy);
       if (decoyUsed && !review.includes(decoyUsed.t)) review.push(`${T.decoy}: <code>${G.esc(decoyUsed.t.trim())}</code>`);
+      if (lives <= 0) return over();   // out of attempts: the program can't be rebuilt this round
     }
   }
 
-  function hint() {
-    const p = round[idx]; hints++;
-    // Put the first wrong position right
-    const i = prog.findIndex((it, k) => it.t !== p.lines[k]);
-    const pos = i < 0 ? prog.length : i;
-    const need = p.lines[pos]; if (need == null) return;
-    const fromPool = pool.findIndex(it => it.t === need && !it.decoy);
-    const fromProg = prog.findIndex((it, k) => k > pos && it.t === need);
-    let item;
-    if (fromProg >= 0) item = prog.splice(fromProg, 1)[0]; else if (fromPool >= 0) item = pool.splice(fromPool, 1)[0];
-    if (item) prog.splice(pos, 0, item);
-    render();
-    const msg = $("[data-pz-msg]"); msg.hidden = false; msg.textContent = T.hint.replace("{n}", pos + 1).replace("{l}", need.trim());
-    G.owl.think();
+  /** No attempts left — the round ends where it stands. */
+  function over() {
+    $("[data-pz-check]").hidden = true; $("[data-pz-next]").hidden = true;
+    $("[data-pz-hint]")?.setAttribute("disabled", "disabled"); $("[data-pz-reset]").disabled = true;
+    G.gameOver("puzzle", {
+      score, base: Math.min(90, Math.round(score / 5)), stars: 0,
+      title: T.overTries, text: T.overTriesText,
+      stats: [{ label: T.solvedCount, value: `${solved}/${round.length}` }, { label: T.score, value: score },
+              ...(G.hints.used ? [{ label: T.hints, value: G.hints.used }] : [])],
+      review, steps,
+    });
+  }
+
+  /**
+   * A nudge about the state of the board, never the line itself: how many lines already sit right,
+   * whether a decoy is in the program, and at worst which position is the first wrong one — but not
+   * what belongs there. Assembling the program stays the player's work.
+   */
+  function hint(level) {
+    const p = round[idx]; if (!p) return null;
+    hints++;
+    const right = prog.filter((it, k) => !it.decoy && it.t === p.lines[k]).length;
+    const decoy = prog.some(it => it.decoy);
+    if (level === 1) return T.nudgeCount.replace("{k}", right).replace("{n}", p.lines.length)
+      + (prog.length !== p.lines.length ? " " + T.nudgeLen.replace("{n}", p.lines.length) : "");
+    if (level === 2) return decoy ? T.nudgeDecoy : T.nudgeNoDecoy;
+    const first = prog.findIndex((it, k) => it.decoy || it.t !== p.lines[k]);
+    return first < 0 ? T.nudgeLen.replace("{n}", p.lines.length) : T.nudgePos.replace("{n}", first + 1);
   }
 
   function next() {
     if (idx >= round.length - 1) {
+      const hinted = G.hints.used;
       return G.finish("puzzle", {
-        win: solved > 0, score, base: Math.min(90, Math.round(score / 5)), perfect: perfectAll,
-        stars: perfectAll ? 3 : score >= round.length * 80 ? 2 : 1,
-        title: T.done, stats: [{ label: T.solvedCount, value: `${solved}/${round.length}` }, { label: T.score, value: score }], review,
+        win: solved > 0, score, base: Math.min(90, Math.round(score / 5)), perfect: perfectAll && !hinted,
+        stars: perfectAll && !hinted ? 3 : score >= round.length * 80 ? 2 : 1,
+        title: T.done,
+        stats: [{ label: T.solvedCount, value: `${solved}/${round.length}` }, { label: T.score, value: score },
+                ...(hinted ? [{ label: T.hints, value: hinted }] : [])],
+        review, steps,
       });
     }
     idx++; load();
@@ -124,7 +149,7 @@
     const up = e.target.closest("[data-up]"); if (up) { const i = +up.dataset.up; if (i > 0) { [prog[i - 1], prog[i]] = [prog[i], prog[i - 1]]; render(); } return; }
     const dn = e.target.closest("[data-down]"); if (dn) { const i = +dn.dataset.down; if (i < prog.length - 1) { [prog[i + 1], prog[i]] = [prog[i], prog[i + 1]]; render(); } return; }
     if (e.target.closest("[data-pz-check]")) check();
-    if (e.target.closest("[data-pz-hint]")) hint();
+    if (e.target.closest("[data-pz-hint]")) G.hints.use();
     if (e.target.closest("[data-pz-next]")) next();
     if (e.target.closest("[data-pz-reset]")) { pool = G.shuffle(pool.concat(prog)); prog = []; render(); $("[data-pz-msg]").hidden = true; }
   });

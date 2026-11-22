@@ -1,4 +1,4 @@
-@* Floating owl buddy (student pages): greets, gives tips from the student's data, sleeps in the night theme (fun.js) *@
+@* Floating kitten buddy (student pages): greets, gives tips from the student's data, sleeps in the night theme (fun.js) *@
 @inject IEduDataService Data
 @{
     var s = Data.GetStudent();
@@ -27,9 +27,9 @@
     tips.Add(L.T("Нажми ⏱ наверху — включим фокус-режим вместе 🎧", "Жоғарыдағы ⏱ басып, фокус-режимді бірге қосайық 🎧", "Tap ⏱ at the top — let's turn on focus mode together 🎧"));
 }
 <div class="owl-buddy" data-owl data-owl-buddy data-owl-click="custom" role="button" tabindex="0"
-     aria-label="@L.T("Ух — ваш помощник. Нажмите для подсказки", "Ух — сіздің көмекшіңіз. Кеңес үшін басыңыз", "Hoot, your helper. Click for a tip")"
+     aria-label="@L.T("Мысықай — ваша помощница. Нажмите для подсказки", "Мысықай — сіздің көмекшіңіз. Кеңес үшін басыңыз", "Mysykai, your little helper. Click for a tip")"
      data-tips="@System.Text.Json.JsonSerializer.Serialize(tips)">
-    <button class="owl-buddy-close" type="button" aria-label="@L.T("Спрятать Уха", "Ухты жасыру", "Hide Hoot")">@Html.Icon("x")</button>
+    <button class="owl-buddy-close" type="button" aria-label="@L.T("Спрятать Мысықай", "Мысықайды жасыру", "Hide Mysykai")">@Html.Icon("x")</button>
     <span class="owl-bubble above" role="status" aria-live="polite"></span>
     <partial name="_Owl" model="s.Level" />
 </div>

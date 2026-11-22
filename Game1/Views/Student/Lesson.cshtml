@@ -21,6 +21,8 @@
     <span>@l.Title</span>
 </nav>
 
+<div class="mb-4"><partial name="_CourseLangSwitch" model="Model.Course.Id" /></div>
+
 <div class="grid cols-main-side">
     <article class="card card-lg col gap-5">
         <div class="col gap-2">
@@ -33,6 +35,17 @@
             <h1 style="font-size:28px">@l.Title</h1>
         </div>
 
+        @if (Model.Untranslated)
+        {
+            <div class="lang-note" role="status">@Html.Icon("languages", "icon-sm")
+                <span>@(Model.Locale switch
+                {
+                    "kk" => L.T("Этот урок ещё не переведён на казахский — показан русский оригинал.", "Бұл сабақ әзірге қазақшаға аударылмаған — орысша түпнұсқасы көрсетілді.", "This lesson is not translated into Kazakh yet — showing the Russian original."),
+                    _ => L.T("Этот урок ещё не переведён на английский — показан русский оригинал.", "Бұл сабақ әзірге ағылшыншаға аударылмаған — орысша түпнұсқасы көрсетілді.", "This lesson is not translated into English yet — showing the Russian original."),
+                })</span>
+            </div>
+        }
+
         @if (Model.VideoEmbed != null)
         {
             <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
@@ -42,9 +55,10 @@
             @if (Model.ForeignVideo)
             {
                 <div class="flex items-center gap-2 text-sm muted mt-2">@Html.Icon("captions", "icon-sm")
-                    <span>@L.T("Видео на другом языке. Субтитры: ⚙ Настройки → Субтитры → Перевести → Русский.",
-                               "Бейне басқа тілде. Қазақша субтитр: ⚙ Баптаулар → Субтитрлер → Автоаудару → Қазақ тілі.",
-                               "The video is in another language. Subtitles: ⚙ Settings → Subtitles → Auto-translate → English.")</span>
+                    @{ var target = CourseLang.Name(Model.Locale); }
+                    <span>@L.T($"Видео на другом языке. Субтитры: ⚙ Настройки → Субтитры → Перевести → {target}.",
+                               $"Бейне басқа тілде. Субтитр: ⚙ Баптаулар → Субтитрлер → Автоаудару → {target}.",
+                               $"The video is in another language. Subtitles: ⚙ Settings → Subtitles → Auto-translate → {target}.")</span>
                 </div>
             }
         }

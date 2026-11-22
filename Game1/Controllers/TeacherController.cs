@@ -11,7 +11,8 @@ namespace Game1.Controllers;
 /// <summary>Teacher area on SQL Server: own courses, enrolled students, their progress, activity and test
 /// results, and grading of real submissions. Only the report catalog (Reports) is still demo data.</summary>
 [Authorize(Roles = "teacher,admin")]
-public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio, Notifier notifier) : Controller
+public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio, Notifier notifier,
+    GameService games) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsAdmin => User.IsInRole("admin");
@@ -50,7 +51,18 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
         return RedirectToAction(nameof(Dashboard));
     }
 
-    public IActionResult Analytics() => View(data);
+    public async Task<IActionResult> Analytics()
+    {
+        // Game activity of the students of my courses (all students for an admin), last 30 days
+        var me = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var courseIds = User.IsInRole("admin") ? db.Courses.Select(c => c.Id) : db.Courses.Where(c => c.TeacherId == me).Select(c => c.Id);
+        var students = await db.Enrollments.Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student").Select(e => e.UserId).Distinct().ToListAsync();
+        var since = DateTime.UtcNow.AddDays(-30);
+        ViewData["Games"] = new GameStatsPanel(L.T("Игры студентов", "Студенттердің ойындары", "Students' games"),
+            L.T("Ваши студенты за 30 дней", "Сіздің студенттеріңіз, 30 күн", "Your students, last 30 days"),
+            await games.GameRowsAsync(students, since), [], await games.StudentRowsAsync(students, since));
+        return View(data);
+    }
 
     public IActionResult Reports() => View(data.GetReports());
 

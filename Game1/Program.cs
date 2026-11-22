@@ -65,6 +65,8 @@ builder.Services.AddScoped<AssignmentStore>();
 
 // Game zone catalog (hub cards, game of the day).
 builder.Services.AddScoped<GameCatalog>();
+// Game rounds, server-side game XP and game statistics (Services/GameService).
+builder.Services.AddScoped<GameService>();
 
 // SQL Server: users / accounts.
 builder.Services.AddDbContext<AppDbContext>(o =>
@@ -88,6 +90,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+    // Game rounds: a round takes at least a few seconds, so 40 starts / finishes a minute per user is plenty.
+    o.AddPolicy("games", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Cookie-based sign-in.

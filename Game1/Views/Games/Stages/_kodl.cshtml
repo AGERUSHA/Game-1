@@ -1,16 +1,18 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
         ("keyboard", L.T("Угадайте IT-термин из 5 латинских букв за 6 попыток.", "5 латын әрпінен тұратын IT-терминді 6 әрекетте табыңыз.", "Guess a 5-letter IT term in 6 tries.")),
-        ("square", L.T("Зелёная — буква на месте, жёлтая — есть в слове, серая — нет.", "Жасыл — әріп орнында, сары — сөзде бар, сұр — жоқ.", "Green: right spot. Yellow: in the word. Gray: not in it.")),
-        ("lightbulb", L.T("Подсказка покажет значение слова, но уберёт бонус «без ошибок».", "Кеңес сөздің мағынасын көрсетеді, бірақ бонусты алады.", "A hint shows the meaning but removes the perfect bonus.")),
-        ("calendar-check", L.T("Слово дня одно для всех — держите серию!", "Күн сөзі барлығына бір — серияны сақтаңыз!", "The daily word is the same for everyone — keep your streak!")),
+        ("box", L.T("3D-плитки переворачиваются: зелёная — буква на месте, жёлтая — есть в слове, серая — нет.", "3D-плиткалар аударылады: жасыл — әріп орнында, сары — сөзде бар, сұр — жоқ.", "3D tiles flip over: green — right spot, yellow — in the word, gray — not in it.")),
+        ("timer", L.T("«Марафон»: 3 минуты, сколько слов успеете? За слово — бонус времени и комбо ×5.", "«Марафон»: 3 минут, қанша сөз үлгересіз? Әр сөзге — уақыт бонусы және ×5 комбо.", "Marathon: 3 minutes, how many words can you get? Each word adds time and a ×5 combo.")),
+        ("wand-sparkles", L.T("Подсказки: открыть букву, убрать 3 лишние буквы, значение слова. В марафоне каждая стоит 10 секунд.", "Кеңестер: әріпті ашу, 3 артық әріпті алып тастау, сөз мағынасы. Марафонда әрқайсысы 10 секунд тұрады.", "Helps: reveal a letter, remove 3 wrong letters, show the meaning. In the marathon each costs 10 seconds.")),
+        ("lightbulb-off", L.T("На одно слово — максимум две подсказки из трёх. Шесть попыток закончились — игра окончена.", "Бір сөзге — үштен екі кеңес. Алты әрекет бітсе — ойын бітті.", "Two of the three helps per word at most. Six tries used up means game over.")),
     };
     ViewData["Options"] = new (string, string, string)[]
     {
         ("mode", "daily", L.T("Слово дня", "Күн сөзі", "Daily word")),
-        ("mode", "practice", L.T("Тренировка · случайное слово", "Жаттығу · кездейсоқ сөз", "Practice · random word")),
+        ("mode", "marathon", L.T("Марафон · 3 мин", "Марафон · 3 мин", "Marathon · 3 min")),
+        ("mode", "practice", L.T("Тренировка", "Жаттығу", "Practice")),
     };
 }
 <partial name="_GameIntro" model="Model" />
@@ -18,13 +20,21 @@
 <section class="kodl" data-game-stage hidden>
     <div class="kodl-top">
         <span class="g-tag" data-kodl-mode></span>
-        <div class="flex gap-2">
-            <button class="btn btn-outline btn-sm" type="button" data-kodl-hint>@Html.Icon("lightbulb", "icon-sm") @L.T("Подсказка", "Кеңес", "Hint")</button>
-            <button class="btn btn-secondary btn-sm" type="button" data-kodl-share hidden>@Html.Icon("share-2", "icon-sm") @L.T("Поделиться", "Бөлісу", "Share")</button>
-        </div>
+        <button class="btn btn-secondary btn-sm" type="button" data-kodl-share hidden>@Html.Icon("share-2", "icon-sm") @L.T("Поделиться", "Бөлісу", "Share")</button>
+    </div>
+
+    <div class="kodl-stage">
+        <div class="kodl-3d" data-kodl-3d hidden aria-hidden="true"></div>
+        <div class="kodl-board" data-board hidden aria-hidden="true"></div>
+    </div>
+    <p class="sr-only" data-kodl-sr aria-live="polite"></p>
+
+    <div class="kodl-helps" role="group" aria-label="@L.T("Подсказки", "Кеңестер", "Helps")">
+        <button class="kodl-help" type="button" data-help="letter">@Html.Icon("scan-eye", "icon-sm") <span>@L.T("Открыть букву", "Әріпті ашу", "Reveal a letter")</span><small data-cost hidden>−10s</small></button>
+        <button class="kodl-help" type="button" data-help="remove">@Html.Icon("eraser", "icon-sm") <span>@L.T("Убрать 3 лишние", "3 артықты алу", "Remove 3 wrong")</span><small data-cost hidden>−10s</small></button>
+        <button class="kodl-help" type="button" data-help="meaning">@Html.Icon("lightbulb", "icon-sm") <span>@L.T("Значение", "Мағынасы", "Meaning")</span><small data-cost hidden>−10s</small></button>
     </div>
     <div class="kodl-hint" data-kodl-hinttext hidden></div>
-    <div class="kodl-board" data-board aria-live="polite"></div>
     <div class="kodl-msg" data-kodl-msg role="status"></div>
     <div class="kodl-kb" data-kb></div>
 </section>
@@ -33,14 +43,30 @@
     window.KODL_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
         daily = L.T("Слово дня", "Күн сөзі", "Daily word"),
         practice = L.T("Тренировка", "Жаттығу", "Practice"),
+        marathon = L.T("Марафон", "Марафон", "Marathon"),
+        word = L.T("слово", "сөз", "word"),
+        marathonGo = L.T("Марафон! 3 минуты — погнали! 🏃‍♀️", "Марафон! 3 минут — кеттік! 🏃‍♀️", "Marathon! 3 minutes — go! 🏃‍♀️"),
+        marathonEnd = L.T("Марафон окончен: {n} слов", "Марафон аяқталды: {n} сөз", "Marathon over: {n} words"),
+        marathonText = L.T("Ниже — все слова раунда с их значением. Повторите те, что не угадали.", "Төменде — раундтағы барлық сөздер мағынасымен. Таппағандарыңызды қайталаңыз.", "Below are all the words of the round with their meaning. Review the ones you missed."),
         notWord = L.T("Нужно 5 латинских букв", "5 латын әрпі керек", "Need 5 Latin letters"),
         solved = L.T("Угадано с попытки №{n}!", "{n}-әрекетте табылды!", "Solved in {n}!"),
         failed = L.T("Слово было: {w}", "Сөз: {w}", "The word was: {w}"),
-        already = L.T("Слово дня уже сыграно — новое появится завтра. Попробуйте тренировку!", "Күн сөзі ойналды — жаңасы ертең. Жаттығуды көріңіз!", "Today's word is done — a new one comes tomorrow. Try practice!"),
+        close = L.T("Горячо! Почти собрали 🔥", "Жақын! Сәл қалды 🔥", "So close! 🔥"),
+        comboSay = L.T("Комбо ×{n}! Ты в ударе!", "Комбо ×{n}! Керемет!", "Combo ×{n}! You're on fire!"),
+        letterHint = L.T("Буква {ch} стоит на {n}-м месте", "{ch} әрпі {n}-орында", "Letter {ch} is in position {n}"),
+        removed = L.T("Три лишние буквы убраны с клавиатуры", "Үш артық әріп пернетақтадан алынды", "Three wrong letters removed from the keyboard"),
+        already = L.T("Слово дня уже сыграно — новое появится завтра. Попробуйте марафон!", "Күн сөзі ойналды — жаңасы ертең. Марафонды көріңіз!", "Today's word is done — a new one comes tomorrow. Try the marathon!"),
         copied = L.T("Результат скопирован — поделитесь с группой!", "Нәтиже көшірілді — топпен бөлісіңіз!", "Result copied — share it with your group!"),
-        meaning = L.T("Значение", "Мағынасы", "Meaning"),
         attempts = L.T("Попыток", "Әрекет", "Tries"),
+        helps = L.T("Подсказок", "Кеңес", "Helps"),
+        helpsSpent = L.T("На слово — не больше двух подсказок. Дальше догадайтесь сами!", "Бір сөзге — екі кеңестен артық емес. Әрі қарай өзіңіз тауып көріңіз!", "Two hints per word at most — the rest is yours to figure out!"),
         streak = L.T("Серия", "Серия", "Streak"),
+        words = L.T("Слов", "Сөз", "Words"),
+        bestCombo = L.T("Лучшее комбо", "Үздік комбо", "Best combo"),
+        points = L.T("Очки", "Ұпай", "Points"),
+        srCorrect = L.T("на месте", "орнында", "correct"),
+        srPresent = L.T("есть в слове", "сөзде бар", "in the word"),
+        srAbsent = L.T("нет", "жоқ", "absent"),
         title = L.T("Кодл", "Кодл", "Codle"),
     }));
 </script>

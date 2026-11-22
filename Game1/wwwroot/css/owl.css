@@ -130,3 +130,39 @@
 @media (prefers-reduced-motion: reduce) {
   .owl, .is-hop, .owl-buddy, .is-focus .owl-head, .is-cheer .owl, .is-cheer .owl-cap { animation: none !important; }
 }
+
+/* ---------- Kitten parts (same rig, cat extras) ---------- */
+.cat-tail { transform-box: view-box; transform-origin: 98px 112px; animation: catTail 3.2s ease-in-out infinite; }
+.is-happy .cat-tail, .is-cheer .cat-tail { animation-duration: .9s; }
+.is-sleep .cat-tail { animation-duration: 6s; }
+.is-sad .cat-tail { animation: none; transform: rotate(18deg); }
+.cat-ears path:nth-child(2), .cat-ears path:nth-child(4) { transform-box: view-box; transform-origin: 96px 42px; animation: catEar 7s ease-in-out infinite; }
+.is-sad .cat-ears { transform-box: view-box; transform-origin: 70px 50px; transform: scaleY(.88); transition: transform .3s; }
+@keyframes catTail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+@keyframes catEar { 0%, 92%, 100% { transform: none; } 95% { transform: rotate(-10deg); } }
+@media (prefers-reduced-motion: reduce) { .cat-tail, .cat-ears path { animation: none !important; } }
+.cat-closed { opacity: 0; transition: opacity .09s; }
+.is-blink .cat-closed, .is-sleep .cat-closed { opacity: 1; }
+.is-blink .owl-eye, .is-sleep .owl-eye { fill: #AE8EFD; }
+.is-happy .cat-closed, .is-cheer .cat-closed, .is-shy .cat-closed { opacity: 0; }
+
+/* Talking (voice answers): head bobs, ears perk, tail wags */
+.is-talking .owl-head { animation: catTalk .42s ease-in-out infinite alternate; }
+.is-talking .cat-tail { animation-duration: 1.1s; }
+@keyframes catTalk { from { transform: rotate(-2.5deg) translateY(0); } to { transform: rotate(2.5deg) translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) { .is-talking .owl-head { animation: none; } }
+
+/* Girl kitten extras: bow, tiara, lashes, talking mouth */
+.owl-wear-gold .owl-cap.owl-opt { display: inline; }
+.cat-talk { opacity: 0; transform-box: fill-box; transform-origin: 50% 0; }
+.is-talking .cat-mouth { opacity: 0; }
+.is-talking .cat-talk { opacity: 1; animation: catMouth .26s ease-in-out infinite alternate; }
+.is-talking.is-pause .cat-talk { animation: none; transform: scaleY(.25); }
+@keyframes catMouth { 0% { transform: scaleY(.25); } 60% { transform: scaleY(1); } 100% { transform: scaleY(.55); } }
+.is-happy .cat-lashes, .is-cheer .cat-lashes { opacity: .0; }
+.cat-tiara { filter: drop-shadow(0 1px 1.5px rgba(180, 83, 9, .35)); }
+@media (prefers-reduced-motion: reduce) { .is-talking .cat-talk { animation: none; transform: scaleY(.7); } }
+
+/* Stage previews (XP page) show exactly that level's look: shop items worn on <html> do not apply */
+.owl-preview .owl-glasses.owl-opt, .owl-preview .owl-cap.owl-opt { display: none !important; }
+.owl-preview .owl-phones { opacity: 0 !important; }

@@ -10,7 +10,7 @@ namespace Game1.Controllers;
 /// <summary>Student area. Courses, lessons and materials come from SQL Server; the rest is still mock data (IEduDataService).</summary>
 [Authorize(Roles = "student,admin")]
 public class StudentController(IEduDataService data, CourseStore store, TestStore tests, AssignmentStore assignments,
-    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content) : Controller
+    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content, CourseLang courseLang) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -24,10 +24,11 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
 
     public IActionResult Courses() => View(data);
 
-    public IActionResult CourseDetails(int id = 1)
+    public async Task<IActionResult> CourseDetails(int id = 1)
     {
         var course = data.GetCourse(id);
         if (course is null) return NotFound();
+        await courseLang.EnsureAsync(id);   // first open pins the course to the language it is shown in now
         ViewData["Curriculum"] = data.GetCurriculum(id);
         return View(course);
     }
@@ -36,6 +37,7 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
     public async Task<IActionResult> Enroll(int id)
     {
         if (!await store.EnrollAsync(MyId, id)) return NotFound();
+        await courseLang.EnsureAsync(id);
         TempData["Success"] = L.T("Вы записались на курс — начинайте с первого урока!", "Курсқа жазылдыңыз — бірінші сабақтан бастаңыз!", "You're enrolled — start with the first lesson!");
         var first = data.GetCurriculum(id).SelectMany(m => m.Lessons).FirstOrDefault();
         return first != null ? RedirectToAction(nameof(Lesson), new { id = first.Id }) : RedirectToAction(nameof(CourseDetails), new { id });
@@ -66,6 +68,21 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
         }
         await store.TouchAsync(MyId, page.Course.Id);
         return View(page);
+    }
+
+    /// <summary>
+    /// Switches the content language of one course (the interface language stays as it is).
+    /// Signed in → CourseLanguages; a visitor → the edu_course_lang cookie. fetch gets JSON, a form a redirect.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken, AllowAnonymous]
+    public async Task<IActionResult> CourseLanguage(int courseId, string? locale, string? returnUrl)
+    {
+        var ok = CourseLang.IsLocale(locale) && data.GetCourse(courseId) != null && courseLang.Has(courseId, locale!);
+        if (ok) await courseLang.SetAsync(courseId, locale!);
+        if (Request.Headers.Accept.ToString().Contains("application/json"))
+            return ok ? Json(new { ok = true, locale }) : BadRequest(new { ok = false });
+        if (!ok) TempData["Error"] = L.T("Этот язык для курса пока недоступен.", "Бұл тіл курс үшін әзірге қолжетімсіз.", "This language is not available for the course yet.");
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(CourseDetails), new { id = courseId });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -130,7 +147,8 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
     public async Task<IActionResult> Answer(int attemptId, int index, int option)
     {
         var r = await tests.AnswerAsync(MyId, attemptId, index, option);
-        return r.Error == null ? Json(new { ok = r.Ok, correct = r.Correct, explanation = content.XN(r.Explanation, L.Current) })
+        var courseId = await db.TestAttempts.Where(a => a.Id == attemptId).Select(a => a.Test.CourseId).FirstOrDefaultAsync();
+        return r.Error == null ? Json(new { ok = r.Ok, correct = r.Correct, explanation = content.XN(r.Explanation, courseLang.For(courseId)) })
                                : Json(new { error = r.Error });
     }
 
@@ -210,8 +228,8 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
     {
         var recent = await db.TestAttempts.Where(a => a.UserId == MyId && a.FinishedAt != null)
             .OrderByDescending(a => a.FinishedAt).Take(8)
-            .Select(a => new { a.Id, a.Test.Title, a.Score, a.FinishedAt }).ToListAsync();
-        ViewData["Recent"] = recent.Select(a => (a.Id, a.Title, a.Score, a.FinishedAt!.Value)).ToList();
+            .Select(a => new { a.Id, a.Test.Title, a.Test.CourseId, a.Score, a.FinishedAt }).ToListAsync();
+        ViewData["Recent"] = recent.Select(a => (a.Id, courseLang.X(a.CourseId, a.Title), a.Score, a.FinishedAt!.Value)).ToList();
         ViewData["AiOn"] = ai.IsConfigured;
         var attemptId = id ?? recent.FirstOrDefault()?.Id;
         var attempt = attemptId is int aid ? data.GetAttempt(aid) : null;
@@ -233,6 +251,8 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
         ViewData["Date"] = done.Max(c => c.CompletedAt).ToLocalTime();
         ViewData["Number"] = $"EDU-{id:D3}-{MyId:D5}";
         ViewData["Lessons"] = total;
+        ViewData["CourseTitle"] = courseLang.X(id, course.Title);
+        ViewData["Level"] = courseLang.X(id, course.Level);
         return View(course);
     }
 

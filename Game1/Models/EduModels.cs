@@ -39,7 +39,8 @@ public record Material(string Title, string Type, string Course, string Meta, st
 
 /// <summary>Lesson page: the lesson, where it sits in the course, and its neighbours.</summary>
 public record LessonPage(Course Course, string Module, Lesson Lesson, string Body, string? VideoEmbed,
-    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null, bool ForeignVideo = false);
+    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null, bool ForeignVideo = false,
+    string Locale = "ru", bool Untranslated = false);
 
 /// <summary>Material page: text / video / file of one library item.</summary>
 /// <summary>ForeignVideo: the video is not in the viewer's language (no own-language video was added), so captions are on.</summary>

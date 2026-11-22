@@ -12,13 +12,13 @@
     var doneCount = quests.Count(q => q.Done >= q.Goal);
     var questXp = quests.Where(q => q.Done < q.Goal).Sum(q => q.Xp);
     var hoursLeft = 24 - DateTime.Now.Hour;
-    var kinds = new[] { ("all", L.T("Всё", "Барлығы", "All")), ("boost", L.T("Бусты", "Бустар", "Boosts")), ("owl", L.T("Гардероб Ух", "Ух гардеробы", "Hoot's wardrobe")), ("theme", L.T("Темы", "Тақырыптар", "Themes")) };
+    var kinds = new[] { ("all", L.T("Всё", "Барлығы", "All")), ("boost", L.T("Бусты", "Бустар", "Boosts")), ("owl", L.T("Гардероб Мысықай", "Мысықайдың гардеробы", "Mysykai's wardrobe")), ("theme", L.T("Темы", "Тақырыптар", "Themes")) };
 }
 
 <div class="page-head">
     <div>
         <h1>@L.T("Квесты и магазин", "Квесттер және дүкен", "Quests & shop")</h1>
-        <p>@L.T("Выполняйте ежедневные задания и тратьте XP на бусты и наряды для Ух.", "Күнделікті тапсырмаларды орындап, XP-ны бустарға және Ух киімдеріне жұмсаңыз.", "Complete daily quests and spend XP on boosts and outfits for Hoot.")</p>
+        <p>@L.T("Выполняйте ежедневные задания и тратьте XP на бусты и наряды для Мысықай.", "Күнделікті тапсырмаларды орындап, XP-ны бустарға және Мысықайдың киімдеріне жұмсаңыз.", "Complete daily quests and spend XP on boosts and outfits for Mysykai.")</p>
     </div>
     <span class="xp-balance">@Html.Icon("zap") <b class="tabular" data-balance>@balance</b> XP</span>
 </div>
@@ -130,7 +130,7 @@
         </section>
 
         <section class="card text-center wardrobe">
-            <div class="card-title">@L.T("Гардероб Ух", "Ух гардеробы", "Hoot's wardrobe")</div>
+            <div class="card-title">@L.T("Гардероб Мысықай", "Мысықайдың гардеробы", "Mysykai's wardrobe")</div>
             <div class="wardrobe-owl" data-owl aria-hidden="true"><partial name="_Owl" model="me.Level" /></div>
             <div class="chips justify-center">
                 @foreach (var o in owlItems)

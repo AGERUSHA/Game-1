@@ -476,3 +476,37 @@ document.addEventListener("click", async e => {
   } catch { state.textContent = ai.dataset.failed; }
   finally { ai.disabled = false; }
 });
+
+/* ---------- Course content language: switch without a full reload ---------- */
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("[data-course-lang-form]");
+  if (!form) return;
+  const btn = e.submitter;
+  if (!btn || btn.disabled || btn.classList.contains("active")) { e.preventDefault(); return; }
+  e.preventDefault();
+  const box = form.closest(".course-lang");
+  box?.classList.add("is-busy");
+  const body = new FormData(form);
+  body.set("locale", btn.value);
+  try {
+    const r = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
+    if (!r.ok) throw new Error("save");
+    // Swap the page content in place; the interface around it stays as it is.
+    const page = await fetch(location.href, { headers: { Accept: "text/html" } });
+    const doc = new DOMParser().parseFromString(await page.text(), "text/html");
+    const next = doc.getElementById("main"), main = document.getElementById("main");
+    if (!page.ok || !next || !main) throw new Error("swap");
+    const y = window.scrollY;
+    main.innerHTML = next.innerHTML;
+    document.title = doc.title;
+    main.querySelectorAll("script").forEach(old => {   // innerHTML does not run scripts
+      const s = document.createElement("script");
+      s.textContent = old.textContent;
+      old.replaceWith(s);
+    });
+    window.eduIcons?.();
+    window.scrollTo(0, y);
+  } catch {
+    location.reload();
+  }
+});

@@ -20,8 +20,8 @@
     <p class="muted">@L.T("Настоящим подтверждается, что", "Осы арқылы расталады:", "This is to certify that")</p>
     <h2 class="cert-name">@ViewData["Name"]</h2>
     <p class="muted">@L.T("успешно завершил(а) курс", "курсты сәтті аяқтады", "has successfully completed the course")</p>
-    <h3 class="cert-course">«@Model.Title»</h3>
-    <p class="text-sm subtle">@ViewData["Lessons"] @L.T("уроков", "сабақ", "lessons") · @Model.Level</p>
+    <h3 class="cert-course">«@ViewData["CourseTitle"]»</h3>
+    <p class="text-sm subtle">@ViewData["Lessons"] @L.T("уроков", "сабақ", "lessons") · @ViewData["Level"]</p>
     <div class="cert-foot">
         <div><b>@date.ToString("d MMMM yyyy", culture)</b><small>@L.T("Дата", "Күні", "Date")</small></div>
         <div class="cert-seal" aria-hidden="true">@Html.Icon("award")</div>

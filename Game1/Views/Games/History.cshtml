@@ -1,0 +1,97 @@
+@model List<Game1.Models.GameSession>
+@{
+    var noGames = new EmptyState("gamepad-2", L.T("Вы ещё не играли", "Әлі ойнаған жоқсыз", "You haven't played yet"), L.T("Начните первую игру — здесь появятся ваши результаты.", "Алғашқы ойынды бастаңыз — нәтижелеріңіз осында шығады.", "Start your first game — your results will show up here."));
+    ViewData["Title"] = L.T("Моя история игр", "Менің ойын тарихым", "My game history");
+    ViewData["Nav"] = "games";
+    var stats = ViewData["Stats"] as Dictionary<string, Game1.Models.GameStat> ?? [];
+    var catalog = ViewData["Catalog"] as List<GameInfo> ?? [];
+    var only = ViewData["Game"] as string;
+    string Title(string id) => catalog.FirstOrDefault(g => g.Id == id)?.Title ?? id;
+    string Icon(string id) => catalog.FirstOrDefault(g => g.Id == id)?.Icon ?? "gamepad-2";
+    string Dur(int s) => s >= 60 ? $"{s / 60}:{s % 60:00}" : $"0:{s:00}";
+    // XP per day over the last 14 days
+    var days = Enumerable.Range(0, 14).Select(i => Progression.Today.AddDays(i - 13)).ToList();
+    var perDay = days.Select(d => Model.Where(x => Progression.LocalDay(x.FinishedAt!.Value) == d).Sum(x => x.XpAwarded)).ToArray();
+    var all = only == null ? stats.Values.ToList() : stats.Values.Where(x => x.GameId == only).ToList();
+    var fav = stats.Values.OrderByDescending(x => x.Plays).FirstOrDefault();
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/games.css" asp-append-version="true" />
+}
+
+<nav class="breadcrumbs">
+    <a href="/Games">@L.T("Игровая зона", "Ойын аймағы", "Game zone")</a> @Html.Icon("chevron-right") <span>@L.T("Моя история", "Менің тарихым", "My history")</span>
+</nav>
+
+<div class="page-head">
+    <div>
+        <h1>@L.T("Моя история игр", "Менің ойын тарихым", "My game history")</h1>
+        <p>@L.T("Все раунды сохраняются на сервере: история и рекорды видны с любого устройства.", "Барлық раунд серверде сақталады: тарих пен рекордтар кез келген құрылғыдан көрінеді.", "Every round is saved on the server: history and records are visible from any device.")</p>
+    </div>
+</div>
+
+<div class="chips mb-5">
+    <a class="chip @(only == null ? "active" : "")" href="/Games/History">@Html.Icon("layout-grid", "icon-sm") @L.T("Все игры", "Барлық ойындар", "All games")</a>
+    @foreach (var g in catalog.Where(g => stats.ContainsKey(g.Id)))
+    {
+        <a class="chip @(only == g.Id ? "active" : "")" href="/Games/History?game=@g.Id">@Html.Icon(g.Icon, "icon-sm") @g.Title</a>
+    }
+</div>
+
+@if (Model.Count == 0)
+{
+    <section class="card">
+        <partial name="_EmptyState" model="noGames" />
+        <div class="flex justify-center"><a class="btn btn-primary" href="/Games">@Html.Icon("play") @L.T("К играм", "Ойындарға", "To games")</a></div>
+    </section>
+}
+else
+{
+    <div class="grid cols-4 mb-6 stagger">
+        <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Сыграно", "Ойналды", "Played")</span><span class="ibox">@Html.Icon("gamepad-2")</span></div><div class="stat-value">@all.Sum(x => x.Plays)</div></div>
+        <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Побед", "Жеңіс", "Wins")</span><span class="ibox ibox-success">@Html.Icon("trophy")</span></div><div class="stat-value">@all.Sum(x => x.Wins)</div></div>
+        <div class="card stat"><div class="stat-top"><span class="stat-label">XP @L.T("из игр", "ойындардан", "from games")</span><span class="ibox ibox-warning">@Html.Icon("zap")</span></div><div class="stat-value">+@UiHelpers.Num(all.Sum(x => x.TotalXp))</div></div>
+        <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Время в играх", "Ойын уақыты", "Time played")</span><span class="ibox">@Html.Icon("clock")</span></div><div class="stat-value">@(all.Sum(x => x.TotalSeconds) / 60) <small>@L.T("мин", "мин", "min")</small></div></div>
+    </div>
+
+    <div class="grid cols-main-side mb-6">
+        <section class="card">
+            <div class="card-head"><div><div class="card-title">@L.T("XP из игр по дням", "Күндер бойынша ойын XP", "Game XP per day")</div><div class="card-sub">@L.T("Последние 14 дней", "Соңғы 14 күн", "Last 14 days")</div></div></div>
+            <div class="chart-box"><canvas data-chart="@UiHelpers.ChartJson(new ChartSpec("bar", days.Select(d => d.ToString("dd.MM")).ToArray(), [new ChartSeries("XP", perDay)], Suffix: " XP"))" aria-label="XP"></canvas></div>
+        </section>
+        <section class="card">
+            <div class="card-head"><div class="card-title">@L.T("По играм", "Ойындар бойынша", "By game")</div></div>
+            @if (fav != null && only == null)
+            {
+                <p class="text-sm muted mb-3">❤️ @L.T("Любимая игра:", "Сүйікті ойын:", "Favourite game:") <b>@Title(fav.GameId)</b></p>
+            }
+            <div class="list">
+                @foreach (var st in all.OrderByDescending(x => x.LastPlayedAt))
+                {
+                    <a class="list-item" href="/Games/Play/@st.GameId" style="color:inherit">
+                        <span class="ibox ibox-sm">@Html.Icon(Icon(st.GameId))</span>
+                        <div class="grow"><div class="list-title">@Title(st.GameId)</div>
+                            <div class="list-meta">@st.Plays @L.T("игр", "ойын", "plays") · 🏆 @UiHelpers.Num(st.BestScore) · <span class="c-warning">@(new string('★', st.BestStars))</span></div></div>
+                        <span class="xp-chip">+@st.TotalXp</span>
+                    </a>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-head"><div class="card-title">@L.T("Раунды", "Раундтар", "Rounds")</div><span class="text-xs subtle">@Model.Count</span></div>
+        <ul class="gh-list">
+            @foreach (var h in Model)
+            {
+                <li>
+                    <span class="gh-res @(h.Flag != null ? "flag" : h.Win ? "win" : "lose")">@Html.Icon(h.Flag != null ? "shield-alert" : Icon(h.GameId), "icon-sm")</span>
+                    <div class="grow"><b>@Title(h.GameId)</b> · @UiHelpers.Num(h.Score) <span class="c-warning">@(new string('★', h.Stars))</span>
+                        <div class="text-xs subtle">@h.FinishedAt!.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @Dur(h.DurationSec)@(h.Steps > 0 ? $" · {h.Correct}/{h.Steps}" : "")@(h.Flag != null ? " · " + L.T("не засчитано", "есептелмеді", "not counted") : "")</div></div>
+                    <span class="xp-chip">+@h.XpAwarded</span>
+                    @if (h.Steps > 0) { <a class="btn btn-ghost btn-sm" href="/Games/Round/@h.Id">@Html.Icon("list-checks", "icon-sm") <span class="hide-sm">@L.T("Разбор", "Талдау", "Review")</span></a> }
+                </li>
+            }
+        </ul>
+    </section>
+}

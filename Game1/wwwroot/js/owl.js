@@ -1,9 +1,9 @@
 /* ==========================================================================
-   EDU AI — Ух the owl: shared behaviour for every [data-owl] on the page.
+   EDU AI — Мысықай the kitten mascot: shared behaviour for every [data-owl] on the page.
    - eyes follow the pointer (or the caret while typing), head tilts
    - random blinking, click phrases + hop
    - [data-owl-shy]: covers its eyes while a password field is focused
-   - easter egg: 10 clicks in a row unlock the secret "Owl Friend" achievement
+   - easter egg: 10 clicks in a row unlock the secret "Kitty Friend" achievement
    Public API: window.eduOwl.{ say, mood, hop, find }
    ========================================================================== */
 (function () {

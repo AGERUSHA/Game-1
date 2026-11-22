@@ -16,7 +16,8 @@ namespace Game1.Controllers;
 /// Answers use the lesson markup and come back as safe HTML (Helpers/RichText).
 /// </summary>
 [Authorize]
-public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, CourseStudio studio, AssignmentStore assignments, LangService L) : Controller
+public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, CourseStudio studio, AssignmentStore assignments, LangService L,
+    CourseLang courseLang, ContentText content) : Controller
 {
     /// <summary>Chat messages a student may send per hour (keeps the API bill predictable).</summary>
     public const int HourlyLimit = 40;
@@ -27,11 +28,17 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
     private JsonResult Fail(string? error) => Json(new { ok = false, error = AiTutor.ErrorText(error, L) });
     private JsonResult Fail(string ru, string kk, string en) => Json(new { ok = false, error = L.T(ru, kk, en) });
 
-    private string LanguageName => L.Current switch { "kk" => "казахском", "en" => "английском", _ => "русском" };
+    private static string LanguageName(string locale) => locale switch { "kk" => "казахском", "en" => "английском", _ => "русском" };
 
-    private string Rules => $"""
-        Ты — Ух, AI-наставник учебной платформы EDU AI для студентов IT-специальностей (17–25 лет, Казахстан).
-        Отвечай на {LanguageName} языке, если студент сам не пишет на другом. Объясняй просто и по шагам, приводи короткие примеры кода.
+    /// <summary>General chat: answer in the language of the student's message (the interface language only when it is unclear).</summary>
+    private string Rules => RulesIn(L.Current) + "\nВсегда отвечай на том же языке, на котором написано последнее сообщение студента "
+        + "(казахский, русский или английский), даже если раньше разговор шёл на другом. Не смешивай языки в одном ответе.";
+
+    /// <summary>Questions about a course (a test mistake, an attempt analysis) answer in that course's language.</summary>
+    private static string RulesIn(string locale) => $"""
+        Ты — Мысықай, фиолетовая кошечка-девочка, талисман и AI-наставница учебной платформы EDU AI для студентов IT-специальностей (17–25 лет, Казахстан).
+        О себе говори в женском роде («я рада», «я поняла»; in English — she/her).
+        Отвечай на {LanguageName(locale)} языке, если студент сам не пишет на другом. Объясняй просто и по шагам, приводи короткие примеры кода.
         Помогай учиться, а не списывать: в практических заданиях объясняй идею, указывай на ошибки и подсказывай, как их исправить, но не пиши готовое решение целиком.
         Формат ответа: обычный текст; можно использовать «## заголовок», списки «- пункт» и «1. шаг», «> подсказка», **жирный**, `код` и блоки кода ```язык ... ```. Не используй таблицы и HTML.
         """;
@@ -52,7 +59,11 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
             .OrderBy(m => m.CreatedAt).Select(m => new AiTutor.Turn(m.Role == "user", m.Text)).ToListAsync();
         // The API needs the conversation to start with the user and alternate; drop a leading assistant turn.
         while (history.Count > 0 && !history[0].FromUser) history.RemoveAt(0);
-        history.Add(new(true, text));
+        // In a voice conversation the reminder rides on the last turn: long written answers earlier in the
+        // history otherwise pull the model back into lists and code blocks. Only the plain text is saved.
+        history.Add(new(true, mode == "voice"
+            ? text + "\n\n[Голосовой режим: ответь вслух коротко — 2–4 предложения, без кода, списков и форматирования.]"
+            : text));
 
         var reply = await ai.AskAsync(Rules + ModeRule(mode) + "\n\n" + await StudentContextAsync(), history);
         if (reply.Text == null) return Fail(reply.Error);
@@ -67,6 +78,10 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
     {
         "explain" => "\nРежим «Объяснение»: объясняй тему максимально просто, через бытовую аналогию, затем короткий пример.",
         "quiz" => "\nРежим «Квиз»: задай один вопрос с 3–4 вариантами ответа по теме студента, дождись ответа, проверь его и объясни. Затем предложи следующий вопрос.",
+        // Voice conversation: the answer is read aloud, so no markup, code blocks or long lists.
+        "voice" => "\nРежим «Голос»: это живой разговор, твой ответ озвучат вслух. Отвечай коротко (2–5 предложений), разговорно и тепло, "
+                 + "без markdown, списков, таблиц и блоков кода; код описывай словами. Если тема большая — дай суть и предложи продолжить. "
+                 + "Говори как милый, весёлый котёнок: можно один раз за ответ мурлыкнуть («мур», «мяу» / по-казахски «мияу»), но объясняй по делу.",
         _ => "",
     };
 
@@ -100,15 +115,16 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
         return (a, qs, TestStore.ParseAnswers(a.Answers, qs.Count));
     }
 
-    private static string Describe(QuestionEntity q, int answer)
+    /// <summary>A question as the student saw it: in the course's language.</summary>
+    private string Describe(QuestionEntity q, int answer, string loc)
     {
-        var opts = q.Options.Split('\n');
-        var sb = new StringBuilder($"Вопрос: {q.Text}\n");
+        var opts = content.X(q.Options, loc).Split('\n');
+        var sb = new StringBuilder($"Вопрос: {content.X(q.Text, loc)}\n");
         if (q.Code != null) sb.Append($"Код:\n{q.Code}\n");
         for (var i = 0; i < opts.Length; i++) sb.Append($"{(char)('A' + i)}) {opts[i]}\n");
         sb.Append($"Ответ студента: {(answer >= 0 && answer < opts.Length ? opts[answer] : "не ответил")}\n");
         sb.Append($"Правильный ответ: {opts[Math.Clamp(q.Correct, 0, opts.Length - 1)]}\n");
-        if (q.Explanation != null) sb.Append($"Пояснение автора: {q.Explanation}\n");
+        if (q.Explanation != null) sb.Append($"Пояснение автора: {content.X(q.Explanation, loc)}\n");
         return sb.ToString();
     }
 
@@ -116,12 +132,13 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
     public async Task<IActionResult> Explain(int attemptId, int index)
     {
         if (await AttemptAsync(attemptId) is not { } x || index < 0 || index >= x.Questions.Count) return NotFound();
+        var loc = courseLang.For(x.Attempt.Test.CourseId);
         var prompt = $"""
-            Курс «{x.Attempt.Test.Course.Title}», тест «{x.Attempt.Test.Title}».
-            {Describe(x.Questions[index], x.Answers[index])}
+            Курс «{content.X(x.Attempt.Test.Course.Title, loc)}», тест «{content.X(x.Attempt.Test.Title, loc)}».
+            {Describe(x.Questions[index], x.Answers[index], loc)}
             Объясни студенту, почему его ответ неверный (если он ответил) и как прийти к правильному. Покажи ход рассуждения и короткий пример. 5–10 предложений, без вступлений.
             """;
-        var reply = await ai.AskAsync(Rules, [new(true, prompt)], maxTokens: 1500);
+        var reply = await ai.AskAsync(RulesIn(loc), [new(true, prompt)], maxTokens: 1500);
         return reply.Text == null ? Fail(reply.Error) : Json(new { ok = true, html = RichText.Render(reply.Text) });
     }
 
@@ -130,22 +147,29 @@ public class AiController(AiTutor ai, AppDbContext db, IEduDataService data, Cou
     {
         if (await AttemptAsync(attemptId) is not { } x) return NotFound();
         var mistakes = x.Questions.Select((q, i) => (q, i)).Where(p => x.Answers[p.i] != p.q.Correct).ToList();
-        if (mistakes.Count == 0) return Json(new { ok = true, html = RichText.Render(L.T("## Ошибок нет 🎉\n\nВсе ответы верные. Попробуйте следующий тест курса или повторите материал карточками.", "## Қате жоқ 🎉", "## No mistakes 🎉")) });
+        var loc = courseLang.For(x.Attempt.Test.CourseId);
+        if (mistakes.Count == 0) return Json(new { ok = true, html = RichText.Render(loc switch
+        {
+            "kk" => "## Қате жоқ 🎉\n\nБарлық жауап дұрыс. Курстың келесі тестін өтіңіз немесе материалды карточкалармен қайталаңыз.",
+            "en" => "## No mistakes 🎉\n\nEvery answer is right. Try the next test of the course or review the material with flashcards.",
+            _ => "## Ошибок нет 🎉\n\nВсе ответы верные. Попробуйте следующий тест курса или повторите материал карточками.",
+        }) });
 
         var lessons = await db.Lessons.Where(l => l.Module.CourseId == x.Attempt.Test.CourseId && l.Type != "test")
             .OrderBy(l => l.Module.Order).ThenBy(l => l.Order).Select(l => l.Title).ToListAsync();
+        lessons = [.. lessons.Select(t => content.X(t, loc))];
         var prompt = $"""
-            Курс «{x.Attempt.Test.Course.Title}», тест «{x.Attempt.Test.Title}», результат {x.Attempt.Score}% ({x.Attempt.Correct} из {x.Questions.Count}).
+            Курс «{content.X(x.Attempt.Test.Course.Title, loc)}», тест «{content.X(x.Attempt.Test.Title, loc)}», результат {x.Attempt.Score}% ({x.Attempt.Correct} из {x.Questions.Count}).
             Уроки курса: {string.Join("; ", lessons)}.
             Ошибки студента:
-            {string.Join("\n", mistakes.Select(m => $"[{m.q.Topic}] " + Describe(m.q, x.Answers[m.i])))}
+            {string.Join("\n", mistakes.Select(m => $"[{content.X(m.q.Topic, loc)}] " + Describe(m.q, x.Answers[m.i], loc)))}
 
             Сделай персональный разбор:
             ## Что пошло не так — 2–3 предложения: какие пробелы видны по ошибкам (найди общую причину, если она есть).
             ## Разбор ошибок — по каждой ошибке коротко: в чём путаница и как думать правильно.
             ## План на 20 минут — 3–4 конкретных шага, ссылаясь на уроки курса по названию.
             """;
-        var reply = await ai.AskAsync(Rules, [new(true, prompt)], effort: "medium", maxTokens: 4000);
+        var reply = await ai.AskAsync(RulesIn(loc), [new(true, prompt)], effort: "medium", maxTokens: 4000);
         return reply.Text == null ? Fail(reply.Error) : Json(new { ok = true, html = RichText.Render(reply.Text) });
     }
 

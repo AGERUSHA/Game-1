@@ -30,7 +30,7 @@
                 <partial name="_Owl" model="student.Level" />
             </div>
             <div class="grow">
-                <b>@L.T("Ух — AI-наставник", "Ух — AI-тәлімгер", "Ukh — AI mentor")</b>
+                <b>@L.T("Мысықай — AI-наставник", "Мысықай — AI-тәлімгер", "Mysykai — AI mentor")</b>
                 <div class="list-meta"><span class="@(aiOn ? "c-success" : "subtle")">●</span> @(aiOn ? L.T($"Онлайн · знает ваш прогресс по курсам: {courses}", $"Онлайн · {courses} курс бойынша прогресіңізді біледі", $"Online · knows your progress in {courses} courses") : L.T("Не подключён", "Қосылмаған", "Not connected"))</div>
             </div>
             <div class="segmented hide-sm" id="aiMode">
@@ -38,6 +38,8 @@
                 <button data-mode="explain" type="button">@L.T("Объяснение", "Түсіндіру", "Explain")</button>
                 <button data-mode="quiz" type="button">@L.T("Квиз", "Квиз", "Quiz")</button>
             </div>
+            <button class="btn btn-secondary btn-sm" id="aiTalk" type="button" hidden aria-pressed="false"
+                    title="@L.T("Разговаривать с Мысықай голосом", "Мысықаймен дауыспен сөйлесу", "Talk to Mysykai by voice")">@Html.Icon("audio-lines", "icon-sm") <span class="hide-sm">@L.T("Голос", "Дауыс", "Voice")</span></button>
             <button class="icon-btn" id="aiNew" type="button" aria-label="@L.T("Новый чат", "Жаңа чат", "New chat")" title="@L.T("Новый чат", "Жаңа чат", "New chat")">@Html.Icon("square-pen")</button>
         </div>
 
@@ -75,8 +77,14 @@
         <form class="ai-input" id="aiForm">
             @Html.AntiForgeryToken()
             <textarea id="aiText" rows="1" placeholder="@L.T("Задайте вопрос или вставьте код…", "Сұрақ қойыңыз немесе код қойыңыз…", "Ask a question or paste code…")" aria-label="@L.T("Сообщение", "Хабарлама", "Message")" maxlength="4000" style="flex:1;resize:none;border:0;background:transparent;font:inherit;color:inherit;outline:none;max-height:160px"></textarea>
+            <select class="ai-mic-lang" id="aiMicLang" hidden aria-label="@L.T("Язык речи", "Сөйлеу тілі", "Speech language")" title="@L.T("На каком языке вы говорите", "Қай тілде сөйлейсіз", "The language you speak")">
+                <option value="kk">KZ</option><option value="ru">RU</option><option value="en">EN</option>
+            </select>
+            <button class="icon-btn ai-mic" id="aiMic" type="button" hidden aria-pressed="false"
+                    aria-label="@L.T("Сказать голосом", "Дауыспен айту", "Speak")" title="@L.T("Сказать голосом", "Дауыспен айту", "Speak")">@Html.Icon("mic")</button>
             <button class="btn btn-primary btn-icon" type="submit" aria-label="@L.T("Отправить", "Жіберу", "Send")">@Html.Icon("send-horizontal")</button>
         </form>
+        <div class="ai-voice-status" id="aiVoiceStatus" role="status" aria-live="polite" hidden></div>
     </section>
 
     <aside class="col gap-5">
@@ -154,14 +162,17 @@
         owl.classList.add("is-thinking");
         window.eduOwl?.say(owl, EDU_T.thinking, 1400);
         try {
-            const res = await post("/Ai/Ask", { text, mode });
+            const res = await post("/Ai/Ask", { text, mode: voice.talking ? "voice" : mode });
             typing.remove();
             if (res.ok) {
-                add("ai", res.html, true);
+                const msg = add("ai", res.html, true);
+                voice.decorate(msg);
+                if (voice.talking) voice.speak(msg.querySelector(".msg-bubble").textContent, () => voice.listen());
                 window.eduOwl?.mood(owl, "is-happy", 900); window.eduOwl?.hop(owl);
             } else {
                 add("ai", res.error);
                 window.eduOwl?.mood(owl, "is-sad", 1200);
+                voice.stop();
             }
         } catch {
             typing.remove();
@@ -187,6 +198,149 @@
         window.eduToast?.("@L.T("Новый диалог начат", "Жаңа диалог басталды", "New conversation started")", "message-square-plus");
     });
     box.scrollTop = box.scrollHeight;
+
+    /* ---------- Voice: browser speech recognition + speech synthesis (free, no server) ---------- */
+    const voice = (() => {
+        const S = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const synth = window.speechSynthesis;
+        const tags = { kk: "kk-KZ", ru: "ru-RU", en: "en-US" };
+        // Language of a text: Kazakh letters → kk, mostly Cyrillic → ru, otherwise en. Voice follows the text, not the interface.
+        const detect = t => /[әғқңөұүһі]/i.test(t) ? "kk"
+            : (t.match(/[а-яё]/gi) || []).length >= (t.match(/[a-z]/gi) || []).length ? "ru" : "en";
+        const langSel = document.getElementById("aiMicLang");
+        let micLang = (() => { try { return localStorage.getItem("edu_mic_lang"); } catch { return null; } })() || "@L.Current";
+        function setMicLang(l) {
+            if (!tags[l]) return;
+            micLang = l; langSel.value = l;
+            try { localStorage.setItem("edu_mic_lang", l); } catch { }
+        }
+        const txt = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            listening = L.T("Слушаю… говорите", "Тыңдап тұрмын… сөйлеңіз", "Listening… speak now"),
+            speaking = L.T("Мысықай отвечает… (нажмите «Голос», чтобы остановить)", "Мысықай жауап беріп жатыр… (тоқтату үшін «Дауыс» басыңыз)", "Mysykai is answering… (press Voice to stop)"),
+            thinking = L.T("Думаю…", "Ойланып жатырмын…", "Thinking…"),
+            noMic = L.T("Нет доступа к микрофону. Разрешите его в настройках браузера.", "Микрофонға рұқсат жоқ. Браузер баптауларында рұқсат етіңіз.", "No microphone access. Allow it in the browser settings."),
+            unsupported = L.T("Голосовой ввод работает в Chrome и Edge.", "Дауыспен енгізу Chrome мен Edge-те жұмыс істейді.", "Voice input works in Chrome and Edge."),
+            listen = L.T("Озвучить ответ", "Жауапты дауыстап оқу", "Read aloud"),
+            noKazakh = L.T("В этом браузере нет казахского голоса — читаю русским. Без акцента: откройте сайт в Microsoft Edge.",
+                           "Бұл браузерде қазақша дауыс жоқ — орысша дауыспен оқимын. Акцентсіз тыңдау үшін сайтты Microsoft Edge-те ашыңыз.",
+                           "This browser has no Kazakh voice, so a Russian one reads it. For a native voice open the site in Microsoft Edge."),
+        }));
+        const talkBtn = document.getElementById("aiTalk"), micBtn = document.getElementById("aiMic");
+        const status = document.getElementById("aiVoiceStatus");
+        const state = { talking: false, rec: null };
+
+        function show(t) { status.hidden = !t; status.textContent = t || ""; }
+
+        // Mysykai is a girl: a soft, natural female voice of the text's language, in order of preference
+        // (Edge online voices first: Svetlana / Dariya for Russian, Aigul for Kazakh, Jenny / Aria / Emma for English).
+        // Male voices are never used.
+        const preferred = {
+            ru: [/Svetlana.*(Online|Natural)/i, /Dariya.*(Online|Natural)/i, /Svetlana/i, /Dariya/i, /Irina/i, /Milena/i, /Google/i],
+            kk: [/Aigul.*(Online|Natural)/i, /Aigul/i],
+            en: [/Jenny.*(Online|Natural)/i, /Aria.*(Online|Natural)/i, /Emma.*(Online|Natural)/i, /Ava.*(Online|Natural)/i, /Michelle/i, /Sonia/i, /Libby/i, /Zira/i, /Samantha/i, /Google US/i],
+        };
+        const male = /\b(Dmitry|Pavel|Daulet|Guy|Andrew|Brian|Christopher|Eric|Roger|Steffan|David|Mark|George|Ryan|Thomas|Davis|Tony|Jason|Maxim|Yuri|Alex|Daniel|Fred|Male)\b/i;
+        function pickVoice(l) {
+            const of = (synth?.getVoices() || []).filter(v => v.lang.toLowerCase().replace("_", "-").startsWith(l) && !male.test(v.name));
+            for (const re of preferred[l] || []) { const v = of.find(x => re.test(x.name)); if (v) return v; }
+            return of.find(v => /natural|online|neural/i.test(v.name)) || of[0] || null;
+        }
+        // A light lift keeps it young and warm without sounding robotic.
+        const voicePitch = v => /natural|online|neural/i.test(v?.name || "") ? 1.12 : 1.2;
+
+        let hinted = false;
+        function speak(text, done) {
+            if (!synth || !text) { done?.(); return; }
+            synth.cancel();
+            const l = detect(text);
+            let v = pickVoice(l);
+            if (!v && l === "kk") {
+                // No Kazakh voice in this browser: a Russian one reads it with an accent, so say where a native one is.
+                v = pickVoice("ru");
+                if (!hinted) { hinted = true; window.eduToast?.(txt.noKazakh, "volume-x"); }
+            }
+            // Long answers are split into sentences: some engines stop reading after ~15 seconds of one utterance.
+            const parts = text.replace(/\s+/g, " ").match(/[^.!?…]+[.!?…]*/g) || [text];
+            parts.forEach((p, i) => {
+                const u = new SpeechSynthesisUtterance(p.trim());
+                u.lang = v?.lang || tags[l]; if (v) u.voice = v;
+                u.pitch = voicePitch(v); u.rate = 1.0;
+                if (i === parts.length - 1) u.onend = () => { show(""); done?.(); };
+                synth.speak(u);
+            });
+            if (state.talking) show(txt.speaking);
+            owl.classList.add("is-talking");
+            const tick = setInterval(() => { if (!synth.speaking) { owl.classList.remove("is-talking"); clearInterval(tick); } }, 300);
+        }
+
+        function listen() {
+            if (!S || busy) return;
+            synth?.cancel();
+            const rec = state.rec = new S();
+            rec.lang = tags[micLang] || "ru-RU"; rec.interimResults = true; rec.continuous = false;
+            let finalText = "";
+            micBtn.classList.add("is-on"); micBtn.setAttribute("aria-pressed", "true");
+            show(txt.listening);
+            rec.onresult = e => {
+                let interim = "";
+                for (const r of e.results) (r.isFinal ? (finalText = r[0].transcript) : (interim += r[0].transcript));
+                input.value = finalText || interim;
+            };
+            rec.onerror = e => {
+                if (e.error === "not-allowed" || e.error === "service-not-allowed") { show(txt.noMic); stop(); }
+            };
+            rec.onend = () => {
+                micBtn.classList.remove("is-on"); micBtn.setAttribute("aria-pressed", "false");
+                state.rec = null;
+                const t = (finalText || input.value).trim();
+                if (t) { input.value = ""; show(state.talking ? txt.thinking : ""); ask(t); }
+                else if (state.talking) setTimeout(listen, 400);   // silence: keep the conversation open
+                else show("");
+            };
+            try { rec.start(); } catch { /* already started */ }
+        }
+
+        function stop() {
+            state.talking = false;
+            talkBtn.classList.remove("btn-primary"); talkBtn.classList.add("btn-secondary"); talkBtn.setAttribute("aria-pressed", "false");
+            state.rec?.abort(); synth?.cancel(); owl.classList.remove("is-talking");
+            if (status.textContent !== txt.noMic) show("");
+        }
+
+        // 🔊 on every tutor answer.
+        function decorate(msg) {
+            if (!synth || msg.querySelector(".msg-say")) return;
+            const time = msg.querySelector(".msg-time") || msg.querySelector(".msg-bubble");
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "msg-say"; b.title = b.ariaLabel = txt.listen;
+            b.innerHTML = '<i data-lucide="volume-2" class="icon icon-xs"></i>';
+            b.addEventListener("click", () => speak(msg.querySelector(".msg-bubble").textContent));
+            time.classList.contains("msg-time") ? time.append(b) : time.after(b);
+            window.eduIcons();
+        }
+
+        if (S) {
+            micBtn.hidden = talkBtn.hidden = langSel.hidden = false;
+            setMicLang(micLang);
+            langSel.addEventListener("change", () => setMicLang(langSel.value));
+            // Typing in a language switches the microphone to it too.
+            form.addEventListener("submit", () => { const t = input.value.trim(); if (t.length > 8 && !state.rec) setMicLang(detect(t)); }, true);
+            micBtn.addEventListener("click", () => state.rec ? state.rec.stop() : listen());
+            talkBtn.addEventListener("click", () => {
+                if (state.talking) { stop(); return; }
+                state.talking = true;
+                talkBtn.classList.add("btn-primary"); talkBtn.classList.remove("btn-secondary"); talkBtn.setAttribute("aria-pressed", "true");
+                listen();
+            });
+        } else if (synth) {
+            micBtn.hidden = false; micBtn.disabled = true; micBtn.title = txt.unsupported;
+        }
+        synth?.getVoices();   // voices load asynchronously
+        document.querySelectorAll("#aiMessages .msg-ai").forEach((m, i) => { if (i > 0) decorate(m); });
+        window.addEventListener("pagehide", () => synth?.cancel());
+        return { get talking() { return state.talking; }, speak, listen, stop, decorate };
+    })();
 })();
 </script>
 }

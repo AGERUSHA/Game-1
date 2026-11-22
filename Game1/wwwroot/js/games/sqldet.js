@@ -14,7 +14,8 @@
   const DISTRICTS = ["Центр", "Север", "Юг", "Восток", "Запад"];
   const TYPES = ["кража", "вандализм", "мошенничество", "ДТП", "кража"];
 
-  let db, rnd, data, found, queries, hints, wrong, solved;
+  const ACCUSE_TRIES = 3;
+  let db, rnd, data, found, queries, hints, wrong, solved, accusations;
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 
@@ -124,6 +125,7 @@
     if (!db) return;
     const sql = $("[data-sd-sql]").value.trim(); if (!sql) return;
     queries++;
+    G.emit("sql:query", { sql });
     const out = $("[data-sd-out]");
     try {
       const res = db.exec(sql);
@@ -153,17 +155,15 @@
     if (found.some((f, i) => f && !before[i])) { renderSteps(); G.sfx.ok(); G.owl.good(); }
   }
 
-  const HINTS = () => [
-    "SELECT * FROM crime_reports\nWHERE date = '2026-10-10' AND district = 'Центр';",
-    `SELECT * FROM people\nWHERE (street = '${data.w1.street}'\n       AND house = (SELECT MAX(house) FROM people WHERE street = '${data.w1.street}'))\n   OR (street = '${data.w2.street}' AND name LIKE '${data.w2.name.split(" ")[0]} %');`,
-    "SELECT p.name, i.transcript\nFROM interviews i JOIN people p ON p.id = i.person_id\nWHERE p.id IN (" + data.w1.id + ", " + data.w2.id + ");",
-    `SELECT p.name, c.plate, v.date, v.time_in, v.time_out\nFROM people p\nJOIN cars c ON c.id = p.car_id\nJOIN museum_visits v ON v.person_id = p.id\nWHERE c.color = '${data.color}' AND c.plate LIKE '${data.pre}%' AND v.date = '2026-10-10';`,
-  ];
-  function hint() {
-    const step = found.findIndex(f => !f); if (step < 0) return;
+  /**
+   * A nudge for the step the detective is stuck on: which tables hold the answer and which column to
+   * filter by — never the query itself. Writing the SQL is the whole point of the game.
+   */
+  function hint(level) {
+    const step = found.findIndex(f => !f); if (step < 0) return null;
     hints++;
-    $("[data-sd-sql]").value = `-- ${T.hintPrefix}\n` + HINTS()[step];
-    G.owl.think();
+    const tips = T.nudges[step] || [];
+    return tips[Math.min(level, tips.length) - 1] || tips[tips.length - 1] || null;
   }
 
   function accuse() {
@@ -171,19 +171,32 @@
     const name = $("[data-sd-name]").value.trim().toLowerCase().replace(/\s+/g, " ");
     if (!name) return;
     const who = data.people.find(p => p.name.toLowerCase() === name);
+    accusations.push({ q: T.accuseQ || T.solved, answer: who ? who.name : $("[data-sd-name]").value.trim(), right: data.thief.name, ok: !!(who && who.id === data.thief.id), explain: "" });
     if (who && who.id === data.thief.id) {
       solved = true;
-      const base = Math.max(60, 200 - hints * 35 - wrong * 30);
+      G.emit("good");
+      const base = Math.max(60, 200 - G.hints.used * 35 - wrong * 30);
       G.patch(s => { s.best.sqldet = Math.max(s.best.sqldet || 0, base); });
       G.finish("sqldet", {
-        win: true, score: base, base, perfect: hints === 0 && wrong === 0,
-        stars: hints === 0 && wrong === 0 ? 3 : hints <= 1 && wrong <= 1 ? 2 : 1,
+        win: true, score: base, base, perfect: G.hints.used === 0 && wrong === 0,
+        stars: G.hints.used === 0 && wrong === 0 ? 3 : G.hints.used <= 1 && wrong <= 1 ? 2 : 1,
         title: T.solved, text: T.solvedText.replace("{n}", data.thief.name),
-        stats: [{ label: T.queries, value: queries }, { label: T.hints, value: hints }, { label: T.mistakes, value: wrong }],
+        stats: [{ label: T.queries, value: queries }, { label: T.hints, value: G.hints.used }, { label: T.mistakes, value: wrong }],
+        steps: accusations,
       });
     } else {
-      wrong++; G.sfx.bad(); G.owl.bad(T.wrong.replace("{n}", who ? who.name : $("[data-sd-name]").value));
+      wrong++; G.emit("bad"); G.sfx.bad(); G.owl.bad(T.wrong.replace("{n}", who ? who.name : $("[data-sd-name]").value));
       G.shake($(".sd-accuse"));
+      G.hud.lives(Math.max(0, ACCUSE_TRIES - wrong), ACCUSE_TRIES);
+      if (wrong >= ACCUSE_TRIES) {   // three false accusations and the case is taken away
+        solved = true;
+        G.gameOver("sqldet", {
+          score: 0, base: 0, stars: 0,
+          title: T.overTries, text: T.overTriesText.replace("{n}", data.thief.name),
+          stats: [{ label: T.queries, value: queries }, { label: T.hints, value: G.hints.used }, { label: T.mistakes, value: wrong }],
+          steps: accusations,
+        });
+      }
     }
   }
 
@@ -198,7 +211,9 @@
   }
 
   async function start() {
-    found = [false, false, false, false]; sawW1 = sawW2 = sawT1 = sawT2 = false; queries = 0; hints = 0; wrong = 0; solved = false;
+    found = [false, false, false, false]; sawW1 = sawW2 = sawT1 = sawT2 = false; queries = 0; hints = 0; wrong = 0; solved = false; accusations = [];
+    G.hud.lives(ACCUSE_TRIES, ACCUSE_TRIES);
+    G.hints.setup({ max: 3, perStep: 0, provider: hint });
     const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     data = generate(seed);
     $("[data-sd-case]").textContent = "№" + String(seed % 100000).padStart(5, "0");
@@ -214,7 +229,7 @@
 
   document.addEventListener("click", e => {
     if (e.target.closest("[data-sd-run]")) run();
-    if (e.target.closest("[data-sd-hint]")) hint();
+    if (e.target.closest("[data-sd-hint]")) G.hints.use();
     if (e.target.closest("[data-sd-accuse]")) accuse();
     const t = e.target.closest("[data-table]"); if (t) { $("[data-sd-sql]").value = `SELECT * FROM ${t.dataset.table}\nLIMIT 10;`; run(); }
   });

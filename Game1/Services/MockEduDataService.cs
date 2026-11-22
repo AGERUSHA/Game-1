@@ -74,7 +74,7 @@ public class MockEduDataService(LangService l) : IEduDataService
             T("3 дня назад", "3 күн бұрын", "3 days ago"), false, "earlier", T("К тесту", "Тестке", "Open test"), "/Student/Tests"),
         new("achievements", "zap", T("Уровень", "Деңгей", "Level"),
             T("Вы достигли 8 уровня!", "Сіз 8-деңгейге жеттіңіз!", "You reached level 8!"),
-            T("Ух получил медаль. Следующий аксессуар — на 12 уровне.", "Ух медаль алды. Келесі аксессуар — 12-деңгейде.", "Hoot earned a medal. Next accessory unlocks at level 12."),
+            T("Мысықай получила медаль. Следующий аксессуар — на 12 уровне.", "Мысықай медаль алды. Келесі аксессуар — 12-деңгейде.", "Mysykai earned a medal. Next accessory unlocks at level 12."),
             T("5 дней назад", "5 күн бұрын", "5 days ago"), false, "earlier", T("Смотреть", "Қарау", "View"), "/Student/Xp"),
     ];
 
@@ -388,9 +388,9 @@ public class MockEduDataService(LangService l) : IEduDataService
     [
         new("snowflake", "boost", T("Заморозка серии", "Серияны мұздату", "Streak freeze"), T("Сохраняет серию, если пропустите день", "Күн өткізіп алсаңыз, серияны сақтайды", "Keeps your streak if you miss a day"), 200, "owned", "info"),
         new("rocket", "boost", T("Бустер ×2 XP", "×2 XP бустер", "×2 XP booster"), T("Двойной XP на 1 час", "1 сағатқа екі есе XP", "Double XP for 1 hour"), 300, "buy", "warning"),
-        new("glasses", "owl", T("Очки отличника", "Үздік көзілдірігі", "Honor-roll glasses"), T("Аксессуар для Ух", "Ух үшін аксессуар", "An accessory for Hoot"), 150, "equipped", "primary"),
-        new("crown", "owl", T("Золотая мантия", "Алтын мантия", "Golden robe"), T("Наряд магистра для Ух", "Ух үшін магистр киімі", "A master's robe for Hoot"), 500, "buy", "warning"),
-        new("headphones", "owl", T("Наушники", "Құлаққап", "Headphones"), T("Ух слушает подкасты в фокусе", "Ух фокуста подкаст тыңдайды", "Hoot listens to podcasts while you focus"), 250, "owned", "primary"),
+        new("glasses", "owl", T("Очки отличника", "Үздік көзілдірігі", "Honor-roll glasses"), T("Аксессуар для Мысықай", "Мысықай үшін аксессуар", "An accessory for Mysykai"), 150, "equipped", "primary"),
+        new("crown", "owl", T("Золотая мантия", "Алтын мантия", "Golden robe"), T("Наряд магистра для Мысықай", "Мысықай үшін магистр киімі", "A master's robe for Mysykai"), 500, "buy", "warning"),
+        new("headphones", "owl", T("Наушники", "Құлаққап", "Headphones"), T("Мысықай слушает подкасты в фокусе", "Мысықай фокуста подкаст тыңдайды", "Mysykai listens to podcasts while you focus"), 250, "owned", "primary"),
         new("moon-star", "theme", T("Тема «Ночное небо»", "«Түнгі аспан» тақырыбы", "“Night sky” theme"), T("Звёздный фон в тёмной теме", "Қараңғы тақырыпта жұлдызды фон", "A starry background in dark mode"), 350, "buy", "info"),
         new("palette", "theme", T("Тема «Аврора»", "«Аврора» тақырыбы", "“Aurora” theme"), T("Бирюзово-фиолетовые акценты", "Көкшіл-күлгін акценттер", "Teal and violet accents"), 1500, "buy", "success"),
     ];

@@ -8,15 +8,17 @@
     var league = Model.GetLeague();
     var myRank = league.FirstOrDefault(r => r.IsMe)?.Rank;
     var firstLevel = Math.Max(1, s.Level - 2);
-    // Owl evolution stages: accessories unlock with the level (see Views/Shared/_Owl.cshtml)
+    // Mascot evolution stages: accessories unlock with the level (see Views/Shared/_Owl.cshtml)
     var stages = new[]
     {
-        (1,  L.T("Птенец", "Балапан", "Owlet"),         L.T("Только вылупился", "Жаңа ғана шықты", "Just hatched")),
-        (3,  L.T("Умник", "Ақылды", "Smarty"),          L.T("Получает очки", "Көзілдірік алады", "Gets glasses")),
-        (5,  L.T("Стиляга", "Сәнқой", "Stylish"),       L.T("Тёплый шарф", "Жылы шарф", "A cosy scarf")),
-        (8,  L.T("Отличник", "Үздік", "Top student"),   L.T("Золотая медаль", "Алтын медаль", "A gold medal")),
-        (12, L.T("Книгочей", "Кітапқұмар", "Bookworm"), L.T("Стопка книг", "Кітаптар бумасы", "A stack of books")),
-        (16, L.T("Профессор", "Профессор", "Professor"), L.T("Золотая шапочка", "Алтын бөрік", "A golden cap")),
+        (1,  L.T("Малышка", "Кішкентай", "Little kitty"),            L.T("Только открыла глазки", "Көзін жаңа ғана ашты", "Just opened her eyes")),
+        (2,  L.T("Модница", "Сәнқой", "Fashionista"),                L.T("Розовый бантик", "Қызғылт бантик", "A pink bow")),
+        (3,  L.T("Умница", "Ақылды", "Smarty"),                      L.T("Получает очки", "Көзілдірік алады", "Gets glasses")),
+        (5,  L.T("Стильная", "Сәнді", "Stylish"),                    L.T("Тёплый шарф", "Жылы шарф", "A cosy scarf")),
+        (8,  L.T("Отличница", "Үздік", "Top student"),               L.T("Золотая медаль", "Алтын медаль", "A gold medal")),
+        (12, L.T("Книжница", "Кітапқұмар", "Bookworm"),              L.T("Стопка книг", "Кітаптар бумасы", "A stack of books")),
+        (16, L.T("Профессор", "Профессор", "Professor"),             L.T("Золотая шапочка", "Алтын бөрік", "A golden cap")),
+        (20, L.T("Королева знаний", "Білім ханшайымы", "Queen of knowledge"), L.T("Сверкающая тиара", "Жарқыраған тиара", "A sparkling tiara")),
     };
     var currentStage = stages.Last(st => st.Item1 <= s.Level);
     var nextStage = stages.FirstOrDefault(st => st.Item1 > s.Level);
@@ -34,13 +36,13 @@
         <div class="level-badge" style="width:120px;height:120px;border-radius:34px"><div><small>LEVEL</small><b style="font-size:52px">@s.Level</b></div></div>
         <div class="grow" style="min-width:240px">
             <div class="text-sm" style="opacity:.8">@L.T("Текущий уровень", "Ағымдағы деңгей", "Current level")</div>
-            <h2 style="font-size:30px;letter-spacing:-.03em">@L.T("Уверенный практик", "Сенімді практик", "Confident practitioner")</h2>
+            <h2 style="font-size:30px;letter-spacing:-.03em">@currentStage.Item2</h2>
             <div class="flex items-end justify-between mt-5 mb-3 wrap gap-2">
                 <div style="font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1">@UiHelpers.Num(s.Xp) <span style="font-size:18px;opacity:.7">/ @UiHelpers.Num(s.NextLevelXp) XP</span></div>
-                <span class="badge" style="background:rgba(255,255,255,.18);color:#fff">@Html.Icon("arrow-up-right") @L.T("Уровень 9 через", "9-деңгейге дейін", "Level 9 in") @UiHelpers.Num(s.NextLevelXp - s.Xp) XP</span>
+                <span class="badge" style="background:rgba(255,255,255,.18);color:#fff">@Html.Icon("arrow-up-right") @L.T($"Уровень {s.Level + 1} через", $"{s.Level + 1}-деңгейге дейін", $"Level {s.Level + 1} in") @UiHelpers.Num(s.NextLevelXp - s.Xp) XP</span>
             </div>
             @Html.Progress(s.LevelPercent, "progress-xl progress-white")
-            <div class="flex justify-between text-xs mt-2" style="opacity:.75"><span>@L.T("Ур.", "Дең.", "Lvl") 8 · @UiHelpers.Num(s.LevelStartXp) XP</span><span>@L.T("Ур.", "Дең.", "Lvl") 9 · @UiHelpers.Num(s.NextLevelXp) XP</span></div>
+            <div class="flex justify-between text-xs mt-2" style="opacity:.75"><span>@L.T("Ур.", "Дең.", "Lvl") @s.Level · @UiHelpers.Num(s.LevelStartXp) XP</span><span>@L.T("Ур.", "Дең.", "Lvl") @(s.Level + 1) · @UiHelpers.Num(s.NextLevelXp) XP</span></div>
         </div>
     </div>
 </section>
@@ -52,16 +54,16 @@
             <partial name="_Owl" model="s.Level" />
         </div>
         <div>
-            <div class="text-sm muted">@L.T("Твой Ух растёт вместе с тобой", "Сенің Ухың сенімен бірге өседі", "Your Hoot grows with you")</div>
+            <div class="text-sm muted">@L.T("Твоя Мысықай растёт вместе с тобой", "Сенің Мысықайың сенімен бірге өседі", "Your Mysykai grows with you")</div>
             <h2 style="font-size:26px;letter-spacing:-.03em">@currentStage.Item2 · @L.T("ур.", "дең.", "lvl") @s.Level</h2>
             <p class="muted mt-1">
                 @if (nextStage.Item1 > 0)
                 {
-                    @L.T($"На {nextStage.Item1} уровне Ух станет «{nextStage.Item2}»: {nextStage.Item3.ToLower()}.", $"{nextStage.Item1}-деңгейде Ух «{nextStage.Item2}» болады: {nextStage.Item3.ToLower()}.", $"At level {nextStage.Item1} Hoot becomes “{nextStage.Item2}”: {nextStage.Item3.ToLower()}.")
+                    @L.T($"На {nextStage.Item1} уровне Мысықай станет «{nextStage.Item2}»: {nextStage.Item3.ToLower()}.", $"{nextStage.Item1}-деңгейде Мысықай «{nextStage.Item2}» болады: {nextStage.Item3.ToLower()}.", $"At level {nextStage.Item1} Mysykai becomes “{nextStage.Item2}”: {nextStage.Item3.ToLower()}.")
                 }
                 else
                 {
-                    @L.T("Ух достиг вершины — настоящий профессор!", "Ух шыңға жетті — нағыз профессор!", "Hoot has reached the top — a true professor!")
+                    @L.T("Мысықай достигла вершины — настоящая королева знаний! 👑", "Мысықай шыңға жетті — нағыз білім ханшайымы! 👑", "Mysykai has reached the top — a true queen of knowledge! 👑")
                 }
             </p>
         </div>
@@ -72,9 +74,14 @@
             var state = lvl == currentStage.Item1 ? "current" : lvl < s.Level ? "done" : "locked";
             <div class="owl-stage @state">
                 @if (state == "locked") { <span class="stage-lock">@Html.Icon("lock")</span> }
-                <div class="owl-wrap" data-owl data-owl-click="@(state == "locked" ? "off" : "on")"><partial name="_Owl" model="lvl" /></div>
+                <div class="owl-wrap owl-preview" data-owl data-owl-click="@(state == "locked" ? "off" : "on")"><partial name="_Owl" model="lvl" /></div>
                 <b>@name</b>
-                <small>@L.T("Ур.", "Дең.", "Lvl") @lvl · @desc</small>
+                <small>@desc</small>
+                <span class="stage-when">
+                    @if (state == "locked") { @Html.Icon("lock") @L.T($"Откроется на {lvl} уровне", $"{lvl}-деңгейде ашылады", $"Unlocks at level {lvl}") }
+                    else if (state == "current") { @Html.Icon("sparkles") @L.T("Сейчас", "Қазір", "Now") }
+                    else { @Html.Icon("check") @L.T($"Ур. {lvl}", $"{lvl}-дең.", $"Lvl {lvl}") }
+                </span>
             </div>
         }
     </div>

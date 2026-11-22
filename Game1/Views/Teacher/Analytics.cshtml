@@ -106,4 +106,9 @@
     </div>
 </div>
 
+@if (ViewData["Games"] is GameStatsPanel gamePanel)
+{
+    <div class="mt-6"><partial name="~/Views/Games/_StatsPanel.cshtml" model="gamePanel" /></div>
+}
+
 <partial name="_ExportModal" />

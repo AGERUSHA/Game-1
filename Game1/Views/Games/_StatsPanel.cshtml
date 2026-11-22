@@ -1,0 +1,107 @@
+@model GameStatsPanel
+@inject GameCatalog Catalog
+@*
+    Game statistics for the teacher (own students) and the admin (everyone): per game totals,
+    the questions missed most often and, for the admin, rounds rejected by the anti-cheat checks.
+*@
+@{
+    string Title(string id) => Catalog.Find(id)?.Title ?? id;
+    string Icon(string id) => Catalog.Find(id)?.Icon ?? "gamepad-2";
+    string Dur(int s) => s >= 60 ? $"{s / 60}:{s % 60:00}" : $"0:{s:00}";
+}
+<section class="card">
+    <div class="card-head">
+        <div><div class="card-title">@Html.Icon("gamepad-2", "icon-sm") @Model.Title</div><div class="card-sub">@Model.Subtitle</div></div>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="text-sm muted">@L.T("За этот период игр не было.", "Бұл кезеңде ойын болған жоқ.", "No games in this period.")</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr>
+                    <th>@L.T("Игра", "Ойын", "Game")</th><th class="num">@L.T("Раундов", "Раунд", "Rounds")</th><th class="num">@L.T("Игроков", "Ойыншы", "Players")</th>
+                    <th class="num">@L.T("Ср. очки", "Орт. ұпай", "Avg score")</th><th class="num">@L.T("Побед", "Жеңіс", "Wins")</th><th class="num">@L.T("Ср. время", "Орт. уақыт", "Avg time")</th>
+                    <th class="num">XP</th>@if (Model.ShowFlags) { <th class="num">@L.T("Отклонено", "Қабылданбады", "Rejected")</th> }
+                </tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td><span class="flex items-center gap-2">@Html.Icon(Icon(r.GameId), "icon-sm") <b>@Title(r.GameId)</b></span></td>
+                            <td class="num">@r.Plays</td><td class="num">@r.Players</td><td class="num">@UiHelpers.Num(r.AvgScore)</td>
+                            <td class="num">@(r.Plays == 0 ? 0 : r.Wins * 100 / r.Plays)%</td><td class="num">@Dur(r.AvgSeconds)</td><td class="num">+@UiHelpers.Num(r.Xp)</td>
+                            @if (Model.ShowFlags) { <td class="num @(r.Flagged > 0 ? "c-error" : "subtle")">@r.Flagged</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@if (Model.Students != null)
+{
+    <section class="card mt-6">
+        <div class="card-head"><div><div class="card-title">@Html.Icon("users", "icon-sm") @L.T("Студенты в играх", "Ойындағы студенттер", "Students in games")</div>
+            <div class="card-sub">@L.T("Кто играет, сколько XP и какая игра любимая. Низкий % побед — тема, которую стоит повторить.", "Кім ойнайды, қанша XP және сүйікті ойыны. Жеңіс % төмен болса — тақырыпты қайталау керек.", "Who plays, how much XP and their favourite game. A low win % points to a topic worth revisiting.")</div></div></div>
+        @if (Model.Students.Count == 0) { <p class="text-sm muted">@L.T("Студентов пока нет.", "Әзірге студент жоқ.", "No students yet.")</p> }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>@L.T("Студент", "Студент", "Student")</th><th class="num">@L.T("Раундов", "Раунд", "Rounds")</th><th class="num">XP</th><th class="num">@L.T("Побед", "Жеңіс", "Wins")</th><th>@L.T("Любимая игра", "Сүйікті ойын", "Favourite")</th><th>@L.T("Последняя игра", "Соңғы ойын", "Last played")</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model.Students)
+                        {
+                            <tr class="@(s.Rounds == 0 ? "subtle" : null)">
+                                <td><b>@s.Name</b> <small class="subtle">@s.Group</small></td><td class="num">@s.Rounds</td><td class="num">+@s.Xp</td>
+                                <td class="num @(s.Rounds > 0 && s.WinPct < 50 ? "c-warning" : null)">@(s.Rounds == 0 ? "—" : s.WinPct + "%")</td>
+                                <td>@(s.Favorite is { } f ? Title(f) : "—")</td>
+                                <td>@(s.Last?.ToLocalTime().ToString("dd.MM HH:mm") ?? L.T("не играл(а)", "ойнамаған", "never"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@if (Model.Hardest.Count > 0)
+{
+    <section class="card mt-6">
+        <div class="card-head"><div class="card-title">@Html.Icon("brain-circuit", "icon-sm") @L.T("Самые трудные вопросы", "Ең қиын сұрақтар", "Hardest questions")</div></div>
+        <div class="list">
+            @foreach (var (gameId, q, wrong, total) in Model.Hardest)
+            {
+                <div class="list-item">
+                    <span class="ibox ibox-sm ibox-warning">@Html.Icon(Icon(gameId))</span>
+                    <div class="grow"><div class="list-title" style="white-space:pre-wrap">@q</div><div class="list-meta">@Title(gameId)</div></div>
+                    <span class="badge badge-warning">@(wrong * 100 / total)% @L.T("ошибок", "қате", "wrong") · @total</span>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (Model.Flagged != null && Model.Flagged.Count > 0)
+{
+    <section class="card mt-6">
+        <div class="card-head"><div><div class="card-title">@Html.Icon("shield-alert", "icon-sm") @L.T("Подозрительные результаты", "Күдікті нәтижелер", "Suspicious results")</div>
+            <div class="card-sub">@L.T("Раунды, которые сервер не засчитал: слишком быстро, очки выше максимума или не сходятся с ответами.", "Сервер есептемеген раундтар: тым жылдам, ұпай шектен жоғары немесе жауаптарға сәйкес емес.", "Rounds the server rejected: too fast, points above the maximum or not matching the answers.")</div></div></div>
+        <div class="list">
+            @foreach (var f in Model.Flagged)
+            {
+                <div class="list-item">
+                    <span class="ibox ibox-sm" style="color:var(--error-ink)">@Html.Icon("shield-alert")</span>
+                    <div class="grow"><div class="list-title">@f.User.FirstName @f.User.LastName · @Title(f.GameId)</div>
+                        <div class="list-meta">@f.FinishedAt?.ToLocalTime().ToString("dd.MM HH:mm") · @f.DurationSec @L.T("с", "с", "s") · @L.T("очки", "ұпай", "score") @f.Score</div></div>
+                    <span class="badge badge-error">@f.Flag</span>
+                </div>
+            }
+        </div>
+    </section>
+}

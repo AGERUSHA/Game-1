@@ -37,6 +37,7 @@
 
 <section class="card course-hero">
     <div class="course-hero-body">
+        <partial name="_CourseLangSwitch" model="Model.Id" />
         <div class="flex gap-2 wrap">
             <span class="badge badge-primary">@Model.Category</span>
             <span class="badge">@Html.Icon("signal") @Model.Level</span>
@@ -229,7 +230,7 @@
 
 @section Scripts {
 <script>
-    // On the map, Ух points at the current lesson
+    // On the map, the mascot points at the current lesson
     document.querySelector('[data-tab="map"]')?.addEventListener("click", () => {
         const owl = document.getElementById("mapOwl");
         setTimeout(() => { owl?.scrollIntoView({ behavior: "smooth", block: "center" }); window.eduOwl?.say(owl, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Ты здесь! Ещё немного до конца модуля 💪", "Сен осындасың! Модуль соңына аз қалды 💪", "You are here! Almost at the end of the module 💪"))), 3500); }, 150);

@@ -146,6 +146,7 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
         await db.LessonCompletions.Where(x => x.Lesson.Module.CourseId == courseId).ExecuteDeleteAsync();
         await db.MaterialMarks.Where(m => m.Material.CourseId == courseId).ExecuteDeleteAsync();
         await db.Enrollments.Where(e => e.CourseId == courseId).ExecuteDeleteAsync();
+        await db.CourseLanguages.Where(x => x.CourseId == courseId).ExecuteDeleteAsync();
         await db.Courses.Where(c => c.Id == courseId).ExecuteDeleteAsync();   // modules, lessons, materials, decks cascade
     }
 

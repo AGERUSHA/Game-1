@@ -1,11 +1,13 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
         ("eye", L.T("Прочитайте код и выберите, что он выведет.", "Кодты оқып, не шығаратынын таңдаңыз.", "Read the code and pick what it prints.")),
         ("timer", L.T("20 секунд на вопрос. Быстрее — больше очков.", "Сұраққа 20 секунд. Жылдамырақ — көбірек ұпай.", "20 seconds per question. Faster means more points.")),
         ("book-open", L.T("После каждого ответа — короткий разбор.", "Әр жауаптан кейін — қысқа талдау.", "A short explanation after every answer.")),
-        ("keyboard", L.T("Клавиши 1–4 для быстрого ответа.", "Жылдам жауап үшін 1–4 пернелері.", "Keys 1–4 answer quickly.")),
+        ("keyboard", L.T("Клавиши 1–4 для быстрого ответа, H — подсказка.", "Жылдам жауап үшін 1–4 пернелері, H — кеңес.", "Keys 1–4 answer quickly, H gives a hint.")),
+        ("heart", L.T("Три жизни: ошибка или просроченное время отнимают одну, на нуле игра окончена.", "Үш өмір: қате не уақыттың бітуі біреуін алады, нөлде ойын бітеді.", "Three lives: a mistake or a timeout costs one; at zero the game is over.")),
+        ("lightbulb", L.T("Подсказки — 3 на раунд, по одной на вопрос: сначала намёк, потом уберём один неверный вариант.", "Кеңес — раундқа 3, сұраққа біреу: әуелі ишара, сосын бір қате нұсқа алынады.", "3 hints per round, one per question: first a nudge, then one wrong option is removed.")),
     };
     ViewData["Options"] = new (string, string, string)[]
     {
@@ -37,5 +39,9 @@
         score = L.T("Очки", "Ұпай", "Score"),
         avg = L.T("Ср. время", "Орт. уақыт", "Avg. time"),
         done = L.T("Трассировка завершена", "Трассировка аяқталды", "Tracing complete"),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        overLives = L.T("Жизни закончились", "Өмірлер бітті", "Out of lives"),
+        nudge = L.T("Пройдите код построчно (строк: {n}) и записывайте значения переменных — ответ виден на последней строке.", "Кодты жолмен өтіңіз ({n} жол) және айнымалы мәндерін жазып отырыңыз — жауап соңғы жолда көрінеді.", "Walk the code line by line ({n} lines), writing down each variable — the answer shows on the last line."),
+        nudgeDrop = L.T("Один неверный вариант убран — остальные разберите сами.", "Бір қате нұсқа алынды — қалғанын өзіңіз талдаңыз.", "One wrong option is out — work through the rest yourself."),
     }));
 </script>

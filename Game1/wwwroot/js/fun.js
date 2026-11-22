@@ -4,7 +4,7 @@
    - learning streak (topbar flame): goes out when a day is missed
    - Pomodoro focus mode (topbar timer): owl wears headphones, distractions hidden
    - floating owl buddy: greetings, tips, sleeps in the night theme
-   - secret "Owl Friend" achievement card
+   - secret "Kitty Friend" achievement card
    ========================================================================== */
 (function () {
   "use strict";
@@ -265,7 +265,7 @@
     $$("[data-secret-ach]").forEach(card => {
       if (!date) return;
       card.classList.remove("locked");
-      card.querySelector("[data-secret-medal]").textContent = "🦉";
+      card.querySelector("[data-secret-medal]").textContent = "🐱";
       card.querySelector("[data-secret-title]").textContent = T.secretTitle;
       card.querySelector("[data-secret-desc]").textContent = T.secretDesc;
       const foot = card.querySelector("[data-secret-foot]");

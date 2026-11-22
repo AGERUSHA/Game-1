@@ -12,7 +12,7 @@ namespace Game1.Services;
 /// the few admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
 /// </summary>
 public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression,
-    AssignmentStore assignments, ContentText content, CourseLang courseLang) : MockEduDataService(l)
+    AssignmentStore assignments, ContentText content, CourseLang courseLang, GameCatalog games) : MockEduDataService(l)
 {
     /// <summary>Course content in the UI language — for lists that span courses (feeds, teacher charts).</summary>
     private string X(string? text) => content.X(text, l.Current);
@@ -157,7 +157,8 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             VideoLinks.Embed(own ?? row.VideoUrl, loc, foreign),
             i > 0 ? flat[i - 1].Id : null, i < flat.Count - 1 ? flat[i + 1].Id : null, i + 1, flat.Count,
             db.Tests.Where(t => t.LessonId == lessonId).Select(t => (int?)t.Id).FirstOrDefault(),
-            db.Assignments.Where(a => a.LessonId == lessonId).Select(a => (int?)a.Id).FirstOrDefault(), foreign);
+            db.Assignments.Where(a => a.LessonId == lessonId).Select(a => (int?)a.Id).FirstOrDefault(), foreign,
+            loc, !CourseLang.LessonHas(row.I18n, loc));
     }
 
     // ------------------------------------------------------------------ materials
@@ -429,18 +430,18 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     private string KindIcon(string kind) => kind switch
     {
         "lesson" => "book-open", "test" => "clipboard-check", "assignment" => "file-check-2", "flashcards" => "layers",
-        "focus" => "timer", "quest" => "target", "achievement" => "trophy", "league" => "medal", _ => "zap",
+        "focus" => "timer", "quest" => "target", "achievement" => "trophy", "league" => "medal", "game" => "gamepad-2", _ => "zap",
     };
     private string KindTone(string kind) => kind switch
     {
-        "lesson" => "success", "test" => "primary", "assignment" => "info", "achievement" => "warning", _ => "primary",
+        "lesson" => "success", "test" => "primary", "assignment" => "info", "achievement" => "warning", "game" => "warning", _ => "primary",
     };
     private string KindLabel(string kind) => kind switch
     {
         "lesson" => T("Урок", "Сабақ", "Lesson"), "test" => T("Тест", "Тест", "Quiz"), "assignment" => T("Задание", "Тапсырма", "Assignment"),
         "flashcards" => T("Карточки", "Карточкалар", "Flashcards"), "focus" => T("Фокус", "Фокус", "Focus"),
         "quest" => T("Задание дня", "Күн тапсырмасы", "Daily quest"), "achievement" => T("Достижение", "Жетістік", "Achievement"),
-        "league" => T("Лига", "Лига", "League"), _ => T("Бонус", "Бонус", "Bonus"),
+        "league" => T("Лига", "Лига", "League"), "game" => T("Игра", "Ойын", "Game"), _ => T("Бонус", "Бонус", "Bonus"),
     };
     private string QuestTitle(string key) => key switch
     {
@@ -456,6 +457,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         "test" => T($"Тест «{title}»", $"«{title}» тесті", $"Quiz “{title}”"),
         "assignment" => T($"Задание «{title}»", $"«{title}» тапсырмасы", $"Assignment “{title}”"),
         "flashcards" => T("Повторение карточек", "Карточкаларды қайталау", "Flashcard review"),
+        "game" => games.Find(title)?.Title is { } g ? T($"Игра «{g}»", $"«{g}» ойыны", $"Game “{g}”") : title,
         "focus" => title.Length > 0 ? T($"Фокус-сессия: {title}", $"Фокус-сессия: {title}", $"Focus session: {title}") : T("Фокус-сессия", "Фокус-сессия", "Focus session"),
         "quest" => T($"Задание дня: {QuestTitle(title)}", $"Күн тапсырмасы: {QuestTitle(title)}", $"Daily quest: {QuestTitle(title)}"),
         "achievement" => T($"Достижение «{Achievements.Title(title, l)}»", $"«{Achievements.Title(title, l)}» жетістігі", $"Achievement “{Achievements.Title(title, l)}”"),
@@ -463,23 +465,60 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         _ => title,
     };
 
+    /// <summary>Course of each XP event ("lesson:12", "test:4:31", "assignment:7:…"), in three queries at most.</summary>
+    private Dictionary<string, int> CourseOfRefs(IEnumerable<string> refKeys) =>
+        CourseOf(refKeys.Distinct(), key => key.Split(':') is [var kind, var id, ..] && int.TryParse(id, out var n) ? (kind, n) : null);
+
+    /// <summary>Course of each notification link ("/Student/Assignment/7", "/Student/Material/3", "/Student/Certificate/2").</summary>
+    private Dictionary<string, int> CourseOfLinks(IEnumerable<string?> hrefs) =>
+        CourseOf(hrefs.OfType<string>().Distinct(), href => href.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["Student", var page, var id] && int.TryParse(id, out var n)
+            ? (page switch { "Assignment" => "assignment", "Material" => "material", "Certificate" or "CourseDetails" => "course", "Lesson" => "lesson", _ => "" }, n) : null);
+
+    private Dictionary<string, int> CourseOf(IEnumerable<string> keys, Func<string, (string Kind, int Id)?> parse)
+    {
+        var parsed = keys.Select(k => (Key: k, P: parse(k))).Where(x => x.P != null).Select(x => (x.Key, x.P!.Value.Kind, x.P.Value.Id)).ToList();
+        List<int> Ids(string kind) => parsed.Where(x => x.Kind == kind).Select(x => x.Id).Distinct().ToList();
+        var lessons = Ids("lesson") is { Count: > 0 } li ? db.Lessons.Where(x => li.Contains(x.Id)).Select(x => new { x.Id, x.Module.CourseId }).ToDictionary(x => x.Id, x => x.CourseId) : [];
+        var tests = Ids("test") is { Count: > 0 } ti ? db.Tests.Where(x => ti.Contains(x.Id)).Select(x => new { x.Id, x.CourseId }).ToDictionary(x => x.Id, x => x.CourseId) : [];
+        var works = Ids("assignment") is { Count: > 0 } ai ? db.Assignments.Where(x => ai.Contains(x.Id)).Select(x => new { x.Id, x.CourseId }).ToDictionary(x => x.Id, x => x.CourseId) : [];
+        var materials = Ids("material") is { Count: > 0 } mi ? db.Materials.Where(x => mi.Contains(x.Id)).Select(x => new { x.Id, x.CourseId }).ToDictionary(x => x.Id, x => x.CourseId) : [];
+        var result = new Dictionary<string, int>();
+        foreach (var (key, kind, id) in parsed)
+        {
+            int? cid = kind switch
+            {
+                "lesson" => lessons.TryGetValue(id, out var c) ? c : null,
+                "test" => tests.TryGetValue(id, out var c) ? c : null,
+                "assignment" => works.TryGetValue(id, out var c) ? c : null,
+                "material" => materials.TryGetValue(id, out var c) ? c : null,
+                "course" => id,
+                _ => null,
+            };
+            if (cid is int v) result[key] = v;
+        }
+        return result;
+    }
+
     /// <summary>XP log with flashcard reviews folded into one row per day.</summary>
     private List<(string Kind, string Title, int Amount, DateTime At)> Events(int take)
     {
         var uid = UserId;
         var raw = db.XpEvents.Where(x => x.UserId == uid).OrderByDescending(x => x.CreatedAt).Take(500)
-            .Select(x => new { x.Kind, x.Title, x.Amount, x.CreatedAt }).ToList();
+            .Select(x => new { x.Kind, x.Title, x.Amount, x.CreatedAt, x.RefKey }).ToList();
+        var courseOf = CourseOfRefs(raw.Select(x => x.RefKey));
         var cards = raw.Where(x => x.Kind == "flashcards").GroupBy(x => Progression.LocalDay(x.CreatedAt))
             .Select(g => (Kind: "flashcards", Title: g.Count().ToString(), Amount: g.Sum(x => x.Amount), At: g.Max(x => x.CreatedAt)));
-        return raw.Where(x => x.Kind != "flashcards").Select(x => (x.Kind, x.Title, x.Amount, At: x.CreatedAt))
+        // Lesson / test / assignment titles in the language of their course.
+        return raw.Where(x => x.Kind != "flashcards")
+            .Select(x => (x.Kind, Title: courseOf.TryGetValue(x.RefKey, out var cid) ? XC(cid, x.Title) : X(x.Title), x.Amount, At: x.CreatedAt))
             .Concat(cards).OrderByDescending(x => x.At).Take(take).ToList();
     }
 
     public override List<Activity> GetRecentActivity() =>
-        Events(5).Select(e => new Activity(KindIcon(e.Kind), EventText(e.Kind, X(e.Title)), Ago(e.At), e.Amount, KindTone(e.Kind))).ToList();
+        Events(5).Select(e => new Activity(KindIcon(e.Kind), EventText(e.Kind, e.Title), Ago(e.At), e.Amount, KindTone(e.Kind))).ToList();
 
     public override List<XpEvent> GetXpHistory() =>
-        Events(30).Select(e => new XpEvent(EventText(e.Kind, X(e.Title)), KindLabel(e.Kind), e.Amount, Ago(e.At), KindIcon(e.Kind))).ToList();
+        Events(30).Select(e => new XpEvent(EventText(e.Kind, e.Title), KindLabel(e.Kind), e.Amount, Ago(e.At), KindIcon(e.Kind))).ToList();
 
     /// <summary>Unread first; deadlines within 2 days are turned into notifications when the list is built.</summary>
     private List<(NotificationEntity N, NotificationTexts.Text Txt)> NotificationRows(int take)
@@ -492,8 +531,11 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                     Args = System.Text.Json.JsonSerializer.Serialize(new { title = a.Title, due = a.Deadline }) });
                 db.SaveChanges();
             }
-        return db.Notifications.Where(n => n.UserId == uid).OrderByDescending(n => n.CreatedAt).Take(take).ToList()
-            .Select(n => (n, NotificationTexts.Render(n, l))).ToList();
+        var list = db.Notifications.Where(n => n.UserId == uid).OrderByDescending(n => n.CreatedAt).Take(take).ToList();
+        var courseOf = CourseOfLinks(list.Select(n => n.Href));
+        // Course, lesson and assignment names inside a notification follow that course's language; the wording follows the interface.
+        return list.Select(n => (n, NotificationTexts.Render(n, l,
+            n.Href != null && courseOf.TryGetValue(n.Href, out var cid) ? t => XC(cid, t) : X))).ToList();
     }
 
     public override List<Notification> GetNotifications() =>
@@ -529,15 +571,17 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         var stats = new Dictionary<string, (int Ok, int All)>();
         foreach (var a in latest)
         {
+            var courseId = db.Tests.Where(t => t.Id == a.TestId).Select(t => t.CourseId).FirstOrDefault();
             var qs = db.Questions.Where(q => q.TestId == a.TestId).OrderBy(q => q.Order).Select(q => new { q.Topic, q.Correct }).ToList();
             var ans = TestStore.ParseAnswers(a.Answers, qs.Count);
             for (var i = 0; i < qs.Count; i++)
             {
-                var (ok, all) = stats.GetValueOrDefault(qs[i].Topic);
-                stats[qs[i].Topic] = (ok + (ans[i] == qs[i].Correct ? 1 : 0), all + 1);
+                var topic = XC(courseId, qs[i].Topic);   // a topic is named in its own course's language
+                var (ok, all) = stats.GetValueOrDefault(topic);
+                stats[topic] = (ok + (ans[i] == qs[i].Correct ? 1 : 0), all + 1);
             }
         }
-        return stats.Select(kv => new TopicScore(X(kv.Key), kv.Value.Ok * 100 / kv.Value.All)).OrderByDescending(t => t.Score).ToList();
+        return stats.Select(kv => new TopicScore(kv.Key, kv.Value.Ok * 100 / kv.Value.All)).OrderByDescending(t => t.Score).ToList();
     }
 
     public override List<Recommendation> GetRecommendations()
@@ -653,12 +697,14 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .OrderBy(d => d.OwnerId == null ? 0 : 1).ThenBy(d => d.Id)
             .Select(d => new
             {
-                d.Id, d.Title, d.Icon, Course = d.Course != null ? d.Course.Title : null, Personal = d.OwnerId != null,
+                d.Id, d.Title, d.Icon, d.CourseId, Course = d.Course != null ? d.Course.Title : null, Personal = d.OwnerId != null,
                 Total = d.Cards.Count,
                 Learned = db.CardReviews.Count(r => r.UserId == uid && r.Card.DeckId == d.Id && r.Box >= 3),
                 Due = d.Cards.Count(c => !db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id) || db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id && r.DueAt <= now)),
             }).ToList()
-            .Select(d => new Deck(d.Id, X(d.Title), d.Course != null ? X(d.Course) : T("Мои карточки", "Менің карточкаларым", "My cards"), d.Total, d.Learned, d.Due, d.Icon, d.Personal))
+            .Select(d => d.CourseId is int cid
+                ? new Deck(d.Id, XC(cid, d.Title), XC(cid, d.Course), d.Total, d.Learned, d.Due, d.Icon, d.Personal)
+                : new Deck(d.Id, X(d.Title), T("Мои карточки", "Менің карточкаларым", "My cards"), d.Total, d.Learned, d.Due, d.Icon, d.Personal))
             .ToList();
     }
 
@@ -667,9 +713,12 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     {
         var uid = UserId;
         var now = DateTime.UtcNow;
+        // A course deck is read in that course's language; a personal deck in the interface language.
+        var courseId = db.Decks.Where(d => d.Id == deckId).Select(d => d.CourseId).FirstOrDefault();
+        var loc = courseId is int cid ? Loc(cid) : l.Current;
         return db.Flashcards.Where(c => c.DeckId == deckId && (!db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id) || db.CardReviews.Any(r => r.UserId == uid && r.CardId == c.Id && r.DueAt <= now)))
             .OrderBy(c => c.Id).ToList()
-            .ToList().Select(c => new Flashcard(X(c.Front), X(c.Back), X(c.Topic), c.Code, c.Id)).ToList();
+            .ToList().Select(c => new Flashcard(content.X(c.Front, loc), content.X(c.Back, loc), content.X(c.Topic, loc), c.Code, c.Id)).ToList();
     }
 
     // ------------------------------------------------------------------ calendar, quests, shop
@@ -686,7 +735,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         return rows.Select(r => (r, Due: AssignmentDue(r.a, r.Enrolled)?.ToLocalTime()))
             .Where(x => x.Due is { } d && d.Year == year && d.Month == month)
             .OrderBy(x => x.Due)
-            .Select(x => new CalendarEvent(x.Due!.Value.Day, x.Due.Value.ToString("HH:mm"), "assignment", X(x.r.a.Title), X(x.r.Course), $"/Student/Assignment/{x.r.a.Id}"))
+            .Select(x => new CalendarEvent(x.Due!.Value.Day, x.Due.Value.ToString("HH:mm"), "assignment", XC(x.r.a.CourseId, x.r.a.Title), XC(x.r.a.CourseId, x.r.Course), $"/Student/Assignment/{x.r.a.Id}"))
             .ToList();
     }
 
