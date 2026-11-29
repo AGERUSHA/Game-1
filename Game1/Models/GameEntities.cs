@@ -53,3 +53,14 @@ public class GameStat
     public int TotalSeconds { get; set; }
     public DateTime LastPlayedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>"Let me know when it's out" on a coming-soon game; the student is notified once the game becomes playable.</summary>
+public class GameWaitlist
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    [MaxLength(30)] public string GameId { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? NotifiedAt { get; set; }
+}

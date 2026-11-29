@@ -1,0 +1,130 @@
+@model ReportBuilder.Report
+@{
+    var f = (ReportBuilder.Filter)ViewData["Filter"]!;
+    var print = ViewData["Print"] as bool? ?? false;
+    var (courses, groups) = ((List<(int Id, string Title)>, List<(string Group, int Count)>))ViewData["Scope"]!;
+    var ai = ViewData["AiSummary"] as string;
+    var query = ReportBuilder.Query(f);
+    var period = new[] { (7, L.T("7 дней", "7 күн", "7 days")), (30, L.T("30 дней", "30 күн", "30 days")), (90, L.T("90 дней", "90 күн", "90 days")), (365, L.T("Год", "Жыл", "Year")), (0, L.T("Всё время", "Барлық уақыт", "All time")) };
+    var periodName = period.FirstOrDefault(p => p.Item1 == f.Days).Item2;
+    var courseName = f.Course == 0 ? L.T("Все мои курсы", "Барлық курстарым", "All my courses") : courses.FirstOrDefault(c => c.Id == f.Course).Title;
+    var me = User.Identity?.Name ?? "";
+    ViewData["Title"] = Model.Title;
+    ViewData["Nav"] = "t-reports";
+    ViewData["Role"] = "teacher";
+    if (print) { Layout = null; }
+}
+@if (print)
+{
+<!DOCTYPE html>
+<html lang="@L.Current">
+<head>
+    <meta charset="utf-8" />
+    <title>@Model.Title · @PlatformSettings.Current.PlatformName</title>
+    <style>
+        body { font-family: Inter, Arial, sans-serif; color: #111827; margin: 32px; font-size: 13px; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        .meta { color: #6b7280; margin-bottom: 18px; }
+        .stats { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+        .stats div { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 120px; }
+        .stats b { display: block; font-size: 18px; }
+        .ai { background: #f5f3ff; border-left: 4px solid #7c3aed; padding: 12px 14px; border-radius: 6px; margin: 16px 0; white-space: pre-wrap; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; }
+        th { background: #f9fafb; font-weight: 600; }
+        td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+        .foot { color: #9ca3af; margin-top: 20px; font-size: 11px; }
+        .bar { margin-bottom: 16px; } @@media print { .bar { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="bar"><button onclick="window.print()">@L.T("Печать / Сохранить в PDF", "Басып шығару / PDF-ке сақтау", "Print / Save as PDF")</button></div>
+    <h1>@Model.Title</h1>
+    <div class="meta">@courseName · @periodName@(f.Groups!.Length > 0 ? " · " + string.Join(", ", f.Groups) : "") · @me · @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+    <div class="stats">@foreach (var (label, value) in Model.Stats) { <div>@label<b>@value</b></div> }</div>
+    @if (ai != null) { <div class="ai"><b>@L.T("AI-сводка", "AI-қорытынды", "AI summary"):</b> @ai</div> }
+    <table>
+        <thead><tr>@for (var i = 0; i < Model.Headers.Count; i++) { <th class="@(Model.Numeric[i] ? "n" : "")">@Model.Headers[i]</th> }</tr></thead>
+        <tbody>
+            @foreach (var row in Model.Rows) { <tr>@for (var i = 0; i < row.Length; i++) { <td class="@(Model.Numeric[i] ? "n" : "")">@row[i]</td> }</tr> }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="@Model.Headers.Count">@L.T("Нет данных за выбранный период.", "Таңдалған кезеңде дерек жоқ.", "No data for the selected period.")</td></tr> }
+        </tbody>
+    </table>
+    <div class="foot">@PlatformSettings.Current.PlatformName</div>
+    <script>window.addEventListener("load", () => setTimeout(() => window.print(), 300));</script>
+</body>
+</html>
+}
+else
+{
+<nav class="breadcrumbs mb-4" aria-label="@L.T("Навигация", "Навигация", "Breadcrumbs")">
+    <a href="/Teacher/Reports">@L.T("Отчёты", "Есептер", "Reports")</a> @Html.Icon("chevron-right", "icon-sm") <span>@Model.Title</span>
+</nav>
+
+<div class="page-head">
+    <div>
+        <h1>@Html.Icon(Model.Icon) @Model.Title</h1>
+        <p>@Model.Description</p>
+    </div>
+    <div class="flex gap-2 wrap">
+        <a class="btn btn-outline btn-sm" href="/Teacher/ReportCsv?@query">@Html.Icon("file-spreadsheet", "icon-sm") CSV</a>
+        <a class="btn btn-outline btn-sm" href="/Teacher/Report?@query&print=true&ai=true" target="_blank">@Html.Icon("file-text", "icon-sm") PDF</a>
+        @if (PlatformSettings.Current.DeanEmail.Length > 0)
+        {
+            <form method="post" asp-action="SendReport" onsubmit="return confirm(this.dataset.confirm)" data-confirm="@L.T($"Отправить отчёт в деканат ({PlatformSettings.Current.DeanEmail})?", $"Есепті деканатқа жіберу керек пе ({PlatformSettings.Current.DeanEmail})?", $"Send the report to the dean's office ({PlatformSettings.Current.DeanEmail})?")">
+                <input type="hidden" name="kind" value="@f.Kind" /><input type="hidden" name="days" value="@f.Days" /><input type="hidden" name="course" value="@f.Course" />
+                @foreach (var g in f.Groups!) { <input type="hidden" name="groups" value="@g" /> }
+                @foreach (var c in f.Cols!) { <input type="hidden" name="cols" value="@c" /> }
+                <input type="hidden" name="back" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                <button class="btn btn-primary btn-sm" type="submit">@Html.Icon("send", "icon-sm") @L.T("В деканат", "Деканатқа", "To the dean's office")</button>
+            </form>
+        }
+    </div>
+</div>
+
+<form class="card mb-6" method="get" action="/Teacher/Report">
+    <input type="hidden" name="kind" value="@f.Kind" />
+    <div class="grid cols-3" style="gap:12px;align-items:end">
+        <div class="field"><label class="label" for="rpCourse">@L.T("Курс", "Курс", "Course")</label>
+            <select class="select" id="rpCourse" name="course"><option value="0">@L.T("Все мои курсы", "Барлық курстарым", "All my courses")</option>@foreach (var c in courses) { <option value="@c.Id" selected="@(c.Id == f.Course)">@c.Title</option> }</select></div>
+        <div class="field"><label class="label" for="rpDays">@L.T("Период", "Кезең", "Period")</label>
+            <select class="select" id="rpDays" name="days">@foreach (var (d, n) in period) { <option value="@d" selected="@(d == f.Days)">@n</option> }</select></div>
+        <button class="btn btn-secondary" type="submit">@Html.Icon("filter", "icon-sm") @L.T("Применить", "Қолдану", "Apply")</button>
+    </div>
+    @if (groups.Count > 0)
+    {
+        <div class="field mt-4"><span class="label">@L.T("Группы (пусто — все)", "Топтар (бос — барлығы)", "Groups (none = all)")</span>
+            <div class="chips">@foreach (var (g, n) in groups) { <label class="chip check-chip"><input type="checkbox" name="groups" value="@g" checked="@f.Groups!.Contains(g)" /> @g <span class="count">@n</span></label> }</div></div>
+    }
+    @if (f.Kind == "custom")
+    {
+        <div class="field mt-4"><span class="label">@L.T("Колонки отчёта", "Есеп бағандары", "Report columns")</span>
+            <div class="chips">
+                @{ var chosen = f.Cols!.Length > 0 ? f.Cols : ReportBuilder.Kinds.First(k => k.Key == "custom").Cols; }
+                @foreach (var c in ReportBuilder.Columns) { <label class="chip check-chip"><input type="checkbox" name="cols" value="@c.Key" checked="@chosen.Contains(c.Key)" /> @L.T(c.Name[0], c.Name[1], c.Name[2])</label> }
+            </div></div>
+    }
+</form>
+
+<div class="grid cols-4 mb-6 stagger">
+    @foreach (var (label, value) in Model.Stats)
+    {
+        <div class="card stat"><div class="stat-top"><span class="stat-label">@label</span></div><div class="stat-value">@value</div></div>
+    }
+</div>
+
+<section class="card card-flush">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr>@for (var i = 0; i < Model.Headers.Count; i++) { <th class="@(Model.Numeric[i] ? "text-right" : "")">@Model.Headers[i]</th> }</tr></thead>
+            <tbody>
+                @foreach (var row in Model.Rows) { <tr>@for (var i = 0; i < row.Length; i++) { <td class="@(Model.Numeric[i] ? "text-right tabular" : "")">@row[i]</td> }</tr> }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="text-sm muted" style="padding:20px">@L.T("Нет данных: у выбранных курсов и групп пока нет студентов или активности за период.", "Дерек жоқ: таңдалған курстар мен топтарда әзірге студент немесе белсенділік жоқ.", "No data: the selected courses and groups have no students or activity in this period yet.")</p>
+    }
+</section>
+}

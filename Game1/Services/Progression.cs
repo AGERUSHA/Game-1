@@ -16,10 +16,10 @@ public class Progression(AppDbContext db, Notifier notifier)
     public static int LevelStart(int level) => 100 * level * (level - 1);
     public static int LevelOf(int xp) { var n = 1; while (LevelStart(n + 1) <= xp) n++; return n; }
 
-    /// <summary>XP per lesson; the course page shows the same number.</summary>
-    public const int LessonXp = 40;
-    /// <summary>Test XP: 5 per right answer + 25 for passing (only the improvement over earlier attempts is paid).</summary>
-    public static int TestXp(int correct, bool passed) => correct * 5 + (passed ? 25 : 0);
+    /// <summary>XP per lesson (Admin → Settings, 40 by default); the course page shows the same number.</summary>
+    public static int LessonXp => PlatformSettings.Current.LessonXp;
+    /// <summary>Test XP: 5 per right answer + a pass bonus from Admin → Settings (only the improvement over earlier attempts is paid).</summary>
+    public static int TestXp(int correct, bool passed) => correct * 5 + (passed ? PlatformSettings.Current.TestPassBonus : 0);
 
     public record Snapshot(int Earned, int Spent, int Level, int LevelStart, int NextLevel, int Streak, int FreezesLeft,
         Dictionary<DateOnly, int> Daily, int WeekXp, bool BoosterActive)

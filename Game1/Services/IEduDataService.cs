@@ -39,7 +39,6 @@ public interface IEduDataService
     List<Activity> GetRecentActivity();
     List<Achievement> GetAchievements();
     List<XpEvent> GetXpHistory();
-    List<ChatMessage> GetChat();
     List<TopicScore> GetTopicScores();
     ChartSpec GetWeeklyActivity();
     ChartSpec GetXpByWeek();
@@ -62,7 +61,6 @@ public interface IEduDataService
     ReviewStats GetReviewStats();
     List<Course> GetTeacherCourses();
     List<StudentRow> GetStudents();
-    List<ReportItem> GetReports();
     ChartSpec GetStudentActivity();
     ChartSpec GetCourseCompletion();
     ChartSpec GetTeacherTestPerformance();

@@ -10,7 +10,8 @@ namespace Game1.Controllers;
 /// <summary>Student area. Courses, lessons and materials come from SQL Server; the rest is still mock data (IEduDataService).</summary>
 [Authorize(Roles = "student,admin")]
 public class StudentController(IEduDataService data, CourseStore store, TestStore tests, AssignmentStore assignments,
-    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content, CourseLang courseLang) : Controller
+    StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content, CourseLang courseLang,
+    CalendarFeedTokens feeds) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -258,6 +259,7 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
 
     public async Task<IActionResult> League()
     {
+        if (!PlatformSettings.Current.ShowLeague) return RedirectToAction(nameof(Dashboard));   // hidden in Admin → Settings
         await progression.SettleLeagueAsync();
         ViewData["Tier"] = (await progression.TiersAsync()).GetValueOrDefault(MyId);
         return View(data);
@@ -341,14 +343,34 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
         var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(Math.Clamp(m, -12, 12));
         ViewData["Month"] = month;
         ViewData["Offset"] = m;
+        var me = db.Users.Find(MyId)!;
+        ViewData["FeedUrl"] = Url.Action(nameof(Feed), "Student", new { t = feeds.Create(me) }, Request.Scheme);
         return View(data.GetCalendar(month.Year, month.Month));
     }
 
     /// <summary>All upcoming deadlines as an .ics file — imports into Google / Outlook / Apple calendars.</summary>
-    public IActionResult CalendarIcs()
+    public IActionResult CalendarIcs() => File(System.Text.Encoding.UTF8.GetBytes(BuildIcs(MyId)), "text/calendar", "eduai-deadlines.ics");
+
+    /// <summary>
+    /// Subscription feed: calendar apps fetch it by themselves every few hours, without a sign-in, so the link
+    /// carries a secret token instead (Services/CalendarFeedTokens). New deadlines appear in the calendar on their own.
+    /// </summary>
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> Feed(string? t)
+    {
+        if (feeds.Read(t) is not { } tok) return NotFound();
+        var user = await db.Users.FindAsync(tok.UserId);
+        if (user is not { Status: "active", Role: "student" or "admin" } || user.SessionVersion != tok.Version) return NotFound();
+        // The data service reads the current user from the request — act as the link's owner for this one response.
+        HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Role, user.Role)], "feed"));
+        return Content(BuildIcs(user.Id), "text/calendar; charset=utf-8");
+    }
+
+    private string BuildIcs(int userId)
     {
         static string Esc(string s) => s.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\n", "\\n");
         var sb = new System.Text.StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//EDU AI//Deadlines//RU\r\nCALSCALE:GREGORIAN\r\n");
+        sb.Append($"X-WR-CALNAME:{Esc(PlatformSettings.Current.PlatformName)}\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\n");
         var today = DateTime.Today;
         for (var i = 0; i < 6; i++)
         {
@@ -356,14 +378,14 @@ public class StudentController(IEduDataService data, CourseStore store, TestStor
             foreach (var e in data.GetCalendar(month.Year, month.Month))
             {
                 var at = new DateTime(month.Year, month.Month, e.Day).Add(TimeSpan.Parse(e.Time)).ToUniversalTime();
-                sb.Append($"BEGIN:VEVENT\r\nUID:edu-{e.Href?.Split('/').Last()}-{MyId}@eduai\r\nDTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}\r\n");
+                sb.Append($"BEGIN:VEVENT\r\nUID:edu-{e.Href?.Split('/').Last()}-{userId}@eduai\r\nDTSTAMP:{DateTime.UtcNow:yyyyMMddTHHmmssZ}\r\n");
                 sb.Append($"DTSTART:{at:yyyyMMddTHHmmssZ}\r\nDTEND:{at:yyyyMMddTHHmmssZ}\r\nSUMMARY:{Esc(e.Title)}\r\nDESCRIPTION:{Esc(e.Course)}\r\n");
                 if (e.Href != null) sb.Append($"URL:{Request.Scheme}://{Request.Host}{e.Href}\r\n");
                 sb.Append("BEGIN:VALARM\r\nTRIGGER:-P1D\r\nACTION:DISPLAY\r\nDESCRIPTION:Deadline\r\nEND:VALARM\r\nEND:VEVENT\r\n");
             }
         }
         sb.Append("END:VCALENDAR\r\n");
-        return File(System.Text.Encoding.UTF8.GetBytes(sb.ToString()), "text/calendar", "eduai-deadlines.ics");
+        return sb.ToString();
     }
 
     public async Task<IActionResult> Quests()

@@ -16,7 +16,7 @@ namespace Game1.Controllers;
 /// Passwords are hashed with PasswordHasher (PBKDF2 + salt) and never stored in plain text.
 /// </summary>
 public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, LangService L, IAuthenticationSchemeProvider schemes,
-    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env) : Controller
+    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env, AuditLog audit) : Controller
 {
     [HttpGet]
     public IActionResult Login(string? returnUrl)
@@ -64,6 +64,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         await db.SaveChangesAsync();
 
         await SignInAsync(user, rememberMe: true);
+        await audit.LogAsync("auth", "login", "dev", user.Email, user.Id);
         return RedirectToDashboard(role);
     }
 
@@ -74,7 +75,11 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
 
         var email = model.Email.Trim().ToLowerInvariant();
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
-        if (user == null) return LoginFailed(model);
+        if (user == null)
+        {
+            await audit.LogAsync("auth", "login_failed", "unknown", email);
+            return LoginFailed(model);
+        }
 
         if (PasswordGuard.IsLocked(user))
         {
@@ -89,8 +94,10 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, model.Password);
         if (result == PasswordVerificationResult.Failed)
         {
-            PasswordGuard.Failed(user);
+            var locked = PasswordGuard.Failed(user);
             await db.SaveChangesAsync();
+            await audit.LogAsync("auth", "login_failed", null, user.Email, user.Id);
+            if (locked) await audit.LogAsync("security", "lockout", PasswordGuard.MinutesLeft(user).ToString(), user.Email, user.Id, alert: true);
             return LoginFailed(model);
         }
         PasswordGuard.Reset(user);
@@ -129,6 +136,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         await db.SaveChangesAsync();
 
         await SignInAsync(user, model.RememberMe);
+        await audit.LogAsync("auth", "login", "password", user.Email, user.Id);
 
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             return LocalRedirect(model.ReturnUrl);
@@ -138,10 +146,21 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
     [HttpGet]
     public IActionResult Register() => View(new RegisterViewModel());
 
+    private string RegistrationClosedText => L.T("Самостоятельная регистрация студентов закрыта. Аккаунт создаёт администратор.",
+        "Студенттердің өз бетімен тіркелуі жабық. Аккаунтты әкімші жасайды.",
+        "Student self-registration is closed. An administrator creates accounts.");
+
     [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
         if (model.Role is not ("student" or "teacher")) model.Role = "student";
+
+        // Admin → Settings → "Open registration" off: students can't sign themselves up (teachers still can, with approval).
+        if (model.Role == "student" && !PlatformSettings.Current.OpenRegistration)
+        {
+            ViewData["Error"] = RegistrationClosedText;
+            return View(ClearPasswords(model));
+        }
 
         if (!ModelState.IsValid)
         {
@@ -165,11 +184,13 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         user.FirstName = model.FirstName.Trim();
         user.LastName = model.LastName.Trim();
         user.Role = model.Role;
-        // Anyone could pick "teacher" — an administrator approves the account first (Admin → Users).
-        user.Status = model.Role == "teacher" ? "pending" : "active";
+        // Anyone could pick "teacher" — an administrator approves the account first (Admin → Users),
+        // unless "Teacher approval" is switched off in Admin → Settings.
+        user.Status = model.Role == "teacher" && PlatformSettings.Current.TeacherApproval ? "pending" : "active";
         user.PasswordHash = hasher.HashPassword(user, model.Password);
         PasswordGuard.Reset(user);
         await db.SaveChangesAsync();
+        await audit.LogAsync("auth", "registered", user.Role, user.Email, user.Id);
 
         await SendCodeAsync(user, EmailCode.Confirm);
         return RedirectToAction(nameof(ConfirmEmail), new { email });
@@ -313,6 +334,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         PasswordGuard.Reset(user);
         await db.SaveChangesAsync();
         await db.EmailCodes.Where(c => c.UserId == user.Id && c.Purpose == EmailCode.Reset).ExecuteDeleteAsync();
+        await audit.LogAsync("auth", "password_reset", null, user.Email, user.Id);
         TempData["Success"] = L.T("Пароль изменён. Войдите с новым паролем.", "Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.", "Password changed. Sign in with your new password.");
         return RedirectToAction(nameof(Login));
     }
@@ -384,10 +406,25 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
 
         // 2) An account with this email already exists → owner must confirm with their password
         //    (prevents taking over an account just by having a provider identity with the same email).
+        // A student account an admin imported (no password yet, address not confirmed): Google has just proven
+        // the address (email_verified), which is exactly what the invitation email would have done → link it and sign in.
+        // Only Google with a verified address, and only students: Microsoft personal / multi-tenant accounts may carry
+        // an unverified email, and teacher / admin invitations must go through the emailed link.
+        var invited = ext.Provider == "Google" && ext.EmailVerified
+            ? await db.Users.SingleOrDefaultAsync(u => u.Email == ext.Email && u.PasswordHash == "" && !u.EmailConfirmed && u.Role == "student")
+            : null;
+        if (invited != null)
+        {
+            invited.EmailConfirmed = true;
+            db.ExternalLogins.Add(new ExternalLogin { Provider = ext.Provider, ProviderKey = ext.Key, UserId = invited.Id });
+            await db.SaveChangesAsync();
+            return await FinishExternalAsync(invited, returnUrl);
+        }
         if (await db.Users.AnyAsync(u => u.Email == ext.Email))
             return View("LinkAccount", new LinkAccountViewModel { Provider = ext.Provider, Email = ext.Email, ReturnUrl = returnUrl });
 
-        // 3) New person → create a student account without a local password.
+        // 3) New person → create a student account without a local password (only while registration is open).
+        if (!PlatformSettings.Current.OpenRegistration) return ExternalFailed(RegistrationClosedText);
         var user = new User
         {
             FirstName = ext.FirstName,
@@ -432,7 +469,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         return await FinishExternalAsync(user, model.ReturnUrl);
     }
 
-    private record ExternalIdentity(string Provider, string Key, string? Email, string FirstName, string LastName);
+    private record ExternalIdentity(string Provider, string Key, string? Email, string FirstName, string LastName, bool EmailVerified = false);
 
     private async Task<ExternalIdentity?> ReadExternalAsync()
     {
@@ -445,11 +482,13 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         var full = p.FindFirstValue(ClaimTypes.Name) ?? "";
         var first = p.FindFirstValue(ClaimTypes.GivenName) ?? full.Split(' ').FirstOrDefault() ?? "";
         var last = p.FindFirstValue(ClaimTypes.Surname) ?? string.Join(' ', full.Split(' ').Skip(1));
-        return new ExternalIdentity(id.Issuer, id.Value, p.FindFirstValue(ClaimTypes.Email)?.Trim().ToLowerInvariant(), first, last);
+        var verified = string.Equals(p.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
+        return new ExternalIdentity(id.Issuer, id.Value, p.FindFirstValue(ClaimTypes.Email)?.Trim().ToLowerInvariant(), first, last, verified);
     }
 
     private async Task<IActionResult> FinishExternalAsync(User user, string? returnUrl)
     {
+        var provider = (await HttpContext.AuthenticateAsync(AuthSchemes.External)).Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Issuer;
         await HttpContext.SignOutAsync(AuthSchemes.External);
         if (user.Status != "active")
         {
@@ -459,6 +498,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await SignInAsync(user, rememberMe: true);
+        await audit.LogAsync("auth", "login", provider ?? "external", user.Email, user.Id);
 
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
         return RedirectToDashboard(user.Role);

@@ -11,6 +11,7 @@
     };
     var groups = Model.Select(s => s.Group).Where(g => !string.IsNullOrWhiteSpace(g) && g != "—").Distinct().OrderBy(g => g).ToList();
     var avgProgress = Model.Count == 0 ? 0 : (int)Math.Round(Model.Average(s => (double)s.Progress));
+    var myCourses = ViewData["MyCourses"] as List<(int Id, string Title)> ?? [];
 }
 
 <div class="page-head">
@@ -89,7 +90,7 @@ else
                         <td data-label="@L.T("Статус", "Мәртебе", "Status")"><span class="badge badge-dot @st.cls">@st.label</span></td>
                         <td class="text-right">
                             <div class="flex gap-1 justify-end">
-                                <button class="icon-btn" title="@L.T("Написать", "Жазу", "Message")" data-toast="@L.T("Сообщение отправлено", "Хабарлама жіберілді", "Message sent")" data-toast-icon="send">@Html.Icon("message-square")</button>
+                                <button class="icon-btn" type="button" title="@L.T("Написать", "Жазу", "Message")" data-modal-open="#msgModal" data-msg-id="@s.Id" data-msg-name="@s.Name">@Html.Icon("send")</button>
                                 <a class="icon-btn" title="@L.T("Профиль", "Профиль", "Profile")" href="/Profile">@Html.Icon("chevron-right")</a>
                             </div>
                         </td>
@@ -106,14 +107,41 @@ else
 }
 
 <div class="modal-backdrop" id="inviteModal">
-    <div class="modal">
-        <div class="flex items-center justify-between mb-4"><h2>@L.T("Пригласить студентов", "Студенттерді шақыру", "Invite students")</h2><button class="icon-btn" data-modal-close aria-label="Close">@Html.Icon("x")</button></div>
-        <div class="col gap-4">
-            <div class="field"><label class="label">Email</label><textarea class="textarea" placeholder="student1@edu.ai, student2@edu.ai"></textarea><span class="hint">@L.T("Несколько адресов через запятую", "Бірнеше мекенжай үтір арқылы", "Separate multiple addresses with commas")</span></div>
-            <div class="field"><label class="label">@L.T("Курс", "Курс", "Course")</label><select class="select"><option>PHP &amp; Laravel</option><option>@L.T("Laravel: продвинутый уровень", "Laravel: жоғары деңгей", "Advanced Laravel")</option></select></div>
-            <div class="flex gap-3 justify-end mt-2"><button class="btn btn-ghost" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" data-modal-close data-toast="@L.T("Приглашения отправлены", "Шақырулар жіберілді", "Invitations sent")" data-toast-icon="send">@L.T("Отправить", "Жіберу", "Send")</button></div>
-        </div>
-    </div>
+    <form class="modal" method="post" asp-action="Invite">
+        <div class="flex items-center justify-between mb-4"><h2>@L.T("Пригласить студентов", "Студенттерді шақыру", "Invite students")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        @if (myCourses.Count == 0)
+        {
+            <p class="text-sm muted">@L.T("Пригласить можно на опубликованный курс — опубликуйте курс в студии.", "Жарияланған курсқа ғана шақыруға болады — курсты студияда жариялаңыз.", "You can invite to a published course — publish one in the studio first.")</p>
+            <div class="flex justify-end mt-4"><a class="btn btn-primary" href="/Teacher/Courses">@L.T("К курсам", "Курстарға", "My courses")</a></div>
+        }
+        else
+        {
+            <div class="col gap-4">
+                <div class="field"><label class="label" for="invEmails">Email</label><textarea class="textarea" id="invEmails" name="emails" required placeholder="student1@edu.kz, student2@edu.kz"></textarea><span class="hint">@L.T("До 50 адресов через запятую или с новой строки", "Үтір арқылы немесе жаңа жолдан 50 мекенжайға дейін", "Up to 50 addresses, separated by commas or new lines")</span></div>
+                <div class="field"><label class="label" for="invCourse">@L.T("Курс", "Курс", "Course")</label><select class="select" id="invCourse" name="courseId">@foreach (var c in myCourses) { <option value="@c.Id">@c.Title</option> }</select></div>
+                <div class="field"><label class="label" for="invText">@L.T("Сообщение (необязательно)", "Хабарлама (міндетті емес)", "Message (optional)")</label><textarea class="textarea" id="invText" name="text" maxlength="500" rows="2"></textarea></div>
+                <p class="text-xs subtle">@L.T("Зарегистрированные студенты получат уведомление на платформе, остальные — письмо со ссылкой на регистрацию.", "Тіркелген студенттер платформада хабарлама алады, қалғандары — тіркелу сілтемесі бар хат.", "Registered students get an in-app notification; others get an email with a sign-up link.")</p>
+                <div class="flex gap-3 justify-end mt-2"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+            </div>
+        }
+    </form>
 </div>
+
+<div class="modal-backdrop" id="msgModal">
+    <form class="modal" method="post" asp-action="Message" data-msg-form>
+        <input type="hidden" name="id" data-msg-input />
+        <div class="flex items-center justify-between mb-4"><h2>@L.T("Сообщение студенту", "Студентке хабарлама", "Message a student")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        <p class="text-sm muted mb-3"><b data-msg-to></b> · @L.T("придёт уведомлением на платформе и письмом", "платформада хабарламамен және хатпен келеді", "arrives as an in-app notification and an email")</p>
+        <textarea class="textarea" name="text" rows="5" maxlength="1000" required placeholder="@L.T("Например: не забудьте сдать лабораторную до пятницы", "Мысалы: зертханалық жұмысты жұмаға дейін тапсыруды ұмытпаңыз", "e.g. Don't forget to hand in the lab by Friday")"></textarea>
+        <div class="flex gap-3 justify-end mt-4"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+    </form>
+</div>
+<script>
+document.addEventListener("click", e => {
+    const b = e.target.closest("[data-msg-id]"); if (!b) return;
+    document.querySelector("[data-msg-input]").value = b.dataset.msgId;
+    document.querySelector("[data-msg-to]").textContent = b.dataset.msgName;
+});
+</script>
 
 <partial name="_ExportModal" />

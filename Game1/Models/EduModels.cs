@@ -76,7 +76,6 @@ public record XpEvent(string Title, string Source, int Amount, string Date, stri
 /// <param name="IdleDays">Days since the student last studied; -1 when unknown.</param>
 public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive, int IdleDays = -1);
 
-public record ReportItem(string Key, string Icon, string Title, string Description, string Updated, string[] Formats);
 
 public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true);
 
@@ -86,7 +85,6 @@ public record Notification(string Icon, string Title, string Time, bool Unread, 
 public record FeedItem(string Category, string Icon, string Label, string Title, string Text, string Time, bool Unread,
     string Day, string? Action = null, string? Href = null, int Xp = 0, int Id = 0);
 
-public record ChatMessage(string Author, string Text, string Time); // "ai" | "user"
 
 public record TopicScore(string Topic, int Score);
 

@@ -27,7 +27,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 
@@ -67,6 +67,13 @@ builder.Services.AddScoped<AssignmentStore>();
 builder.Services.AddScoped<GameCatalog>();
 // Game rounds, server-side game XP and game statistics (Services/GameService).
 builder.Services.AddScoped<GameService>();
+
+// Admin audit log (Admin → Audit). Platform settings live in the static PlatformSettings, loaded below.
+builder.Services.AddScoped<AuditLog>();
+// Secret links for calendar subscriptions (Student → Calendar → Subscribe).
+builder.Services.AddSingleton<CalendarFeedTokens>();
+// Teacher reports and exports (Teacher → Reports).
+builder.Services.AddScoped<ReportBuilder>();
 
 // SQL Server: users / accounts.
 builder.Services.AddDbContext<AppDbContext>(o =>
@@ -109,14 +116,16 @@ auth.AddCookie(o =>
         o.SlidingExpiration = true;
 
         // On every request re-check the account in the database:
-        // a blocked / deleted user, or one whose role was changed, is signed out immediately.
+        // a blocked / deleted user, one whose role was changed, or whose sessions an admin ended, is signed out immediately.
         o.Events.OnValidatePrincipal = async ctx =>
         {
             var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
             var id = ctx.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var role = ctx.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+            // Cookies issued before the claim existed count as version 0.
+            var version = int.TryParse(ctx.Principal?.FindFirst(UserSession.SessionClaim)?.Value, out var v) ? v : 0;
             var user = int.TryParse(id, out var uid) ? await db.Users.FindAsync(uid) : null;
-            if (user == null || user.Status != "active" || user.Role != role)
+            if (user == null || user.Status != "active" || user.Role != role || user.SessionVersion != version)
             {
                 ctx.RejectPrincipal();
                 await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -138,6 +147,8 @@ if (builder.Configuration["Authentication:Google:ClientId"] is { Length: > 0 } g
         o.SignInScheme = AuthSchemes.External;
         o.ClientId = googleId;
         o.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
+        // Google says whether it verified the address; invited accounts are linked only when it did (AccountController).
+        o.ClaimActions.MapJsonKey("email_verified", "email_verified");
         UseHttpFriendlyCorrelationCookie(o);
     });
 if (builder.Configuration["Authentication:Microsoft:ClientId"] is { Length: > 0 } msId)
@@ -164,6 +175,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+    PlatformSettings.Load(db);   // admin settings → memory
     CourseSeed.Run(db);   // demo catalog on an empty database
     TestSeed.Run(db);     // quizzes and assignments for the demo test / assignment lessons
     DeckSeed.Run(db);     // flashcard decks for the demo courses

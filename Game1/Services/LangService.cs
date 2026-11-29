@@ -1,8 +1,9 @@
 namespace Game1.Services;
 
 /// <summary>
-/// Current UI language. Supported: ru (default), kk, en.
-/// The language is selected in the UI (language switcher) and stored in the "edu_lang" cookie.
+/// Current UI language. Supported: ru, kk, en.
+/// The language is selected in the UI (language switcher) and stored in the "edu_lang" cookie;
+/// without the cookie the default from Admin → Settings is used.
 /// </summary>
 public class LangService(IHttpContextAccessor http)
 {
@@ -14,7 +15,8 @@ public class LangService(IHttpContextAccessor http)
     {
         "kk" => "kk",
         "en" => "en",
-        _ => "ru"
+        "ru" => "ru",
+        _ => PlatformSettings.Current.DefaultLanguage is "kk" or "en" ? PlatformSettings.Current.DefaultLanguage : "ru"
     };
 
     /// <summary>Short label shown in the switcher: KZ / RU / EN.</summary>

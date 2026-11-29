@@ -23,6 +23,7 @@
     var leaders = ViewData["Leaders"] as List<GameService.Leader> ?? [];
     var kodlToday = ViewData["KodlToday"] as Game1.Models.GameSession;
     var myId = ViewData["MyId"] as int? ?? 0;
+    var waiting = ViewData["Waiting"] as HashSet<string> ?? [];
     var plays = stats.Values.Sum(x => x.Plays);
     var badges = new Dictionary<string, bool>
     {
@@ -135,7 +136,16 @@
                     }
                     else
                     {
-                        <button class="btn btn-outline btn-sm" type="button" data-toast="@L.T("Сообщим, когда игра выйдет!", "Ойын шыққанда хабарлаймыз!", "We'll let you know when it's out!")" data-toast-icon="bell">@Html.Icon("bell", "icon-sm") @L.T("Жду", "Күтемін", "Notify me")</button>
+                        <form method="post" asp-action="Notify" asp-route-id="@g.Id">
+                            @if (waiting.Contains(g.Id))
+                            {
+                                <button class="btn btn-secondary btn-sm" type="submit" title="@L.T("Нажмите, чтобы отменить", "Болдырмау үшін басыңыз", "Click to cancel")">@Html.Icon("bell-ring", "icon-sm") @L.T("Ждём выхода", "Шығуын күтеміз", "Waiting")</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("bell", "icon-sm") @L.T("Сообщить о выходе", "Шыққанда хабарлау", "Notify me")</button>
+                            }
+                        </form>
                     }
                 </div>
             </div>

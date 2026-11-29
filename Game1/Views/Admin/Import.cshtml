@@ -67,7 +67,19 @@
         </section>
 
         <section class="card card-lg" data-import-done hidden>
-            <partial name="_EmptyState" model='new EmptyState("users", L.T("Импорт завершён", "Импорт аяқталды", "Import complete"), L.T("Пользователи появятся в списке, когда импорт подключится к базе. Приглашения уйдут на их email.", "Импорт базаға қосылғанда пайдаланушылар тізімде пайда болады.", "Users will appear in the list once import is connected to the database. Invitations go to their email."), ActionText: L.T("К пользователям", "Пайдаланушыларға", "Go to users"), ActionHref: "/Admin/Users", Mood: "is-cheer")' />
+            @Html.AntiForgeryToken()
+            <div class="col items-center text-center gap-3" style="padding:12px 0">
+                <span class="ibox ibox-lg ibox-success">@Html.Icon("users")</span>
+                <h2 data-done-title>@L.T("Импорт завершён", "Импорт аяқталды", "Import complete")</h2>
+                <p class="text-sm muted" data-done-text style="max-width:460px"></p>
+                <div class="flex gap-2 wrap justify-center mt-2">
+                    <a class="btn btn-primary" href="/Admin/Users">@Html.Icon("users", "icon-sm") @L.T("К пользователям", "Пайдаланушыларға", "Go to users")</a>
+                    <button class="btn btn-ghost" type="button" data-csv-reset>@L.T("Загрузить ещё", "Тағы жүктеу", "Import more")</button>
+                </div>
+            </div>
+            <div class="table-wrap mt-4" data-done-skipped hidden>
+                <table class="table"><thead><tr><th>Email</th><th>@L.T("Почему пропущен", "Неге өткізілді", "Why skipped")</th></tr></thead><tbody data-done-skipped-body></tbody></table>
+            </div>
         </section>
     </div>
 
@@ -99,6 +111,10 @@
         badRole = L.T("Роль не распознана — будет student", "Рөл танылмады — student болады", "Unknown role — will be student"),
         noGroup = L.T("Нет группы", "Тобы жоқ", "No group"),
         ext = L.T("Домен не университетский", "Университет домені емес", "Non-university domain"),
+        done = L.T("Создано аккаунтов: {0}. Приглашений отправлено: {1}.", "Жасалған аккаунттар: {0}. Жіберілген шақырулар: {1}.", "Accounts created: {0}. Invitations sent: {1}."),
+        noMail = L.T("Почта (SMTP) не настроена — письма записаны в лог сервера. Пользователи могут войти через «Забыли пароль» или Google / Microsoft.", "Пошта (SMTP) бапталмаған — хаттар сервер логына жазылды. Пайдаланушылар «Құпиясөзді ұмыттыңыз ба» немесе Google / Microsoft арқылы кіре алады.", "Email (SMTP) is not set up — the letters went to the server log. Users can sign in via “Forgot password” or Google / Microsoft."),
+        skippedN = L.T("Пропущено: {0}.", "Өткізілді: {0}.", "Skipped: {0}."),
+        failed = L.T("Не удалось импортировать — попробуйте ещё раз.", "Импорттау сәтсіз — қайталап көріңіз.", "Import failed — please try again."),
     }));
     const sample = "first_name,last_name,email,role,group\nАкерке,Нургали,a.nurgali@edu.kz,student,IT-2101\nДанияр,Сериков,d.serikov@edu.kz,student,IT-2102\nАлина,Ким,a.kim@edu.kz,student,IT-2101\nБауыржан,Тохтаров,b.tokhtarov@edu.uni.kzz,student,IT-2101\n,Ахметов,d.akhmetov@edu.kz,student,IT-2102\nМадина,Омарова,madina@gmail.com,teacher,\nСабина,Ким,a.kim@edu.kz,student,IT-2103\nТимур,Ибраев,timur.i@edu.kz,stud,IT-2101\nАйгерим,Нурланова,a.nurlanova@edu.kz,teacher,\nНурай,Абенова,n.abenova@edu.kz,student,\n";
     const $ = s => document.querySelector(s);
@@ -154,9 +170,28 @@
         const b = e.target.closest("[data-show]"); if (!b) return;
         document.querySelectorAll("[data-csv-body] tr").forEach(tr => tr.hidden = b.dataset.show === "issue" && tr.dataset.level === "ok");
     });
-    $("[data-csv-import]").addEventListener("click", () => {
-        $("[data-import-preview]").hidden = true; $("[data-import-done]").hidden = false; step(3);
-        window.eduCelebrate?.({ xp: 0 });
+    $("[data-csv-import]").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget;
+        const good = rows.filter(r => r.level !== "err").map(r => ({ first: r.first, last: r.last, email: r.email, role: r.role, group: r.group }));
+        if (!good.length) return;
+        btn.disabled = true;
+        try {
+            const res = await fetch("/Admin/ImportUsers", { method: "POST", headers: { "Content-Type": "application/json",
+                RequestVerificationToken: document.querySelector("input[name=__RequestVerificationToken]").value }, body: JSON.stringify(good) });
+            if (!res.ok) throw new Error(res.status);
+            const r = await res.json();
+            const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+            let text = T.done.replace("{0}", r.created).replace("{1}", r.emailed);
+            if (r.skipped.length) text += " " + T.skippedN.replace("{0}", r.skipped.length);
+            if (!r.mailOn) text += " " + T.noMail;
+            $("[data-done-text]").textContent = text;
+            $("[data-done-skipped]").hidden = !r.skipped.length;
+            $("[data-done-skipped-body]").innerHTML = r.skipped.map(x => `<tr><td class="import-email">${esc(x.email || "—")}</td><td>${esc(x.reason)}</td></tr>`).join("");
+            $("[data-import-preview]").hidden = true; $("[data-import-done]").hidden = false; step(3);
+            if (r.created) window.eduCelebrate?.({ xp: 0 });
+        } catch {
+            window.eduToast ? window.eduToast(T.failed) : alert(T.failed);
+        } finally { btn.disabled = false; }
     });
 })();
 </script>

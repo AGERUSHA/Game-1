@@ -35,7 +35,10 @@
         <a class="@A("progress")" aria-current="@Cur("progress")" href="/Student/Progress">@Html.Icon("trending-up") @L.T("Прогресс", "Прогресс", "Progress")</a>
         <a class="@A("xp")" aria-current="@Cur("xp")" href="/Student/Xp">@Html.Icon("zap") @L.T("XP и уровни", "XP және деңгейлер", "XP & Levels")</a>
         <a class="@A("quests")" aria-current="@Cur("quests")" href="/Student/Quests">@Html.Icon("gift") @L.T("Квесты и магазин", "Квесттер және дүкен", "Quests & shop") <span class="nav-badge soft">1/3</span></a>
-        <a class="@A("league")" aria-current="@Cur("league")" href="/Student/League">@Html.Icon("swords") @L.T("Лига недели", "Апта лигасы", "Weekly league") @if (leagueRank is int lr) { <span class="nav-badge soft">#@lr</span> }</a>
+        @if (PlatformSettings.Current.ShowLeague)
+        {
+            <a class="@A("league")" aria-current="@Cur("league")" href="/Student/League">@Html.Icon("swords") @L.T("Лига недели", "Апта лигасы", "Weekly league") @if (leagueRank is int lr) { <span class="nav-badge soft">#@lr</span> }</a>
+        }
         <a class="@A("achievements")" aria-current="@Cur("achievements")" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
         }
 

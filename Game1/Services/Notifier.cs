@@ -88,6 +88,13 @@ public static class NotificationTexts
                     ? L.T($"Курс «{S("title")}» опубликован", $"«{S("title")}» курсы жарияланды", $"Course “{S("title")}” is published")
                     : L.T($"Курс «{S("title")}» отклонён", $"«{S("title")}» курсы қабылданбады", $"Course “{S("title")}” was rejected"),
                 S("reason"), L.T("Открыть", "Ашу", "Open")),
+            "game_released" => new("system", "gamepad-2", "success", L.T("Игровая зона", "Ойын аймағы", "Game zone"),
+                L.T($"Игра «{S("title")}» вышла!", $"«{S("title")}» ойыны шықты!", $"“{S("title")}” is out!"),
+                L.T("Вы просили сообщить — можно играть.", "Хабарлауды сұрадыңыз — ойнауға болады.", "You asked us to tell you — it's ready to play."),
+                L.T("Играть", "Ойнау", "Play")),
+            "course_invite" => new("system", "mail-plus", "primary", L.T("Приглашение", "Шақыру", "Invitation"),
+                L.T($"{S("from")} приглашает вас на курс «{S("course")}»", $"{S("from")} сізді «{S("course")}» курсына шақырады", $"{S("from")} invites you to “{S("course")}”"),
+                S("text"), L.T("Открыть курс", "Курсты ашу", "Open the course")),
             "league" => LeagueText(S("rank"), int.TryParse(S("tier"), out var t) ? t : 0, int.TryParse(S("after"), out var t2) ? t2 : 0, L),
             _ => new("system", "bell", "primary", L.T("Уведомление", "Хабарландыру", "Notification"), S("title"), S("text"), null),
         };

@@ -43,6 +43,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Game zone history (Models/GameEntities.cs)
     public DbSet<GameSession> GameSessions => Set<GameSession>();
     public DbSet<GameStat> GameStats => Set<GameStat>();
+    public DbSet<GameWaitlist> GameWaitlist => Set<GameWaitlist>();
+
+    // Admin: audit log and platform settings (Models/AdminEntities.cs)
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -109,5 +114,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<GameStat>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<GameStat>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
         b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
+
+        b.Entity<GameWaitlist>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GameWaitlist>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
+
+        b.Entity<AuditEvent>().HasIndex(x => x.CreatedAt);
+        b.Entity<AuditEvent>().HasIndex(x => new { x.Kind, x.CreatedAt });
     }
 }

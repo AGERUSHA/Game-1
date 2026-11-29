@@ -15,7 +15,7 @@ public class EmailSender(IConfiguration config, ILogger<EmailSender> log)
     public bool IsConfigured => !string.IsNullOrEmpty(config["Smtp:Host"]) && !string.IsNullOrEmpty(config["Smtp:Password"]);
 
     /// <param name="text">Plain-text copy of the message — mail without one is more likely to land in spam.</param>
-    public async Task SendAsync(string to, string subject, string html, string? text = null)
+    public async Task SendAsync(string to, string subject, string html, string? text = null, (string Name, byte[] Data, string Type)? attachment = null)
     {
         if (!IsConfigured)
         {
@@ -49,6 +49,7 @@ public class EmailSender(IConfiguration config, ILogger<EmailSender> log)
             message.Body = html;
             message.IsBodyHtml = true;
         }
+        if (attachment is { } a) message.Attachments.Add(new Attachment(new MemoryStream(a.Data), a.Name, a.Type));
         await client.SendMailAsync(message);
         log.LogInformation("Email \"{Subject}\" sent to {To}", subject, to);
     }

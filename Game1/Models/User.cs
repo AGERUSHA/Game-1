@@ -31,6 +31,9 @@ public class User
     public int FailedLogins { get; set; }
     public DateTime? LockoutEnd { get; set; }
 
+    /// <summary>Copied into the auth cookie; an admin raising it ("End sessions") signs the user out on every device.</summary>
+    public int SessionVersion { get; set; }
+
     /// <summary>Study group, e.g. IT-2101 (league, teacher's student list).</summary>
     [MaxLength(30)] public string? Group { get; set; }
 

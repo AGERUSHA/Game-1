@@ -972,6 +972,22 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                 u.Id, u.EmailConfirmed))
             .ToList();
 
+    /// <summary>Admin dashboard: students and teachers registered by the end of each of the last 6 months.</summary>
+    public override ChartSpec GetUserGrowth()
+    {
+        var now = DateTime.Now;
+        var months = Enumerable.Range(0, 6).Select(i => new DateTime(now.Year, now.Month, 1).AddMonths(i - 5)).ToList();
+        var users = db.Users.Where(u => u.Role == "student" || u.Role == "teacher").Select(u => new { u.Role, u.CreatedAt }).ToList();
+        int[] Upto(string role) => months.Select(m => users.Count(u => u.Role == role && u.CreatedAt.ToLocalTime() < m.AddMonths(1))).ToArray();
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(l.Current == "kk" ? "kk-KZ" : l.Current == "en" ? "en-US" : "ru-RU");
+        string Label(DateTime m) => culture.TextInfo.ToTitleCase(m.ToString("MMM", culture).TrimEnd('.'));
+        return new("bar", months.Select(Label).ToArray(),
+        [
+            new(T("Студенты", "Студенттер", "Students"), Upto("student")),
+            new(T("Преподаватели", "Оқытушылар", "Teachers"), Upto("teacher"), "teal"),
+        ]);
+    }
+
     public override ChartSpec GetRoleDistribution()
     {
         var counts = db.Users.GroupBy(u => u.Role).Select(g => new { g.Key, N = g.Count() }).ToDictionary(x => x.Key, x => x.N);

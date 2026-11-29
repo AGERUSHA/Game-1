@@ -419,17 +419,6 @@ public class MockEduDataService(LangService l) : IEduDataService
         new("sparkles", T("AI-разбор теста «SQL JOIN»", "«SQL JOIN» тестіне AI-талдау", "AI review of “SQL JOIN” quiz"), T("2 окт", "2 қаз", "Oct 2"), null, "primary"),
     ];
 
-    public List<ChatMessage> GetChat() =>
-    [
-        new("ai", T("Привет, Акерке! 👋 Я проанализировал ваши последние результаты. В тесте «SQL JOIN» вы набрали 58% — большинство ошибок связаны с LEFT JOIN и условием ON.",
-                    "Сәлем, Ақерке! 👋 Соңғы нәтижелеріңізді талдадым. «SQL JOIN» тестінде 58% жинадыңыз — қателердің көбі LEFT JOIN мен ON шартына қатысты.",
-                    "Hi Akerke! 👋 I analyzed your latest results. You scored 58% on the “SQL JOIN” quiz — most mistakes were about LEFT JOIN and the ON condition."), "10:24"),
-        new("user", T("Объясни, чем LEFT JOIN отличается от INNER JOIN?", "LEFT JOIN-нің INNER JOIN-нен айырмашылығын түсіндірші?", "Can you explain how LEFT JOIN differs from INNER JOIN?"), "10:25"),
-        new("ai", T("Конечно! Представьте две таблицы: студенты и курсы.\n• INNER JOIN вернёт только студентов, у которых есть курс.\n• LEFT JOIN вернёт всех студентов, а у тех, у кого курса нет, поля курса будут NULL.",
-                    "Әрине! Екі кестені елестетіңіз: студенттер және курстар.\n• INNER JOIN тек курсы бар студенттерді қайтарады.\n• LEFT JOIN барлық студентті қайтарады, курсы жоқтарда курс өрістері NULL болады.",
-                    "Sure! Imagine two tables: students and courses.\n• INNER JOIN returns only students who have a course.\n• LEFT JOIN returns every student; for those without a course, the course columns are NULL."), "10:25"),
-    ];
-
     public virtual List<TopicScore> GetTopicScores() =>
     [
         new("PHP Basics", 95), new(T("Функции", "Функциялар", "Functions"), 91), new("MVC", 84),
@@ -536,20 +525,6 @@ public class MockEduDataService(LangService l) : IEduDataService
         new(10, "Даурен Нуров", "dauren@edu.ai", "IT-2103", 2, 47, 68, 610, "active", T("Вчера", "Кеше", "Yesterday")),
     ];
 
-    public List<ReportItem> GetReports() =>
-    [
-        new("progress", "trending-up", T("Прогресс курса", "Курс прогресі", "Course progress"),
-            T("Прохождение уроков и модулей по каждому студенту.", "Әр студенттің сабақтар мен модульдерді өтуі.", "Lesson and module completion for each student."), T("Сегодня, 09:00", "Бүгін, 09:00", "Today, 09:00"), ["PDF", "XLSX"]),
-        new("tests", "clipboard-check", T("Результаты тестов", "Тест нәтижелері", "Test results"),
-            T("Баллы, попытки и сложные вопросы по всем тестам.", "Барлық тест бойынша балдар, әрекеттер және күрделі сұрақтар.", "Scores, attempts and hardest questions across all tests."), T("Вчера", "Кеше", "Yesterday"), ["PDF", "XLSX", "CSV"]),
-        new("activity", "activity", T("Активность студентов", "Студенттер белсенділігі", "Student activity"),
-            T("Время на платформе, входы и вовлечённость по дням.", "Платформадағы уақыт, кірулер және күндер бойынша белсенділік.", "Time on platform, sign-ins and engagement by day."), T("2 окт", "2 қаз", "Oct 2"), ["PDF", "CSV"]),
-        new("xp", "zap", T("XP и достижения", "XP және жетістіктер", "XP & achievements"),
-            T("Рейтинг студентов, начисление XP и полученные награды.", "Студенттер рейтингі, XP есептеу және алынған марапаттар.", "Student ranking, XP earned and unlocked badges."), T("1 окт", "1 қаз", "Oct 1"), ["PDF", "XLSX"]),
-        new("summary", "file-bar-chart", T("Сводный отчёт преподавателя", "Оқытушының жиынтық есебі", "Teacher summary report"),
-            T("Ключевые показатели по всем курсам за выбранный период.", "Таңдалған кезеңдегі барлық курс бойынша негізгі көрсеткіштер.", "Key metrics across all courses for the selected period."), T("30 сен", "30 қыр", "Sep 30"), ["PDF"]),
-    ];
-
     public virtual ChartSpec GetStudentActivity() => new("line", WeekDays,
     [
         new(T("Эта неделя", "Осы апта", "This week"), [142, 168, 155, 190, 176, 98, 84]),
@@ -587,7 +562,7 @@ public class MockEduDataService(LangService l) : IEduDataService
         new("Сабина Ким", "sabina.kim@edu.ai", "student", "active", "03.09.2026", T("Сейчас", "Қазір", "Now")),
     ];
 
-    public ChartSpec GetUserGrowth() => new("bar", Months,
+    public virtual ChartSpec GetUserGrowth() => new("bar", Months,
     [
         new(T("Студенты", "Студенттер", "Students"), [820, 940, 1010, 1260, 1840, 2130]),
         new(T("Преподаватели", "Оқытушылар", "Teachers"), [42, 45, 51, 58, 71, 78], "teal")

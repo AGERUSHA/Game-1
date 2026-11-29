@@ -12,7 +12,8 @@ namespace Game1.Controllers;
 /// round; a round is started and finished on the server, which stores it and computes its XP (Services/GameService).
 /// </summary>
 [Authorize(Roles = "student,admin")]
-public class GamesController(GameCatalog games, GameService service, StudyStore study, AiTutor ai, LangService L) : Controller
+public class GamesController(GameCatalog games, GameService service, StudyStore study, AiTutor ai, LangService L,
+    Game1.Data.AppDbContext db, Notifier notifier) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -23,7 +24,37 @@ public class GamesController(GameCatalog games, GameService service, StudyStore 
         ViewData["Leaders"] = await service.WeeklyLeadersAsync();
         ViewData["KodlToday"] = await service.TodayRoundAsync(MyId, "kodl", "daily");
         ViewData["MyId"] = MyId;
+        await NotifyReleasedAsync();
+        ViewData["Waiting"] = db.GameWaitlist.Where(w => w.UserId == MyId && w.NotifiedAt == null).Select(w => w.GameId).ToHashSet();
         return View(games.All());
+    }
+
+    /// <summary>"Let me know when it's out" on a coming-soon game — pressed again, it cancels.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Notify(string id)
+    {
+        if (games.Find(id) is not { Playable: false } game) return NotFound();
+        var row = db.GameWaitlist.FirstOrDefault(w => w.UserId == MyId && w.GameId == id);
+        if (row == null) db.GameWaitlist.Add(new Models.GameWaitlist { UserId = MyId, GameId = id });
+        else db.GameWaitlist.Remove(row);
+        await db.SaveChangesAsync();
+        TempData["Success"] = row == null
+            ? L.T($"Пришлём уведомление, как только «{game.Title}» выйдет.", $"«{game.Title}» шыққан бойда хабарлаймыз.", $"We'll notify you as soon as “{game.Title}” is out.")
+            : L.T("Уведомление отменено.", "Хабарландыру болдырылмады.", "Notification cancelled.");
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Games switched to playable since a student asked → one notification each (run on hub visits, cheap).</summary>
+    private async Task NotifyReleasedAsync()
+    {
+        var playable = games.All().Where(g => g.Playable).ToDictionary(g => g.Id);
+        var due = db.GameWaitlist.Where(w => w.NotifiedAt == null).ToList().Where(w => playable.ContainsKey(w.GameId)).ToList();
+        foreach (var w in due)
+        {
+            await notifier.NotifyAsync(w.UserId, "game_released", new { title = playable[w.GameId].Title }, $"/Games/Play/{w.GameId}", $"game:{w.GameId}");
+            w.NotifiedAt = DateTime.UtcNow;
+        }
+        if (due.Count > 0) await db.SaveChangesAsync();
     }
 
     [Route("/Games/Play/{id}")]
