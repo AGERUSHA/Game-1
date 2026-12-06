@@ -1,0 +1,55 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("move", L.T("Меняйте местами соседние кристаллы (тапом по двум или свайпом), чтобы собрать 3 в ряд.", "Көрші кристалдарды (екеуін басып не свайппен) ауыстырып, қатарына 3 жинаңыз.", "Swap neighbouring gems (tap two or swipe) to line up three.")),
+        ("sparkles", L.T("4 в ряд — полосатый кристалл (чистит строку или столбец), 5 — радужный (убирает весь цвет).", "4 қатар — жолақты кристалл (жолды не бағанды тазалайды), 5 — кемпірқосақ (бүкіл түсті жояды).", "4 in a row makes a striped gem (clears a row or column), 5 a rainbow gem (clears a whole color).")),
+        ("target", L.T("У каждого уровня своя цель и лимит ходов. Режим меняет число ходов: 🌱 +3, 🔥 −3.", "Әр деңгейдің өз мақсаты мен жүріс лимиті бар. Режим жүріс санын өзгертеді: 🌱 +3, 🔥 −3.", "Each level has a goal and a move limit. The mode changes the moves: 🌱 +3, 🔥 −3.")),
+        ("shield-check", L.T("Очки считает сервер по вашим ходам — пройденный уровень открывает следующий.", "Ұпайды сервер сіздің жүрістеріңіз бойынша есептейді — өткен деңгей келесісін ашады.", "The server scores your moves itself — a passed level unlocks the next one.")),
+    };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="m3-stage" data-game-stage hidden>
+    <div class="m3-map" data-m3-map hidden>
+        <h3 class="m3-map-title">@Html.Icon("gem") @L.T("Выберите уровень", "Деңгейді таңдаңыз", "Choose a level")</h3>
+        <div class="m3-levels" data-m3-levels></div>
+    </div>
+
+    <div class="m3-play" data-m3-play hidden>
+        <div class="m3-top">
+            <button type="button" class="btn btn-ghost btn-sm" data-m3-tomap>@Html.Icon("map", "icon-sm") @L.T("Уровни", "Деңгейлер", "Levels")</button>
+            <b class="m3-title" data-m3-title></b>
+            <div class="m3-moves"><small>@L.T("Ходы", "Жүріс", "Moves")</small><b data-m3-moves>0</b></div>
+        </div>
+        <div class="m3-goalbox">
+            <span class="m3-goal" data-m3-goal></span>
+            <div class="m3-goaltrack"><i data-m3-goalbar></i></div>
+            <span class="m3-goalnum" data-m3-goalnum></span>
+            <span class="m3-starline" data-m3-stars></span>
+        </div>
+        <div class="m3-board" data-m3-board role="grid" aria-label="@L.T("Игровое поле 8 на 8", "8×8 ойын алаңы", "8 by 8 board")"></div>
+        <div class="m3-bottom">
+            <button type="button" class="btn btn-secondary btn-sm" data-m3-hint>@Html.Icon("lightbulb", "icon-sm") @L.T("Подсказать ход", "Жүріс көрсету", "Show a move")</button>
+        </div>
+    </div>
+</section>
+
+<script>
+    window.M3_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        level = L.T("Уровень {n}", "{n}-деңгей", "Level {n}"),
+        gCollect = L.T("Собери {n}", "{n} жина", "Collect {n}"),
+        gScore = L.T("Набери {n} очков", "{n} ұпай жина", "Score {n} points"),
+        gIce = L.T("Разбей весь лёд", "Барлық мұзды сындыр", "Break all the ice"),
+        gSpecials = L.T("Создай {n} особых кристалла", "{n} ерекше кристалл жаса", "Make {n} special gems"),
+        levelDone = L.T("Уровень {n} пройден!", "{n}-деңгей өтті!", "Level {n} complete!"),
+        noMoves = L.T("Ходы закончились", "Жүріс бітті", "Out of moves"),
+        bonus = L.T("Бонус за оставшиеся ходы: +{n}", "Қалған жүрістер бонусы: +{n}", "Moves left bonus: +{n}"),
+        shuffle = L.T("Перемешиваем!", "Араластырамыз!", "Shuffling!"),
+        offline = L.T("Сервер не ответил — попробуйте ещё раз", "Сервер жауап бермеді — қайта көріңіз", "The server didn't answer — try again"),
+        score = L.T("Очки", "Ұпай", "Score"),
+        goal = L.T("Цель", "Мақсат", "Goal"),
+        movesUsed = L.T("Ходов", "Жүріс", "Moves"),
+        combo = L.T("Каскад", "Каскад", "Cascade"),
+    }));
+</script>

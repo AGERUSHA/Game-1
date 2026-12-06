@@ -19,7 +19,7 @@ public class TournamentsController(AppDbContext db, TournamentService tours, Par
     CourseLang courseLang, ContentText content, AuditLog audit, LangService L) : Controller
 {
     /// <summary>Duel games only: both work with 2 players.</summary>
-    public static readonly string[] DuelGames = ["buzz", "fake"];
+    public static readonly string[] DuelGames = ["buzz", "fake", "run", "memory"];
 
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsStaff => User.IsInRole("teacher") || User.IsInRole("admin");
@@ -29,8 +29,9 @@ public class TournamentsController(AppDbContext db, TournamentService tours, Par
         (IsStaff ? access.TaughtCourses(MyId) : db.Courses.Where(c => db.Enrollments.Any(e => e.UserId == MyId && e.CourseId == c.Id)))
         .Where(c => c.Status == "published" && db.Questions.Any(q => q.Test.CourseId == c.Id && q.Topic != ""));
 
+    /// <summary>Admins, the teacher who created the tournament and the owner of its course — not every section teacher.</summary>
     private async Task<bool> CanManageAsync(Tournament t) =>
-        User.IsInRole("admin") || (User.IsInRole("teacher") && await access.TaughtCourses(MyId).AnyAsync(c => c.Id == t.CourseId));
+        User.IsInRole("admin") || (User.IsInRole("teacher") && (t.CreatedById == MyId || await access.OwnedCourseAsync(t.CourseId) != null));
 
     public record IndexModel(List<Tournament> Items, Dictionary<int, string> Courses, Dictionary<int, string> Winners, HashSet<int> Mine,
         List<(int Id, string Title)> CreateCourses, List<(int Id, string Name)> Groups);

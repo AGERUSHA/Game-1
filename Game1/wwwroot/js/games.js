@@ -44,7 +44,7 @@
   const gameId = () => document.querySelector("[data-game]")?.dataset.game;
   const token = () => document.querySelector("input[name=__RequestVerificationToken]")?.value || "";
   const VERSION = "3d-1";
-  let round = null;   // Promise<sessionId | null> of the open round
+  let round = null;   // Promise<{ sessionId, … } | null> of the open round (match-3 also gets its level and seed)
 
   async function post(url, body, json = false) {
     const r = await fetch(url, {
@@ -55,11 +55,12 @@
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
   }
   /** Opens a round on the server (the server's clock times it). Called on Start, "Play again" and after every finish. */
-  function beginRound() {
+  function beginRound(extra) {
     const id = gameId(); if (!id) return;
-    const mode = $$("[data-opt-group] [data-opt].active").map(b => b.dataset.opt).join(",");
+    const mode = [...$$("[data-opt-group] [data-opt].active").map(b => b.dataset.opt), ...(extra ? [extra] : [])].join(",");
     const f = new FormData(); f.set("mode", mode);
-    round = post(`/Games/Start/${encodeURIComponent(id)}`, f).then(r => r.data?.sessionId ?? null).catch(() => null);
+    round = post(`/Games/Start/${encodeURIComponent(id)}`, f).then(r => r.data?.ok ? r.data : null).catch(() => null);
+    return round;
   }
   /** Old browser records → server, once (records and stars only, never XP). */
   function importOnce() {
@@ -324,11 +325,11 @@
     }
     const pending = round; round = null;
     const send = async () => {
-      const sessionId = await pending;
+      const sessionId = (await pending)?.sessionId;
       if (!sessionId) throw new Error("no round");
       const r = await post("/Games/Finish", {
         sessionId, score: Math.max(0, Math.round(o.score ?? 0)), stars, win: o.win !== false, perfect: !!o.perfect,
-        base: Math.max(0, Math.round(o.base || 0)), steps, clientVersion: VERSION,
+        base: Math.max(0, Math.round(o.base || 0)), steps, clientVersion: VERSION, moves: o.moves || null,
       }, true);
       if (!r.ok || !r.data?.ok) throw new Error(r.data?.error || "failed");
       return r.data;
@@ -495,7 +496,7 @@
 
   window.EduGames = {
     LANG, T, tr, esc, plain, rnd, shuffle, sample, seeded, pick, todayKey, dayNumber,
-    setBest, setStars, getStars, state: load, patch, sfx, hud, timer, owl, floatText, shake, highlight, beginRound,
+    setBest, setStars, getStars, state: load, patch, sfx, hud, timer, owl, floatText, shake, highlight, beginRound, round: () => round,
     finish, gameOver, hints, intro, toIntro, option, level, emit, onAgain: (fn) => { againFn = fn; }, ready3D, tutorial, get practice() { return practice; },
   };
 })();

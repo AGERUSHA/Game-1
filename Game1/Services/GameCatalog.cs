@@ -66,6 +66,9 @@ public class GameCatalog(LangService l)
         new("scramble", T("Собери слово", "Сөзді құра", "Unscramble"),
             T("Буквы термина перепутались. Прочитай определение и расставь их по местам.", "Термин әріптері араласып кетті. Анықтаманы оқып, орнына қой.", "The letters got mixed up. Read the definition and put them back in order."),
             "code", "shuffle", 3, 2, T("Термины курсов", "Курс терминдері", "Course terms"), T("Словарь разработчика", "Әзірлеуші сөздігі", "Dev vocabulary"), 80),
+        new("match3", T("Самоцветы кода", "Код асыл тастары", "Code gems"),
+            T("Меняй соседние кристаллы, собирай ряды по три и проходи 8 уровней с целями.", "Көрші кристалдарды ауыстыр, үштен қатар жина және мақсаты бар 8 деңгейден өт.", "Swap neighbouring gems, line up three and beat 8 levels with goals."),
+            "algo", "gem", 4, 2, T("Логика и планирование", "Логика және жоспарлау", "Logic & planning"), T("Планирование ходов", "Жүрістерді жоспарлау", "Planning moves"), 80),
     ];
 
     public GameInfo? Find(string id) => All().FirstOrDefault(g => g.Id == id);
@@ -107,6 +110,10 @@ public class GameCatalog(LangService l)
         "garden" => new(T("Вёрстка: flexbox и grid — выравнивание, порядок и сетки.", "Беттеу: flexbox пен grid — туралау, рет және торлар.", "Layout: flexbox and grid — alignment, order and grids."),
             5, [T("justify-content двигает по главной оси, align-items — по поперечной.", "justify-content негізгі ось бойымен, align-items — көлденең ось бойымен жылжытады.", "justify-content moves along the main axis, align-items across it."),
                 T("Меньше свойств — больше звёзд: ищите одно точное правило.", "Қасиет аз болса — жұлдыз көп: бір дәл ережені іздеңіз.", "Fewer declarations, more stars: look for the one exact rule.")]),
+        "match3" => new(T("Планирование: смотреть на ход вперёд, считать ресурсы (ходы) и строить комбинации ради цели.", "Жоспарлау: бір жүріс алға қарау, ресурсты (жүрістерді) санау және мақсат үшін комбинация құру.", "Planning: thinking a move ahead, counting a resource (moves) and building combos for a goal."),
+            null, [T("Ряд из 4 даёт полосатый кристалл — он очищает строку или столбец.", "4 қатар жолақты кристалл береді — ол жолды не бағанды тазалайды.", "A line of 4 makes a striped gem — it clears a row or a column."),
+                T("Ряд из 5 — радужный кристалл: поменяй его с любым, и исчезнет весь этот цвет.", "5 қатар — кемпірқосақ кристалы: оны кез келгенмен ауыстырсаң, сол түстің бәрі жоғалады.", "A line of 5 makes a rainbow gem: swap it with any gem to clear that whole color."),
+                T("Оставшиеся ходы превращаются в очки — заканчивайте уровень быстрее ради трёх звёзд.", "Қалған жүрістер ұпайға айналады — үш жұлдыз үшін деңгейді тезірек аяқтаңыз.", "Moves left turn into points — finish early for three stars.")]),
         _ => null,
     };
 

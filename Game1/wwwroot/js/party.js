@@ -60,7 +60,7 @@
     renderPlayers(); renderChat();
     $("#pVoiceBtn").hidden = WATCH || s.voiceOff === true;
     if (s.voiceOff) Voice.stop(T.voiceOff);
-    const html = s.status === "lobby" ? lobby() : s.phase === "final" || s.status === "finished" ? final() : ({ fake, buzz, traitor, taboo, spy, dark }[GAME] || (() => ""))();
+    const html = s.status === "lobby" ? lobby() : s.phase === "final" || s.status === "finished" ? final() : ({ fake, buzz, traitor, taboo, spy, dark, run, battle, memory }[GAME] || (() => ""))();
     stage.innerHTML = html;
     stage.classList.toggle("is-enter", phaseChanged && !reduce);
     stage.querySelectorAll("[data-draft]").forEach(i => { if (drafts[i.dataset.draft]) i.value = drafts[i.dataset.draft]; });
@@ -74,7 +74,7 @@
     $("#pPlayers").innerHTML = list.map(p => `
       <li class="pp ${p.connected ? "" : "is-off"} ${GAME === "dark" && S.game?.alive && S.status === "playing" && !p.isTeacher && !S.game.alive.includes(p.userId) ? "is-out" : ""} ${Voice.speaking.has(p.userId) ? "is-speaking" : ""}" data-uid="${p.userId}">
         <span class="avatar avatar-sm av-${p.userId % 6 + 1}">${esc(initials(p.name))}</span>
-        <span class="grow"><b>${esc(p.name)}</b>${p.userId === S.hostId ? ` <small class="subtle">· ${T.host}</small>` : ""}${GAME === "taboo" && S.status !== "lobby" ? ` <small class="badge">${p.team === 0 ? "A" : "Б"}</small>` : ""}${p.connected ? "" : ` <small class="subtle">· ${T.offline}</small>`}${p.voiceMuted ? ` <i data-lucide="mic-off" class="icon-sm"></i>` : ""}</span>
+        <span class="grow"><b>${esc(p.name)}</b>${p.userId === S.hostId ? ` <small class="subtle">· ${T.host}</small>` : ""}${(GAME === "taboo" || GAME === "battle") && S.status !== "lobby" ? ` <small class="badge">${p.team === 0 ? "A" : "Б"}</small>` : ""}${p.connected ? "" : ` <small class="subtle">· ${T.offline}</small>`}${p.voiceMuted ? ` <i data-lucide="mic-off" class="icon-sm"></i>` : ""}</span>
         <b class="tabular">${p.score}</b>
         ${p.userId !== ME && !WATCH ? `<details class="pp-menu"><summary aria-label="…"><i data-lucide="more-vertical" class="icon-sm"></i></summary><div class="menu-pop">
             ${Voice.on ? `<label class="text-xs">${T.volume}<input type="range" min="0" max="1" step="0.05" value="${Voice.volume(p.userId)}" data-vol="${p.userId}"></label>` : ""}
@@ -298,6 +298,59 @@
     return score + body + feed;
   }
 
+  // ---- Code Run: lanes on a track, my own question stream
+  function run() {
+    const g = S.game; if (!g) return "";
+    const lanes = [...g.lanes].sort((a, b) => b.pos - a.pos || a.userId - b.userId);
+    const track = `<div class="run-track" style="--n:${g.track}">${lanes.map(l => `
+      <div class="run-lane ${l.userId === ME ? "is-me" : ""} ${l.done ? "is-done" : ""}">
+        <span class="run-name">${esc(l.userId === ME ? T.runYou : nameOf(l.userId))}</span>
+        <div class="run-road"><i class="run-steps"></i><span class="run-car av-${l.userId % 6 + 1}" style="--p:${l.pos / g.track}">${l.done ? (["🥇", "🥈", "🥉"][l.place - 1] || "🏁") : esc(initials(nameOf(l.userId)))}</span><b class="run-flag">🏁</b></div>
+        <small class="tabular">${l.pos}/${g.track}</small>
+      </div>`).join("")}</div>`;
+    const mine = g.lanes.find(l => l.userId === ME);
+    if (WATCH || !mine) return track;
+    if (mine.done) return track + `<p class="pg-done">🏁 ${T.runDone} <b>${mine.place}</b></p>`;
+    const locked = g.lockedUntil && new Date(g.lockedUntil).getTime() > Date.now() + skew;
+    if (locked) setTimeout(() => S && render(S), new Date(g.lockedUntil).getTime() - (Date.now() + skew) + 50);
+    const flash = g.last == null ? "" : `<div class="run-flash ${g.last ? "ok" : "bad"}">${g.last ? T.runRight : T.runWrong}</div>`;
+    return track + (g.question ? `<div class="run-q ${locked ? "is-locked" : ""}" data-n="${g.question.n}">${flash}${question(g.question)}
+      <div class="pg-options">${g.question.options.map((o, i) => `<button type="button" class="pg-opt" data-answer="${i}" ${locked ? "disabled" : ""}><span>${esc(o)}</span></button>`).join("")}</div>
+      ${locked ? `<p class="run-pen">⏳ ${T.runPenalty}</p>` : `<p class="text-xs subtle">⚡ ${T.runFast} (${g.fastSec} ${T.sec})</p>`}</div>` : "");
+  }
+
+  // ---- Code Battle 3×3: two teams answer together
+  function battle() {
+    const g = S.game; if (!g?.question) return "";
+    const rev = S.phase === "reveal";
+    const me = S.players.find(p => p.userId === ME);
+    const team = t => S.players.filter(p => p.team === t && (!p.isTeacher)).map(p => `<span class="bt-mate ${g.answered.includes(p.userId) ? "is-in" : ""} ${rev && (g.picks || []).some(x => x.userId === p.userId && x.choice === g.correct) ? "is-ok" : ""}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join("");
+    const board = `<div class="bt-board">
+      <div class="bt-team a ${me?.team === 0 ? "is-mine" : ""}"><small>${T.teamA}</small><b class="tabular">${g.teamScore[0]}</b>${rev && g.lastGain?.[0] > 0 ? `<em>+${g.lastGain[0]}</em>` : ""}<div class="bt-mates">${team(0)}</div></div>
+      <span class="bt-vs">VS</span>
+      <div class="bt-team b ${me?.team === 1 ? "is-mine" : ""}"><small>${T.teamB}</small><b class="tabular">${g.teamScore[1]}</b>${rev && g.lastGain?.[1] > 0 ? `<em>+${g.lastGain[1]}</em>` : ""}<div class="bt-mates">${team(1)}</div></div></div>`;
+    const opts = `<div class="pg-options">${g.question.options.map((o, i) => {
+      const who = rev ? (g.picks || []).filter(x => x.choice === i).map(x => nameOf(x.userId)) : [];
+      return `<button type="button" class="pg-opt ${g.myAnswer === i ? "is-picked" : ""} ${rev && i === g.correct ? "is-right" : ""} ${rev && g.myAnswer === i && i !== g.correct ? "is-wrong" : ""}" data-answer="${i}" ${g.myAnswer != null || rev || WATCH ? "disabled" : ""}>
+        <span>${esc(o)}</span>${who.length ? `<small class="pg-meta">${who.map(esc).join(", ")}</small>` : ""}</button>`;
+    }).join("")}</div>`;
+    return board + head(`<span class="text-xs subtle">${T.answeredN}: ${g.answered.length}</span>`) + question(g.question) + opts
+      + (!rev && g.myAnswer != null ? `<p class="pg-done">✓ ${T.yourPick}</p>` : "")
+      + (rev && g.explanation ? `<p class="pg-expl"><b>${T.explanation}:</b> ${esc(g.explanation)}</p>` : "");
+  }
+
+  // ---- Memory duel
+  function memory() {
+    const g = S.game; if (!g) return "";
+    const [a, b] = g.duelists, mine = g.current === ME;
+    const side = id => { const p = S.players.find(x => x.userId === id); return p ? `<div class="md-side ${g.current === id && S.phase !== "final" ? "is-turn" : ""} ${id === ME ? "is-me" : ""}"><span class="avatar av-${id % 6 + 1}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b><b class="tabular">${p.score}</b></div>` : ""; };
+    const status = WATCH || !g.duelists.includes(ME) ? `${T.duelWait} <b>${esc(nameOf(g.current))}</b>` : mine ? `<b>${T.duelTurn}</b>` : `${T.duelWait} <b>${esc(nameOf(g.current))}</b>`;
+    return `<div class="md-top">${side(a)}<span class="md-left"><small>${T.pairsLeft}</small><b>${g.left}</b></span>${side(b)}</div>
+      <p class="md-status ${mine ? "is-mine" : ""}">${status}</p>
+      <div class="md-grid">${g.cards.map(c => `<button type="button" class="md-card ${c.up ? "up" : ""} ${c.done ? "done" : ""} ${c.done && c.by === ME ? "mine" : ""}" data-flip="${c.i}" ${!mine || c.up || S.phase !== "turn" || WATCH ? "disabled" : ""} style="--d:${c.i * 25}ms">
+        <span class="md-back">?</span><span class="md-face ${c.kind || ""}">${c.up ? `<small>${c.kind === "a" ? T.cardA : T.cardQ}</small>${esc(c.text)}` : ""}</span></button>`).join("")}</div>`;
+  }
+
   // ------------------------------------------------------------------ events
   stage.addEventListener("submit", async e => {
     const f = e.target.closest("[data-form]"); if (!f) return;
@@ -322,6 +375,7 @@
     else if (b.dataset.dkprot !== undefined) act("protect", { target: +b.dataset.dkprot });
     else if (b.dataset.dkcheck !== undefined) act("check", { target: +b.dataset.dkcheck });
     else if (b.dataset.dktests !== undefined) act("tests");
+    else if (b.dataset.flip !== undefined) act("flip", { index: +b.dataset.flip });
     else if (b.dataset.spyopen !== undefined) { const box = stage.querySelector("[data-spyguess]"); if (box) box.hidden = !box.hidden; }
   });
   // space bar = buzzer (projector mode)

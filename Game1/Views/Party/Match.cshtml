@@ -69,7 +69,7 @@
             <ol class="pg-podium" style="width:100%">
                 @foreach (var (r, i) in res.Select((r, i) => (r, i)))
                 {
-                    <li class="@(r.UserId == me ? "is-me" : "")" style="--i:@i"><span>@(r.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => r.Rank.ToString() })</span><b>@r.Name</b>@if (Model.GameId == "taboo") { <span class="badge">@(r.Team == 0 ? "A" : "Б")</span> }<b class="tabular">@r.Score</b></li>
+                    <li class="@(r.UserId == me ? "is-me" : "")" style="--i:@i"><span>@(r.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => r.Rank.ToString() })</span><b>@r.Name</b>@if (Model.GameId is "taboo" or "battle") { <span class="badge">@(r.Team == 0 ? "A" : "Б")</span> }<b class="tabular">@r.Score</b></li>
                 }
             </ol>
         </section>

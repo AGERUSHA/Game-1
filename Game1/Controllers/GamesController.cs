@@ -58,8 +58,16 @@ public class GamesController(GameCatalog games, GameService service, StudyStore 
 
     /// <summary>Opens a round; the server's clock measures it.</summary>
     [HttpPost("/Games/Start/{id}"), ValidateAntiForgeryToken, EnableRateLimiting("games")]
-    public async Task<IActionResult> Start(string id, string? mode) =>
-        await service.StartAsync(MyId, id, mode) is { } s ? Json(new { ok = true, sessionId = s.Id }) : NotFound(new { ok = false });
+    public async Task<IActionResult> Start(string id, string? mode)
+    {
+        if (await service.StartAsync(MyId, id, mode) is not { } s) return NotFound(new { ok = false });
+        if (Match3.ParseMode(s.Mode) is { } m3)   // match-3: the board is dealt by the server
+        {
+            var best = await service.Match3BestAsync(MyId);
+            return Json(new { ok = true, sessionId = s.Id, level = m3.Level, seed = m3.Seed, unlocked = Match3.Unlocked(best), best });
+        }
+        return Json(new { ok = true, sessionId = s.Id });
+    }
 
     /// <summary>Closes a round with what happened in it; replies with the XP the server granted.</summary>
     [HttpPost("/Games/Finish"), ValidateAntiForgeryToken, EnableRateLimiting("games")]

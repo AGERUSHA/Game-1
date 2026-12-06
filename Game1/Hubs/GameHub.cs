@@ -156,6 +156,7 @@ public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
             var info = PartyCatalog.Find(room.GameId)!;
             var count = room.Players.Count(x => x.Connected && (!x.IsTeacher || room.GameId == "buzz"));
             if (count < info.MinPlayers) return new { ok = false, error = "few", min = info.MinPlayers };
+            if (count > info.MaxPlayers) return new { ok = false, error = "many", max = info.MaxPlayers };
             if (room.GameId is "traitor" or "spy" && room.Questions.Select(q => q.Topic).Distinct().Count() < 2) return new { ok = false, error = "topics" };
             room.Players.RemoveAll(x => !x.Connected);
             room.Status = "playing";
@@ -275,7 +276,9 @@ public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
             if (type is "offer" or "answer" or "ice" or "hello") allowed &= !room.VoiceOff && !p.VoiceMuted && (to == 0 || room.Player(to) != null);
             if (room.GameId == "traitor" && room.Game?.Phase == "clue" && type == "hello") allowed = false;
             // knocked-out players of "Dark session" watch silently
-            if (room.Game is DarkGame dg && dg.RoleOf(p.UserId) != null && !dg.IsAlive(p.UserId) && type == "hello") allowed = false;
+            // every voice signal to or from a knocked-out player is blocked while the game goes on (only "bye" passes)
+            if (room.Game is DarkGame dg && !dg.Finished && type != "bye"
+                && ((dg.RoleOf(p.UserId) != null && !dg.IsAlive(p.UserId)) || (to != 0 && dg.RoleOf(to) != null && !dg.IsAlive(to)))) allowed = false;
         }
         if (!allowed) return;
         var msg = new { from = p.UserId, type, payload };

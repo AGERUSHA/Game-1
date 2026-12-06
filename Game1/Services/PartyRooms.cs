@@ -130,7 +130,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
                         db.Misconceptions.Add(new Misconception { CourseId = cid, Topic = topic, Text = text.Length > 500 ? text[..500] : text, Lang = room.Lang, Source = "game", Approved = false });
 
             // Glicko-2 (ranks by score; team games rank by team result)
-            var mode = room.GameId == "taboo" ? "team" : "party";
+            var mode = room.GameId is "taboo" or "battle" ? "team" : "party";
             var ranks = mode == "team" && teamWinner >= 0
                 ? players.ToDictionary(p => p.UserId, p => p.Team == teamWinner ? 1 : 2)
                 : Rank(players.Select(p => (p.UserId, p.Score)).ToList());

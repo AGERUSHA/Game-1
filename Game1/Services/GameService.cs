@@ -22,7 +22,7 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
     public static readonly TimeSpan MaxRound = TimeSpan.FromHours(3);
 
     public record Step(string? Q, string? Answer, string? Right, bool Ok, string? Explain, int Ms);
-    public record FinishInput(int SessionId, int Score, int Stars, bool Win, bool Perfect, int Base, List<Step>? Steps, string? ClientVersion);
+    public record FinishInput(int SessionId, int Score, int Stars, bool Win, bool Perfect, int Base, List<Step>? Steps, string? ClientVersion, List<int[]>? Moves = null);
     public record Line(string Label, int Value);
     public record FinishResult(bool Ok, string? Error, int Total, List<Line> Lines, bool Capped, int XpToday, int Cap, bool Record, int SessionId, string? Flag, int Cards = 0);
 
@@ -31,6 +31,15 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
     public async Task<GameSession?> StartAsync(int userId, string gameId, string? mode)
     {
         if (catalog.Find(gameId) == null) return null;
+        if (gameId == Match3.GameId)
+        {
+            // The level must be unlocked; the board's seed is dealt here and kept in the round, never taken from the client
+            var best = await Match3BestAsync(userId);
+            var unlocked = Match3.Unlocked(best);
+            var want = Match3.RequestedLevel(mode) ?? unlocked;
+            if (want < 1 || want > unlocked) want = unlocked;
+            mode = Match3.ModeString(GameXp.ModeOf(mode), want, (uint)Random.Shared.NextInt64(1, uint.MaxValue));
+        }
         var s = new GameSession
         {
             UserId = userId, GameId = gameId, Mode = Clip(mode, 30) ?? "",
@@ -66,7 +75,9 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
         s.ClientVersion = Clip(input.ClientVersion, 20) ?? "";
         s.DetailsJson = steps.Count > 0 ? JsonSerializer.Serialize(steps) : null;
 
-        var (baseXp, flag) = CheckBase(input.Base, game, duration, steps, now - s.StartedAt);
+        var (baseXp, flag) = s.GameId == Match3.GameId
+            ? Match3Round(s, input.Moves, game, duration, now - s.StartedAt)
+            : CheckBase(input.Base, game, duration, steps, now - s.StartedAt);
         if (flag == null && input.Win && steps.Count > 0 && correct == 0) (baseXp, flag) = (0, "inconsistent");   // a "win" with no right answer
         if (flag != null) { s.Win = false; s.Perfect = false; }
         s.Flag = flag;
@@ -122,6 +133,31 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
     /// never above the game's MaxXp, not more than the share of right answers allows, and not the full
     /// amount in a fraction of the game's normal length. Impossible values pay nothing and are flagged.
     /// </summary>
+    /// <summary>
+    /// Match-3: the server replays the moves from the seed it dealt and sets the score, stars and win itself —
+    /// whatever the client claims about them is ignored. An illegal move or an impossible pace pays nothing.
+    /// </summary>
+    private static (int Base, string? Flag) Match3Round(GameSession s, List<int[]>? moves, GameInfo game, int duration, TimeSpan open)
+    {
+        s.Score = 0; s.Stars = 0; s.Win = false; s.Perfect = false;
+        if (open > MaxRound) return (0, "expired");
+        if (Match3.ParseMode(s.Mode) is not { } m || Match3.Find(m.Level) is not { } level) return (0, "replay");
+        var rp = Match3.Play(level, m.Seed, GameXp.ModeOf(s.Mode), moves ?? []);
+        if (!rp.Valid) return (0, "replay");
+        if (duration < Math.Max(MinSeconds, rp.MovesUsed / 2)) return (0, "too-fast");   // no one makes two moves a second
+        s.Score = rp.Score; s.Stars = rp.Stars; s.Win = rp.Won; s.Perfect = rp.Stars == 3;
+        return (Match3.BaseXp(rp, game.MaxXp), null);
+    }
+
+    /// <summary>Best stars per won match-3 level of a user (from the server's own replays).</summary>
+    public async Task<Dictionary<int, int>> Match3BestAsync(int userId)
+    {
+        var rows = await db.GameSessions.Where(x => x.UserId == userId && x.GameId == Match3.GameId && x.Win && x.Flag == null && x.FinishedAt != null)
+            .Select(x => new { x.Mode, x.Stars }).ToListAsync();
+        return rows.Select(x => (L: Match3.ParseMode(x.Mode)?.Level ?? 0, x.Stars)).Where(x => x.L > 0)
+            .GroupBy(x => x.L).ToDictionary(g => g.Key, g => g.Max(x => x.Stars));
+    }
+
     private static (int Base, string? Flag) CheckBase(int reported, GameInfo game, int duration, List<Step> steps, TimeSpan open)
     {
         if (open > MaxRound) return (0, "expired");

@@ -15,7 +15,7 @@ namespace Game1.Controllers;
 /// </summary>
 [Authorize(Roles = "teacher,admin")]
 [Route("Teacher/Invites/{id:int}")]
-public class CourseManageController(AppDbContext db, AccessService access, InviteService invites, LangService L, AuditLog audit, ContentText content) : Controller
+public class CourseManageController(AppDbContext db, AccessService access, InviteService invites, LangService L, AuditLog audit, ContentText content, IConfiguration config) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -53,7 +53,11 @@ public class CourseManageController(AppDbContext db, AccessService access, Invit
     private Task<CourseSection?> SectionAsync(int courseId, int? sectionId) =>
         sectionId is int s ? db.CourseSections.FirstOrDefaultAsync(x => x.Id == s && x.CourseId == courseId) : Task.FromResult<CourseSection?>(null);
 
-    private string BaseUrl => $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+    /// <summary>
+    /// Links in invitation e-mails. A configured App:PublicBaseUrl wins: the Host header of a request can be forged,
+    /// and a forged host must never end up in a link mailed to students.
+    /// </summary>
+    private string BaseUrl => config["App:PublicBaseUrl"] is { Length: > 0 } u ? u.TrimEnd('/') : $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
     private async Task<string> MyNameAsync() => await db.Users.Where(u => u.Id == MyId).Select(u => (u.FirstName + " " + u.LastName).Trim()).FirstAsync();
 
     // ------------------------------------------------------------------ sections
