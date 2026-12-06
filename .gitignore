@@ -31,3 +31,6 @@ Game1/App_Data/
 
 # Browser automation logs and snapshots
 .playwright-mcp/
+
+# portable build (tools/make-portable.ps1)
+dist/
