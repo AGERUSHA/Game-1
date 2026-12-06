@@ -207,8 +207,8 @@ public class WhoAmIGame(PartyRoom room) : PartyGame(room)
         return new
         {
             round = round + 1, rounds = heroes.Count, hero,
-            // the hero never gets the word before the reveal; everyone else (and spectators) see it
-            word = inRange && (Phase == "reveal" || v?.UserId != hero) ? Word : null,
+            // before the reveal only seated players other than the hero see the word: a spectator view could be the hero in another tab
+            word = inRange && (Phase == "reveal" || (v != null && v.UserId != hero)) ? Word : null,
             questions = questions.Select((x, i) => new
             {
                 q = x.Q, i,

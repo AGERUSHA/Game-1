@@ -171,6 +171,7 @@ public class PartyRaceTests
         var heroId = View(g, null).GetProperty("hero").GetInt32();
         var hero = room.Player(heroId)!;
         Assert.Equal(JsonValueKind.Null, View(g, hero).GetProperty("word").ValueKind);
+        Assert.Equal(JsonValueKind.Null, View(g, null).GetProperty("word").ValueKind);   // the spectator view too
         var helper = room.Players.First(p => p.UserId != heroId);
         var word = View(g, helper).GetProperty("word").GetString()!;
 
