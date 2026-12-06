@@ -1,7 +1,19 @@
-@inject Game1.Data.AppDbContext Db
+@using Microsoft.Extensions.Diagnostics.HealthChecks
 @model IEduDataService
 @{
-    var dbOk = Db.Database.CanConnect();
+    var counts = (Game1.Controllers.AdminController.AdminCounts)ViewData["Counts"]!;
+    var (health, checkedAt) = ((HealthReport, DateTime))ViewData["Health"]!;
+    HealthReportEntry? E(string key) => health.Entries.TryGetValue(key, out var e) ? e : null;
+    bool Ok(string key) => E(key)?.Status == HealthStatus.Healthy;
+    var up = DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime;
+    var upText = up.TotalDays >= 1 ? L.T($"работает {(int)up.TotalDays} д {up.Hours} ч", $"{(int)up.TotalDays} күн {up.Hours} сағ жұмыс істейді", $"up {(int)up.TotalDays} d {up.Hours} h")
+        : L.T($"работает {up.Hours} ч {up.Minutes} мин", $"{up.Hours} сағ {up.Minutes} мин жұмыс істейді", $"up {up.Hours} h {up.Minutes} min");
+    var dbOk = Ok(SystemHealth.Database);
+    var disk = E(SystemHealth.Disk);
+    var diskText = disk?.Data.TryGetValue("freeBytes", out var fb) == true && disk.Value.Data.TryGetValue("totalBytes", out var tb)
+        ? L.T($"свободно {(long)fb / 1073741824.0:0.#} ГБ из {(long)tb / 1073741824.0:0} ГБ", $"{(long)tb / 1073741824.0:0} ГБ ішінен {(long)fb / 1073741824.0:0.#} ГБ бос", $"{(long)fb / 1073741824.0:0.#} GB free of {(long)tb / 1073741824.0:0} GB")
+        : L.T("нет данных", "дерек жоқ", "unknown");
+    var allOk = health.Status == HealthStatus.Healthy;
     ViewData["Title"] = L.T("Панель администратора", "Әкімші панелі", "Admin overview");
     ViewData["Nav"] = "a-dashboard";
     ViewData["Role"] = "admin";
@@ -23,16 +35,23 @@
 </div>
 
 <div class="grid cols-4 stagger">
-    @foreach (var (label, value, trend, icon) in new[] {
-        (L.T("Пользователи", "Пайдаланушылар", "Users"), "2 214", "+12%", "users"),
-        (L.T("Преподаватели", "Оқытушылар", "Teachers"), "78", "+7", "presentation"),
-        (L.T("Курсы", "Курстар", "Courses"), "124", "+9", "layers"),
-        (L.T("Активны сегодня", "Бүгін белсенді", "Active today"), "1 046", "+4%", "activity") })
+    @foreach (var (label, value, added, icon) in new[] {
+        (L.T("Пользователи", "Пайдаланушылар", "Users"), counts.Users, (int?)counts.UsersNew, "users"),
+        (L.T("Преподаватели", "Оқытушылар", "Teachers"), counts.Teachers, counts.TeachersNew, "presentation"),
+        (L.T("Курсы", "Курстар", "Courses"), counts.Courses, counts.CoursesNew, "layers"),
+        (L.T("Входили сегодня", "Бүгін кірді", "Signed in today"), counts.ActiveToday, (int?)null, "activity") })
     {
         <div class="card card-hover stat">
             <div class="stat-top"><span class="stat-label">@label</span><span class="ibox">@Html.Icon(icon)</span></div>
-            <div class="stat-value">@value</div>
-            <div class="flex items-center gap-2"><span class="trend trend-up">@Html.Icon("trending-up") @trend</span><span class="text-xs subtle">@L.T("за месяц", "айда", "this month")</span></div>
+            <div class="stat-value" data-count="@value">@UiHelpers.Num(value)</div>
+            @if (added is int a)
+            {
+                <div class="flex items-center gap-2"><span class="trend @(a > 0 ? "trend-up" : "")">@Html.Icon(a > 0 ? "trending-up" : "minus") +@a</span><span class="text-xs subtle">@L.T("за 30 дней", "30 күнде", "last 30 days")</span></div>
+            }
+            else
+            {
+                <div class="text-xs subtle">@L.T("по последнему входу", "соңғы кіру бойынша", "by last sign-in")</div>
+            }
         </div>
     }
 </div>
@@ -49,7 +68,7 @@
         <div class="card-head"><div class="card-title">@L.T("Роли", "Рөлдер", "Roles")</div><a class="card-link" href="/Admin/Roles">@L.T("Управлять", "Басқару", "Manage") @Html.Icon("arrow-right", "icon-sm")</a></div>
         <div class="donut-wrap">
             <canvas data-chart="@UiHelpers.ChartJson(roles)" aria-label="@L.T("Роли", "Рөлдер", "Roles")"></canvas>
-            <div class="donut-center"><div><b>2 214</b><small>@L.T("всего", "барлығы", "total")</small></div></div>
+            <div class="donut-center"><div><b>@UiHelpers.Num(counts.Users)</b><small>@L.T("всего", "барлығы", "total")</small></div></div>
         </div>
         <div class="col gap-2 mt-5">
             @{ var sw = new[] { "var(--chart-1)", "var(--primary-300)", "var(--primary-100)" }; }
@@ -78,12 +97,14 @@
         </div>
     </section>
     <div class="card">
-        <div class="card-head"><div class="card-title">@L.T("Состояние системы", "Жүйе күйі", "System status")</div>@if (dbOk) {<span class="badge badge-success badge-dot">@L.T("Работает", "Жұмыс істейді", "Operational")</span>} else {<span class="badge badge-error badge-dot">@L.T("Есть проблемы", "Ақаулар бар", "Issues")</span>}</div>
+        <div class="card-head"><div class="card-title">@L.T("Состояние системы", "Жүйе күйі", "System status")</div>@if (!dbOk) {<span class="badge badge-error badge-dot">@L.T("Есть проблемы", "Ақаулар бар", "Issues")</span>} else if (!allOk) {<span class="badge badge-warning badge-dot">@L.T("Нужна настройка", "Баптау керек", "Needs setup")</span>} else {<span class="badge badge-success badge-dot">@L.T("Работает", "Жұмыс істейді", "Operational")</span>}</div>
         @foreach (var (name, val, off) in new[] {
-            ("Web App", "99.98%", false),
+            (L.T("Веб-приложение", "Веб-қосымша", "Web app"), upText, false),
             (L.T("База данных", "Деректер қоры", "Database") + " (SQL Server)", dbOk ? L.T("подключена", "қосылған", "connected") : L.T("нет связи", "байланыс жоқ", "unreachable"), !dbOk),
-            ("AI Service", L.T("не подключён", "қосылмаған", "not connected"), true),
-            (L.T("Хранилище файлов", "Файл қоймасы", "File storage"), "38%", false) })
+            (L.T("ИИ-тьютор", "ЖИ-тьютор", "AI tutor"), Ok(SystemHealth.Ai) ? E(SystemHealth.Ai)!.Value.Description! : L.T("ключ не задан", "кілт берілмеген", "no API key"), !Ok(SystemHealth.Ai)),
+            (L.T("Почта (SMTP)", "Пошта (SMTP)", "Email (SMTP)"), Ok(SystemHealth.Smtp) ? L.T("настроена", "бапталған", "configured") : L.T("письма пишутся в лог", "хаттар логқа жазылады", "letters go to the log"), !Ok(SystemHealth.Smtp)),
+            (L.T("Диск сервера", "Сервер дискі", "Server disk"), diskText, !Ok(SystemHealth.Disk)),
+            (L.T("Папка загрузок", "Жүктеулер бумасы", "Uploads folder"), Ok(SystemHealth.Uploads) ? L.T("запись доступна", "жазуға болады", "writable") : L.T("нет доступа на запись", "жазуға рұқсат жоқ", "not writable"), !Ok(SystemHealth.Uploads)) })
         {
             <div class="sys-row">
                 <span class="pulse-dot" style="@(off ? "background:var(--text-3);box-shadow:0 0 0 4px var(--surface-3)" : "")"></span>
@@ -91,5 +112,9 @@
                 <span class="text-sm @(off ? "subtle" : "fw-600")">@val</span>
             </div>
         }
+        <div class="flex items-center justify-between mt-3 text-xs subtle">
+            <span>@L.T("Проверено", "Тексерілді", "Checked") @checkedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+            <a class="card-link" href="/health" target="_blank" rel="noopener">/health @Html.Icon("external-link", "icon-sm")</a>
+        </div>
     </div>
 </div>

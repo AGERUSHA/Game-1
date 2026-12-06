@@ -1,0 +1,98 @@
+@model List<CohortStats.Row>
+@{
+    ViewData["Title"] = L.T("Мои группы (куратор)", "Менің топтарым (куратор)", "My groups (curator)");
+    ViewData["Nav"] = "t-groups";
+    ViewData["Role"] = "teacher";
+    var groups = ViewData["Groups"] as List<StudyGroup> ?? [];
+    var group = ViewData["Group"] as int?;
+    var summary = ViewData["Summary"] as List<CohortStats.GroupRow> ?? [];
+}
+<div class="page-head">
+    <div><h1>@ViewData["Title"]</h1><p>@L.T("Успеваемость кураторских групп, ранние предупреждения и сообщения студентам.", "Кураторлық топтардың үлгерімі, ерте ескертулер және студенттерге хабарламалар.", "Performance of your curated groups, early warnings and messages to students.")</p></div>
+</div>
+@if (groups.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("user-round-check", L.T("Вы не куратор групп", "Сіз топтардың кураторы емессіз", "You don’t curate any group"), L.T("Деканат или администратор назначает куратора в разделе «Структура».", "Деканат немесе әкімші кураторды «Құрылым» бөлімінде тағайындайды.", "The dean’s office or an administrator assigns curators under “Structure”."))' />
+}
+else
+{
+    <div class="grid cols-3 mb-6 stagger">
+        @foreach (var g in summary)
+        {
+            <a class="card card-hover @(group == g.Id ? "is-active" : "")" href="/Curator?group=@g.Id" style="color:inherit">
+                <div class="flex items-center justify-between"><b>@g.Name</b>@if (g.AtRisk > 0) { <span class="badge badge-warning">@Html.Icon("alert-triangle", "icon-sm") @g.AtRisk</span> }</div>
+                <div class="text-xs subtle mb-2">@g.Students @L.T("студ.", "студ.", "students") · @L.T("активны", "белсенді", "active") @g.ActivePct%</div>
+                @Html.Progress(g.Progress, "progress-sm")
+                <div class="text-xs subtle mt-1">@L.T("прогресс", "прогресс", "progress") @g.Progress% · @L.T("ср. балл", "орт. балл", "avg") @(g.AvgScore?.ToString() ?? "—")</div>
+            </a>
+        }
+    </div>
+
+    <section class="card card-flush">
+        <div class="toolbar" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--border)">
+            <div class="input-group search">@Html.Icon("search")<input class="input input-sm" type="search" placeholder="@L.T("Поиск…", "Іздеу…", "Search…")" data-search-target="#curTable" /></div>
+            @if (group != null)
+            {
+                <a class="btn btn-ghost btn-sm" href="/Curator">@L.T("Все группы", "Барлық топтар", "All groups")</a>
+                <button class="btn btn-primary btn-sm ml-auto" data-modal-open="#groupMsg">@Html.Icon("megaphone", "icon-sm") @L.T("Написать группе", "Топқа жазу", "Message the group")</button>
+            }
+        </div>
+        @if (Model.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("users", L.T("В группах нет студентов", "Топтарда студенттер жоқ", "No students in the groups"), L.T("Студентов добавляет деканат или импорт.", "Студенттерді деканат немесе импорт қосады.", "The dean’s office or the import adds students."))' />
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table-stack" id="curTable">
+                    <thead><tr><th>@L.T("Студент", "Студент", "Student")</th><th>@L.T("Группа", "Топ", "Group")</th><th class="num">@L.T("Прогресс", "Прогресс", "Progress")</th><th class="num">@L.T("Ср. балл", "Орт. балл", "Avg")</th><th class="num">@L.T("Дней активности", "Белсенді күндер", "Active days")</th><th>@L.T("Предупреждения", "Ескертулер", "Warnings")</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.OrderByDescending(r => r.Risk).ThenBy(r => r.Name))
+                        {
+                            <tr>
+                                <td class="cell-main"><b>@r.Name</b><div class="text-xs subtle">@r.Email</div></td>
+                                <td data-label="@L.T("Группа", "Топ", "Group")">@r.Group</td>
+                                <td class="num" data-label="@L.T("Прогресс", "Прогресс", "Progress")">@r.Progress%</td>
+                                <td class="num" data-label="@L.T("Ср. балл", "Орт. балл", "Avg")">@(r.AvgScore?.ToString() ?? "—")</td>
+                                <td class="num" data-label="@L.T("Дней активности", "Белсенді күндер", "Active days")">@r.ActiveDays14 / 14</td>
+                                <td data-label="@L.T("Предупреждения", "Ескертулер", "Warnings")">@foreach (var why in r.Reasons) { <span class="badge badge-warning">@CohortStats.ReasonText(why, L)</span> }</td>
+                                <td><button class="icon-btn" type="button" title="@L.T("Написать", "Жазу", "Message")" data-modal-open="#stuMsg" data-msg-id="@r.Id" data-msg-name="@r.Name">@Html.Icon("send")</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="modal-backdrop" id="stuMsg">
+        <form class="modal" method="post" action="/Curator/Message" data-msg-form>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="studentId" data-msg-target />
+            <div class="flex items-center justify-between mb-4"><h2>@L.T("Сообщение студенту", "Студентке хабарлама", "Message a student") <span class="muted" data-msg-name></span></h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+            <textarea class="input textarea" name="text" maxlength="1000" required rows="4"></textarea>
+            <div class="flex gap-3 justify-end mt-4"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+        </form>
+    </div>
+    @if (group != null)
+    {
+        <div class="modal-backdrop" id="groupMsg">
+            <form class="modal" method="post" action="/Curator/Message">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="groupId" value="@group" />
+                <div class="flex items-center justify-between mb-4"><h2>@L.T("Сообщение группе", "Топқа хабарлама", "Message the group")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+                <textarea class="input textarea" name="text" maxlength="1000" required rows="4"></textarea>
+                <div class="flex gap-3 justify-end mt-4"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+            </form>
+        </div>
+    }
+}
+@section Scripts {
+<script>
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-msg-id]"); if (!b) return;
+        document.querySelector("[data-msg-target]").value = b.dataset.msgId;
+        document.querySelector("#stuMsg [data-msg-name]").textContent = "· " + b.dataset.msgName;
+    });
+</script>
+}

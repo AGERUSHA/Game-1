@@ -52,12 +52,10 @@
 .gz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
 .gz-card { display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); overflow: hidden; transition: transform .25s var(--ease), box-shadow .25s; }
 .gz-card[hidden] { display: none; }
-.gz-card:not(.is-soon):hover { transform: translateY(-4px); box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--ga) 55%, transparent); border-color: color-mix(in srgb, var(--ga) 35%, transparent); }
+.gz-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--ga) 55%, transparent); border-color: color-mix(in srgb, var(--ga) 35%, transparent); }
 .gz-card-cover { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; }
 .gz-card-cover .game-cover { width: 100%; height: 100%; display: block; transition: transform .5s var(--ease); }
-.gz-card:not(.is-soon):hover .game-cover { transform: scale(1.05); }
-.gz-card.is-soon .gz-card-cover { filter: saturate(.45); }
-.gz-soon { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: var(--r-full); font-size: 12px; font-weight: 700; background: rgba(15, 10, 30, .72); color: #fff; }
+.gz-card:hover .game-cover { transform: scale(1.05); }
 .gz-stars-earned { position: absolute; bottom: 10px; right: 10px; padding: 3px 9px; border-radius: var(--r-full); font-size: 12px; font-weight: 800; background: rgba(255, 255, 255, .92); color: #B45309; }
 .gz-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .gz-card-body h3 { font-size: 17px; letter-spacing: -.01em; }
@@ -65,6 +63,14 @@
 .gz-meta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
 .gz-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .gz-diff { gap: 3px !important; }
+/* Level of a game: 🌱 easy · ⭐ medium · 🔥 hard · 👑 master */
+.gz-level { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-full); font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--text); }
+.gz-level.lvl-1 { background: color-mix(in srgb, #22c55e 16%, transparent); color: color-mix(in srgb, #16a34a 80%, var(--text)); }
+.gz-level.lvl-2 { background: color-mix(in srgb, #eab308 18%, transparent); color: color-mix(in srgb, #a16207 80%, var(--text)); }
+.gz-level.lvl-3 { background: color-mix(in srgb, #f97316 18%, transparent); color: color-mix(in srgb, #c2410c 80%, var(--text)); }
+.gz-level.lvl-4 { background: color-mix(in srgb, #a855f7 18%, transparent); color: color-mix(in srgb, #7e22ce 80%, var(--text)); }
+.game-options .chip small { opacity: .7; font-weight: 600; margin-left: 2px; }
+.game-suggest { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: var(--r-md, 12px); background: var(--gsoft); color: var(--gink); font-size: 13px; font-weight: 600; }
 .gz-diff i { width: 7px; height: 14px; border-radius: 3px; background: var(--surface-3); }
 .gz-diff i.on { background: var(--ga); }
 .gz-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; }
@@ -557,3 +563,82 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
 .g3d-hidden { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap; }
 .g3d-hidden * { animation: none !important; }
 @media (max-width: 480px) { .g3d-banner { height: 150px; border-radius: 16px; } .g3d-board { height: 300px; } }
+
+/* ==================== Simple games (🌱 truefalse · pairs · oddone, ⭐ scramble) ==================== */
+.tf-stage, .pairs-stage, .odd-stage, .scr-stage { max-width: 760px; margin: 0 auto; }
+.sg-explain { margin: 14px auto 0; max-width: 620px; padding: 10px 14px; border-radius: var(--r); background: var(--warning-bg, #fef3c7); color: var(--text); font-size: 14px; font-weight: 600; text-align: center; }
+.sg-explain.in { animation: bzIn .25s var(--ease); }
+
+/* True or false: a card you can swipe */
+.tf-card { position: relative; padding: 30px 26px; border-radius: var(--r-xl); background: linear-gradient(135deg, var(--surface), var(--gsoft)); border: 1px solid color-mix(in srgb, var(--ga) 25%, transparent); box-shadow: var(--sh-md); min-height: 190px; display: flex; flex-direction: column; gap: 10px; justify-content: center; touch-action: pan-y; user-select: none; cursor: grab; transition: transform .3s var(--ease), opacity .3s; }
+.tf-card.dragging { transition: none; cursor: grabbing; }
+.tf-card.in { animation: bzIn .3s var(--ease); }
+.tf-card .g-tag { align-self: flex-start; }
+.tf-term { font: 800 clamp(24px, 4vw, 32px) var(--font-mono); color: var(--gink); letter-spacing: .02em; }
+.tf-def { font-size: clamp(17px, 2.6vw, 20px); font-weight: 600; line-height: 1.4; }
+.tf-stamp { position: absolute; top: 14px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; font-weight: 900; color: #fff; opacity: 0; transform: scale(.6); transition: .2s var(--ease); }
+.tf-stamp.yes { right: 14px; background: #16A34A; } .tf-stamp.no { left: 14px; background: #DC2626; }
+.tf-card.lean-right .tf-stamp.yes, .tf-card.go-right .tf-stamp.yes, .tf-card.lean-left .tf-stamp.no, .tf-card.go-left .tf-stamp.no { opacity: 1; transform: none; }
+.tf-card.go-right { transform: translateX(40px) rotate(4deg) !important; }
+.tf-card.go-left { transform: translateX(-40px) rotate(-4deg) !important; }
+.tf-card.is-ok { border-color: #16A34A; } .tf-card.is-no { border-color: #DC2626; }
+.tf-stage .g-choice { font-family: var(--font); justify-content: center; font-size: 16px; }
+
+/* Find the pair: cards that flip */
+.pairs-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; max-width: 680px; margin: 0 auto; }
+.pair-card { position: relative; aspect-ratio: 4 / 3; border: 0; padding: 0; background: none; cursor: pointer; perspective: 800px; animation: bzIn .3s var(--ease) both; animation-delay: var(--d, 0ms); }
+.pair-back, .pair-face { position: absolute; inset: 0; border-radius: var(--r); display: grid; place-items: center; padding: 8px; backface-visibility: hidden; transition: transform .35s var(--ease); text-align: center; }
+.pair-back { background: linear-gradient(135deg, var(--ga), color-mix(in srgb, var(--ga) 55%, #000)); color: #fff; font: 800 26px var(--font); box-shadow: var(--sh-sm); }
+.pair-face { background: var(--surface); border: 1.5px solid var(--border); transform: rotateY(180deg); color: var(--text); overflow: hidden; }
+.pair-face.term b { font: 800 clamp(12px, 2.2vw, 16px) var(--font-mono); color: var(--gink); word-break: break-word; }
+.pair-face.def small { font-size: clamp(10px, 1.6vw, 12.5px); line-height: 1.3; }
+.pair-card.up .pair-back, .pair-card.done .pair-back { transform: rotateY(180deg); }
+.pair-card.up .pair-face, .pair-card.done .pair-face { transform: none; }
+.pair-card.done .pair-face { border-color: #16A34A; background: var(--success-bg); }
+.pair-card.miss .pair-face { border-color: #DC2626; background: var(--error-bg); }
+.pair-card:disabled { cursor: default; }
+.pair-card:focus-visible { outline: 3px solid var(--ga); outline-offset: 2px; border-radius: var(--r); }
+
+/* Odd one out */
+.odd-q { text-align: center; font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+.odd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.odd-card { position: relative; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 18px 16px 16px; border-radius: var(--r); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: .18s var(--ease); animation: bzIn .3s var(--ease) both; animation-delay: var(--d, 0ms); min-height: 96px; }
+.odd-card:hover:not(:disabled) { border-color: var(--ga); background: var(--gsoft); transform: translateY(-2px); }
+.odd-card b { font: 800 17px var(--font-mono); color: var(--gink); }
+.odd-card small { font-size: 12.5px; color: var(--text-2); line-height: 1.35; }
+.odd-card .key { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font: 800 11px var(--font); background: var(--surface-3); color: var(--text-2); }
+.odd-topic { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: var(--r-full); background: var(--surface-3); color: var(--text-2); }
+.odd-card.is-odd { border-color: #F59E0B; transform: translateY(-6px) rotate(-1.5deg); box-shadow: var(--sh-md); }
+.odd-card.is-odd .odd-topic { background: #F59E0B; color: #fff; }
+.odd-card.ok { border-color: #16A34A; background: var(--success-bg); }
+.odd-card.no { border-color: #DC2626; background: var(--error-bg); }
+.odd-card:disabled { cursor: default; }
+
+/* Unscramble: letter cubes and slots */
+.scr-card { padding: 22px 22px; border-radius: var(--r-xl); background: linear-gradient(135deg, var(--surface), var(--gsoft)); border: 1px solid color-mix(in srgb, var(--ga) 25%, transparent); box-shadow: var(--sh-sm); display: flex; flex-direction: column; gap: 10px; }
+.scr-card .g-tag { align-self: flex-start; }
+.scr-def { font-size: clamp(17px, 2.6vw, 20px); font-weight: 600; line-height: 1.4; }
+.scr-slots, .scr-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.scr-slot, .scr-tile { width: clamp(36px, 8vw, 48px); height: clamp(40px, 9vw, 52px); border-radius: 10px; display: grid; place-items: center; font: 800 clamp(18px, 3.4vw, 22px) var(--font-mono); }
+.scr-slot { border: 2px dashed var(--border); background: var(--surface-2, var(--surface)); color: var(--text); cursor: pointer; }
+.scr-slot.full { border-style: solid; border-color: var(--ga); background: var(--surface); animation: scrPop .2s var(--ease); }
+.scr-slot.locked { border-color: #16A34A; color: #16A34A; cursor: default; }
+.scr-slot:disabled { cursor: default; }
+.scr-slots.ok .scr-slot { border-color: #16A34A; background: var(--success-bg); }
+.scr-slots.no .scr-slot { border-color: #DC2626; background: var(--error-bg); }
+.scr-tile { border: 0; background: linear-gradient(180deg, var(--ga), color-mix(in srgb, var(--ga) 65%, #000)); color: #fff; box-shadow: 0 4px 0 color-mix(in srgb, var(--ga) 45%, #000); cursor: pointer; transition: transform .12s var(--ease), opacity .15s; animation: bzIn .3s var(--ease) both; animation-delay: var(--d, 0ms); }
+.scr-tile:hover:not(:disabled) { transform: translateY(-3px); }
+.scr-tile:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 color-mix(in srgb, var(--ga) 45%, #000); }
+.scr-tile:disabled { opacity: .2; cursor: default; box-shadow: none; }
+@keyframes scrPop { from { transform: scale(.7); } }
+
+@media (max-width: 640px) {
+  .pairs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pair-card { aspect-ratio: 1 / 1; }
+  .odd-grid { gap: 8px; }
+  .odd-card { padding: 14px 12px 12px; min-height: 84px; }
+  .tf-card { padding: 24px 18px; min-height: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-card, .pair-back, .pair-face, .odd-card, .scr-tile, .scr-slot.full, .sg-explain.in { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,20 @@
+@model string?
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = L.T("Войти в курс по коду", "Курсқа код арқылы кіру", "Join a course by code");
+}
+<div class="auth-card">
+    <partial name="_Mascot" />
+    <h2>@ViewData["Title"]</h2>
+    <p class="sub">@L.T("Введите 6 символов, которые показал преподаватель, или отсканируйте QR-код на экране.", "Оқытушы көрсеткен 6 таңбаны енгізіңіз немесе экрандағы QR-кодты сканерлеңіз.", "Type the 6 characters your teacher showed, or scan the QR code on the screen.")</p>
+    <form class="auth-form" method="post" action="/join">
+        @Html.AntiForgeryToken()
+        <partial name="_FormError" />
+        <div class="field">
+            <label class="label" for="code">@L.T("Код курса", "Курс коды", "Course code")</label>
+            <input class="input join-code-input" id="code" name="code" value="@Model" required maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" />
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">@L.T("Продолжить", "Жалғастыру", "Continue") @Html.Icon("arrow-right")</button>
+    </form>
+    <p class="auth-foot"><a href="/">@L.T("На главную", "Басты бетке", "Home")</a></p>
+</div>

@@ -7,6 +7,7 @@
     {
         "teacher" => ("badge-info", "presentation", L.T("Преподаватель", "Оқытушы", "Teacher")),
         "admin" => ("badge-solid", "shield-check", L.T("Админ", "Әкімші", "Admin")),
+        "dean" => ("badge-warning", "landmark", L.T("Деканат", "Деканат", "Dean's office")),
         _ => ("badge-primary", "graduation-cap", L.T("Студент", "Студент", "Student"))
     };
     var (stCls, stName) = Model.Status switch
@@ -43,6 +44,7 @@
                         <select class="select select-sm" style="width:auto" name="role" onchange="this.form.submit()" aria-label="@L.T("Роль", "Рөл", "Role")">
                             <option value="student" selected="@(Model.Role == "student")">@L.T("Студент", "Студент", "Student")</option>
                             <option value="teacher" selected="@(Model.Role == "teacher")">@L.T("Преподаватель", "Оқытушы", "Teacher")</option>
+                            <option value="dean" selected="@(Model.Role == "dean")">@L.T("Деканат", "Деканат", "Dean's office")</option>
                             <option value="admin" selected="@(Model.Role == "admin")">@L.T("Админ", "Әкімші", "Admin")</option>
                         </select>
                     </form>

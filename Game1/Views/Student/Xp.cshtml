@@ -8,7 +8,7 @@
     var league = Model.GetLeague();
     var myRank = league.FirstOrDefault(r => r.IsMe)?.Rank;
     var firstLevel = Math.Max(1, s.Level - 2);
-    // Mascot evolution stages: accessories unlock with the level (see Views/Shared/_Owl.cshtml)
+    // Mascot evolution stages: accessories unlock with the level (see Views/Shared/_Kitten.cshtml)
     var stages = new[]
     {
         (1,  L.T("Малышка", "Кішкентай", "Little kitty"),            L.T("Только открыла глазки", "Көзін жаңа ғана ашты", "Just opened her eyes")),
@@ -51,7 +51,7 @@
     <div class="owl-hero mb-6">
         <div class="owl-wrap" data-owl>
             <span class="owl-bubble"></span>
-            <partial name="_Owl" model="s.Level" />
+            <partial name="_Kitten" model="s.Level" />
         </div>
         <div>
             <div class="text-sm muted">@L.T("Твоя Мысықай растёт вместе с тобой", "Сенің Мысықайың сенімен бірге өседі", "Your Mysykai grows with you")</div>
@@ -74,7 +74,7 @@
             var state = lvl == currentStage.Item1 ? "current" : lvl < s.Level ? "done" : "locked";
             <div class="owl-stage @state">
                 @if (state == "locked") { <span class="stage-lock">@Html.Icon("lock")</span> }
-                <div class="owl-wrap owl-preview" data-owl data-owl-click="@(state == "locked" ? "off" : "on")"><partial name="_Owl" model="lvl" /></div>
+                <div class="owl-wrap owl-preview" data-owl data-owl-click="@(state == "locked" ? "off" : "on")"><partial name="_Kitten" model="lvl" /></div>
                 <b>@name</b>
                 <small>@desc</small>
                 <span class="stage-when">

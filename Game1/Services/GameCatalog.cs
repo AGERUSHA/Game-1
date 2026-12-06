@@ -2,12 +2,17 @@ namespace Game1.Services;
 
 /// <summary>
 /// One game in the "Game zone".
-/// Category drives the accent color: code | data | web | algo | sec | quiz.
-/// Playable = false → shown as a "coming soon" concept card.
+/// Category drives the accent color: code | data | web | algo | quiz.
 /// </summary>
 public record GameInfo(
     string Id, string Title, string Tagline, string Category, string Icon,
-    int Minutes, int Difficulty, string Topic, string Skill, int MaxXp, bool Playable = true, string Mode = "solo");
+    int Minutes, int Difficulty, string Topic, string Skill, int MaxXp)
+{
+    /// <summary>🌱 easy · ⭐ medium · 🔥 hard · 👑 master — sets the XP of a round (GameXp).</summary>
+    public GameXp.Level Level => GameXp.Of(Difficulty);
+    /// <summary>Most a round can earn in "normal" mode with a win, before the game of the day and repeats.</summary>
+    public int XpUpTo => (int)Math.Round(Level.Cap * GameXp.Multiplier("normal")) + Level.WinBonus;
+}
 
 /// <summary>Catalog of games shown in the hub. Game content lives in wwwroot/js/games/*.js and changes every round.</summary>
 public class GameCatalog(LangService l)
@@ -18,28 +23,28 @@ public class GameCatalog(LangService l)
     [
         new("kodl", T("Кодл", "Кодл", "Codle"),
             T("Угадай IT-слово в 3D: слово дня, марафон на 3 минуты и подсказки.", "IT-сөзді 3D-де тап: күн сөзі, 3 минуттық марафон және кеңестер.", "Guess the IT word in 3D: daily word, a 3-minute marathon and helps."),
-            "quiz", "spell-check", 5, 1, T("Термины", "Терминдер", "Terms"), T("Словарь разработчика", "Әзірлеуші сөздігі", "Dev vocabulary"), 80),
+            "quiz", "spell-check", 5, 2, T("Термины", "Терминдер", "Terms"), T("Словарь разработчика", "Әзірлеуші сөздігі", "Dev vocabulary"), 80),
         new("bughunt", T("Баг-хантер", "Баг-хантер", "Bug hunter"),
             T("Найди строку с ошибкой быстрее таймера. Комбо за серию.", "Қате жолды таймерден жылдам тап.", "Spot the buggy line before the timer runs out."),
-            "code", "bug", 4, 2, "PHP · JS · Python · SQL", T("Код-ревью", "Код-ревью", "Code review"), 120),
+            "code", "bug", 4, 3, "PHP · JS · Python · SQL", T("Код-ревью", "Код-ревью", "Code review"), 120),
         new("output", T("Что выведет?", "Не шығарады?", "What's the output?"),
             T("Прочитай код и предскажи результат. Разбор после каждого ответа.", "Кодты оқып, нәтижені болжа.", "Read the code and predict what it prints."),
-            "code", "terminal", 4, 2, "JS · Python · PHP", T("Трассировка кода", "Кодты трассировкалау", "Code tracing"), 100),
+            "code", "terminal", 4, 3, "JS · Python · PHP", T("Трассировка кода", "Кодты трассировкалау", "Code tracing"), 100),
         new("puzzle", T("Код-пазл", "Код-пазл", "Code puzzle"),
             T("Собери программу из перемешанных строк. Осторожно: есть лишние!", "Араласқан жолдардан бағдарлама құрастыр.", "Rebuild the program from shuffled lines. Watch out for decoys!"),
             "code", "puzzle", 5, 2, "PHP · JS · Python", T("Структура программ", "Бағдарлама құрылымы", "Program structure"), 90),
         new("sqldet", T("SQL-детектив", "SQL-детектив", "SQL detective"),
             T("В EDU-Сити украли Золотую сову. Найди вора настоящими SQL-запросами.", "EDU-Сити-де Алтын үкі ұрланды. Ұрыны SQL арқылы тап.", "The Golden Owl was stolen in EDU City. Catch the thief with real SQL."),
-            "data", "search", 12, 3, "SQL: SELECT · JOIN · WHERE", T("Реальный SQL", "Нақты SQL", "Real SQL"), 200),
+            "data", "search", 12, 4, "SQL: SELECT · JOIN · WHERE", T("Реальный SQL", "Нақты SQL", "Real SQL"), 200),
         new("sort", T("Будь сортировкой", "Сұрыптау бол", "Be the sort"),
             T("Сортируй кристаллы шаг за шагом, как настоящий алгоритм.", "Кристалдарды алгоритм сияқты сұрыпта.", "Sort the crystals step by step, exactly like the algorithm."),
             "algo", "bar-chart-3", 4, 2, T("Сортировки", "Сұрыптаулар", "Sorting"), T("Алгоритмы", "Алгоритмдер", "Algorithms"), 90),
         new("robot", T("Робот Мысықай", "Робот Мысықай", "Robo-Mysykai"),
             T("Запрограммируй робота-котика: шаги, повороты и функции.", "Робот-мысықты бағдарламала: қадамдар, бұрылыстар, функциялар.", "Program the robot kitten with moves, turns and functions."),
-            "algo", "bot", 6, 2, T("Циклы и функции", "Циклдер мен функциялар", "Loops & functions"), T("Алгоритмическое мышление", "Алгоритмдік ойлау", "Algorithmic thinking"), 120),
+            "algo", "bot", 6, 3, T("Циклы и функции", "Циклдер мен функциялар", "Loops & functions"), T("Алгоритмическое мышление", "Алгоритмдік ойлау", "Algorithmic thinking"), 120),
         new("regex", T("Регулярка-ниндзя", "Регекс-ниндзя", "Regex ninja"),
             T("Напиши регулярку, которая ловит всё слева и ничего справа.", "Сол жақтағының бәрін ұстайтын регекс жаз.", "Write a regex that matches everything left and nothing right."),
-            "web", "regex", 5, 3, "RegExp", T("Регулярные выражения", "Тұрақты өрнектер", "Regular expressions"), 100),
+            "web", "regex", 5, 4, "RegExp", T("Регулярные выражения", "Тұрақты өрнектер", "Regular expressions"), 100),
         new("blitz", T("Блиц-викторина", "Блиц-викторина", "Blitz quiz"),
             T("60 секунд, вопросы по всем курсам. Быстрее ответ — больше очков.", "60 секунд, барлық курстар бойынша сұрақтар.", "60 seconds of questions across all courses. Faster is better."),
             "quiz", "zap", 1, 1, T("Все курсы", "Барлық курстар", "All courses"), T("Быстрые знания", "Жылдам білім", "Quick recall"), 60),
@@ -48,19 +53,19 @@ public class GameCatalog(LangService l)
             T("Расставь горшки Мысықай с помощью flexbox и grid.", "Мысықайдың құмыраларын flexbox пен grid арқылы орналастыр.", "Arrange Mysykai's plants with flexbox and grid."),
             "web", "flower-2", 5, 1, "Flexbox · Grid", T("Вёрстка", "Беттеу", "Layout"), 90),
 
-        // ---- Concepts (coming soon) ----
-        new("fortress", T("Кибер-крепость", "Кибер-қамал", "Cyber fortress"),
-            T("Tower defense: защищай сервер от SQL-инъекций и XSS правильным кодом.", "Серверді SQL-инъекция мен XSS-тен қорға.", "Tower defense: protect the server from SQLi and XSS with the right fix."),
-            "sec", "castle", 8, 3, "OWASP Top 10", T("Безопасность", "Қауіпсіздік", "Security"), 150, Playable: false),
-        new("duel", T("Дуэль 1×1", "Дуэль 1×1", "Duel 1×1"),
-            T("Вызови одногруппника: одинаковые задачи, кто быстрее и точнее.", "Топтасыңды шақыр: кім жылдам әрі дәл.", "Challenge a classmate: same tasks, fastest and most accurate wins."),
-            "quiz", "swords", 5, 2, T("Все курсы", "Барлық курстар", "All courses"), T("Соревнование", "Жарыс", "Competition"), 40, Playable: false, Mode: "duel"),
-        new("senior", T("Кто хочет стать сеньором?", "Кім сеньор болғысы келеді?", "Who wants to be a senior?"),
-            T("15 вопросов от джуна до сеньора с подсказками.", "Джуннан сеньорға дейін 15 сұрақ.", "15 questions from junior to senior with lifelines."),
-            "quiz", "crown", 10, 3, T("Все курсы", "Барлық курстар", "All courses"), T("Глубокие знания", "Терең білім", "Deep knowledge"), 150, Playable: false),
-        new("git", T("Git-ветки", "Git-тармақтар", "Git branches"),
-            T("Командами git приведи дерево коммитов к цели.", "git командаларымен коммит ағашын мақсатқа жеткіз.", "Use git commands to shape the commit tree."),
-            "sec", "git-branch", 6, 2, "Git", T("Контроль версий", "Нұсқаларды басқару", "Version control"), 100, Playable: false),
+        // ---- 🌱 simple games for beginners: one action, clear in five seconds (terms from js/games/terms.js)
+        new("truefalse", T("Правда или ложь", "Шын ба, өтірік пе", "True or false"),
+            T("Мысықай показывает табличку с утверждением. Правда — вправо, ложь — влево.", "Мысықай тұжырымы бар тақтайша көрсетеді. Шын — оңға, өтірік — солға.", "Mysykai holds up a statement. True — swipe right, false — swipe left."),
+            "quiz", "scale", 2, 1, T("Термины курсов", "Курс терминдері", "Course terms"), T("Базовые понятия", "Негізгі ұғымдар", "Core concepts"), 40),
+        new("pairs", T("Найди пару", "Жұбын тап", "Find the pair"),
+            T("Открывай карточки и собирай пары «термин — определение».", "Карточкаларды ашып, «термин — анықтама» жұптарын жина.", "Flip the cards and match each term with its definition."),
+            "quiz", "copy", 3, 1, T("Термины курсов", "Курс терминдері", "Course terms"), T("Память и термины", "Есте сақтау және терминдер", "Memory & terms"), 40),
+        new("oddone", T("Найди лишнее", "Артығын тап", "Odd one out"),
+            T("Из четырёх карточек одна не из этой темы. Найди её!", "Төрт карточканың біреуі бұл тақырыптан емес. Соны тап!", "One of four cards doesn't belong to the topic. Find it!"),
+            "algo", "search-x", 2, 1, T("Темы курсов", "Курс тақырыптары", "Course topics"), T("Классификация понятий", "Ұғымдарды жіктеу", "Sorting concepts"), 40),
+        new("scramble", T("Собери слово", "Сөзді құра", "Unscramble"),
+            T("Буквы термина перепутались. Прочитай определение и расставь их по местам.", "Термин әріптері араласып кетті. Анықтаманы оқып, орнына қой.", "The letters got mixed up. Read the definition and put them back in order."),
+            "code", "shuffle", 3, 2, T("Термины курсов", "Курс терминдері", "Course terms"), T("Словарь разработчика", "Әзірлеуші сөздігі", "Dev vocabulary"), 80),
     ];
 
     public GameInfo? Find(string id) => All().FirstOrDefault(g => g.Id == id);
@@ -108,7 +113,7 @@ public class GameCatalog(LangService l)
     /// <summary>Same "game of the day" for everyone, changes at midnight.</summary>
     public GameInfo GameOfDay()
     {
-        var playable = All().Where(g => g.Playable && g.Id != "kodl").ToList();
+        var playable = All().Where(g => g.Id != "kodl").ToList();
         return playable[DateTime.Today.DayOfYear % playable.Count];
     }
 }

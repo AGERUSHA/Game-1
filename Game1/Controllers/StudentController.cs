@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Game1.Controllers;
 
-/// <summary>Student area. Courses, lessons and materials come from SQL Server; the rest is still mock data (IEduDataService).</summary>
+/// <summary>Student area: courses, lessons, materials, tests, assignments and progress, all from SQL Server.</summary>
 [Authorize(Roles = "student,admin")]
 public class StudentController(IEduDataService data, CourseStore store, TestStore tests, AssignmentStore assignments,
     StudyStore study, Progression progression, AppDbContext db, LangService L, AiTutor ai, ContentText content, CourseLang courseLang,

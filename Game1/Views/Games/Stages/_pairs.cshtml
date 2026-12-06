@@ -1,0 +1,26 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("copy", L.T("Открывайте по две карточки. Термин и его определение — пара, она остаётся открытой.", "Екі карточкадан ашыңыз. Термин мен оның анықтамасы — жұп, ол ашық қалады.", "Turn two cards at a time. A term and its definition make a pair and stay open.")),
+        ("brain", L.T("Не пара — карточки закроются. Запоминайте, где что лежит.", "Жұп болмаса — карточкалар жабылады. Қай жерде не жатқанын есте сақтаңыз.", "Not a pair — they flip back. Remember where things are.")),
+        ("timer", L.T("Режим меняет число пар: 🌱 5, ⭐ 6, 🔥 8.", "Режим жұп санын өзгертеді: 🌱 5, ⭐ 6, 🔥 8.", "The mode sets the number of pairs: 🌱 5, ⭐ 6, 🔥 8.")),
+    };
+    ViewData["OptionTitles"] = new Dictionary<string, string> { ["topic"] = L.T("Тема", "Тақырып", "Topic") };
+    ViewData["Options"] = new (string, string, string)[]
+    {
+        ("topic", "all", L.T("Все темы", "Барлық тақырыптар", "All topics")),
+        ("topic", "code", L.T("Программирование", "Бағдарламалау", "Programming")),
+        ("topic", "data", "SQL"),
+        ("topic", "web", L.T("Веб", "Веб", "Web")),
+        ("topic", "cs", L.T("Алгоритмы", "Алгоритмдер", "Algorithms")),
+    };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="pairs-stage" data-game-stage hidden>
+    <div class="pairs-grid" data-pairs-grid></div>
+    <p class="sg-explain" data-sg-explain hidden></p>
+</section>
+
+<partial name="~/Views/Games/Stages/_SimpleText.cshtml" />

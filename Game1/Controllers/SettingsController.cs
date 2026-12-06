@@ -126,6 +126,7 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
 
         DeleteAvatarFile(user.AvatarUrl);
         await assignments.DeleteUserFilesAsync(user.Id);
+        await AccessService.ReleaseUserAsync(db, user.Id);
         db.Users.Remove(user);   // external logins, progress, attempts, submissions are removed by cascade
         await db.SaveChangesAsync();
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

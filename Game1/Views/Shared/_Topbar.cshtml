@@ -6,6 +6,7 @@
     {
         "teacher" => ("Айгерим Нурланова", "АН", L.T("Преподаватель", "Оқытушы", "Teacher"), "av-3"),
         "admin" => ("Ольга Петрова", "ОП", L.T("Администратор", "Әкімші", "Administrator"), "av-2"),
+        "dean" => ("", "", L.T("Деканат", "Деканат", "Dean's office"), "av-4"),
         _ => ("Акерке Серикова", "АС", L.T("Студент · Уровень 8", "Студент · 8-деңгей", "Student · Level 8"), "av-1")
     };
     // Signed-in user (from the auth cookie) replaces the demo name.
@@ -15,7 +16,7 @@
         // Role label follows the real account role, not the section being viewed
         var realRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
         if (realRole != null && realRole != role)
-            roleTitle = realRole switch { "admin" => L.T("Администратор", "Әкімші", "Administrator"), "teacher" => L.T("Преподаватель", "Оқытушы", "Teacher"), _ => L.T("Студент", "Студент", "Student") };
+            roleTitle = realRole switch { "admin" => L.T("Администратор", "Әкімші", "Administrator"), "teacher" => L.T("Преподаватель", "Оқытушы", "Teacher"), "dean" => L.T("Деканат", "Деканат", "Dean's office"), _ => L.T("Студент", "Студент", "Student") };
         initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
     }
     var photo = User.FindFirst(UserSession.AvatarClaim)?.Value;
@@ -140,12 +141,20 @@
                 </div>
                 <div class="menu-sep"></div>
                 <a class="menu-item" href="/Profile">@Html.Icon("user-round") @L.T("Мой профиль", "Менің профилім", "My profile")</a>
-                <a class="menu-item" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
+                @if (User.IsInRole("student") || User.IsInRole("admin"))
+                {
+                    <a class="menu-item" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
+                }
                 <a class="menu-item" href="/Settings">@Html.Icon("settings") @L.T("Настройки", "Баптаулар", "Settings")</a>
-                <div class="menu-sep"></div>
-                <a class="menu-item @(role == "student" ? "active" : "")" href="/Student/Dashboard">@Html.Icon("graduation-cap") @L.T("Режим студента", "Студент режимі", "Student view")</a>
-                <a class="menu-item @(role == "teacher" ? "active" : "")" href="/Teacher/Dashboard">@Html.Icon("presentation") @L.T("Режим преподавателя", "Оқытушы режимі", "Teacher view")</a>
-                <a class="menu-item @(role == "admin" ? "active" : "")" href="/Admin/Dashboard">@Html.Icon("shield-check") @L.T("Режим администратора", "Әкімші режимі", "Admin view")</a>
+                @if (User.IsInRole("admin"))
+                {
+                    @* only an administrator can open every area; other roles would get "no access" *@
+                    <div class="menu-sep"></div>
+                    <a class="menu-item @(role == "student" ? "active" : "")" href="/Student/Dashboard">@Html.Icon("graduation-cap") @L.T("Режим студента", "Студент режимі", "Student view")</a>
+                    <a class="menu-item @(role == "teacher" ? "active" : "")" href="/Teacher/Dashboard">@Html.Icon("presentation") @L.T("Режим преподавателя", "Оқытушы режимі", "Teacher view")</a>
+                    <a class="menu-item @(role == "dean" ? "active" : "")" href="/Dean">@Html.Icon("landmark") @L.T("Режим деканата", "Деканат режимі", "Dean view")</a>
+                    <a class="menu-item @(role == "admin" ? "active" : "")" href="/Admin/Dashboard">@Html.Icon("shield-check") @L.T("Режим администратора", "Әкімші режимі", "Admin view")</a>
+                }
                 @if (Env.IsDevelopment() && Context.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip))
                 {
                     <div class="menu-sep"></div>
@@ -155,6 +164,7 @@
                         <div class="flex gap-1">
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="student" title="@L.T("Студент", "Студент", "Student")">@Html.Icon("graduation-cap", "icon-sm")</button>
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="teacher" title="@L.T("Преподаватель", "Оқытушы", "Teacher")">@Html.Icon("presentation", "icon-sm")</button>
+                            <button class="btn btn-ghost btn-sm" type="submit" name="role" value="dean" title="@L.T("Деканат", "Деканат", "Dean's office")">@Html.Icon("landmark", "icon-sm")</button>
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="admin" title="@L.T("Админ", "Әкімші", "Admin")">@Html.Icon("shield-check", "icon-sm")</button>
                         </div>
                     </form>

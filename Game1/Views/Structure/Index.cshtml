@@ -1,0 +1,176 @@
+@model Game1.Controllers.StructureController.PageModel
+@{
+    var isAdmin = User.IsInRole("admin");
+    ViewData["Title"] = L.T("Структура университета", "Университет құрылымы", "University structure");
+    ViewData["Nav"] = isAdmin ? "a-structure" : "d-structure";
+    ViewData["Role"] = isAdmin ? "admin" : "dean";
+    var totalGroups = Model.Faculties.Sum(f => f.Groups.Count);
+    var totalStudents = Model.Faculties.Sum(f => f.Groups.Sum(g => Model.GroupSizes.GetValueOrDefault(g.Id)));
+    var current = Model.Semesters.FirstOrDefault(s => s.IsCurrent);
+}
+<div class="page-head">
+    <div>
+        <h1>@ViewData["Title"]</h1>
+        <p>@L.T("Факультеты → кафедры → группы (год поступления = поток). Деканы, кураторы и старосты получают доступ отсюда.", "Факультеттер → кафедралар → топтар (түскен жылы = ағын). Декандар, кураторлар мен топ басшылары қолжетімділікті осы жерден алады.", "Faculties → departments → groups (intake year = cohort). Deans, curators and class leaders get their access from here.")</p>
+    </div>
+    @if (isAdmin)
+    {
+        <div class="flex gap-2 wrap">
+            <a class="btn btn-outline" href="/Admin/Import">@Html.Icon("file-up") @L.T("Импорт факультета", "Факультет импорты", "Import a faculty")</a>
+            <button class="btn btn-primary" data-modal-open="#facultyModal">@Html.Icon("plus") @L.T("Факультет", "Факультет", "Faculty")</button>
+        </div>
+    }
+</div>
+
+<div class="grid cols-4 mb-6 stagger">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Факультеты", "Факультеттер", "Faculties")</span><span class="ibox">@Html.Icon("landmark")</span></div><div class="stat-value">@Model.Faculties.Count</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Группы", "Топтар", "Groups")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">@totalGroups</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Студенты в группах", "Топтардағы студенттер", "Students in groups")</span><span class="ibox">@Html.Icon("graduation-cap")</span></div><div class="stat-value" data-count="@totalStudents">@totalStudents</div>@if (isAdmin && Model.Ungrouped > 0) { <div class="text-xs subtle">@L.T("без группы", "топсыз", "without a group"): @Model.Ungrouped</div> }</div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Семестр", "Семестр", "Semester")</span><span class="ibox">@Html.Icon("calendar-range")</span></div><div class="stat-value" style="font-size:20px">@(current?.Name ?? "—")</div>@if (current != null) { <div class="text-xs subtle">@current.StartsOn.ToString("dd.MM.yyyy") — @current.EndsOn.ToString("dd.MM.yyyy")</div> }</div>
+</div>
+
+@if (Model.Faculties.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("landmark", L.T("Структура пуста", "Құрылым бос", "No structure yet"), isAdmin ? L.T("Создайте факультет вручную или импортируйте целый факультет одним CSV-файлом.", "Факультетті қолмен жасаңыз немесе бүкіл факультетті бір CSV файлымен импорттаңыз.", "Create a faculty by hand or import a whole faculty from one CSV file.") : L.T("Вас ещё не назначили деканом факультета — обратитесь к администратору.", "Сізді әлі факультет деканы етіп тағайындамаған — әкімшіге хабарласыңыз.", "You aren’t assigned to a faculty yet — ask an administrator."), null, isAdmin ? L.T("Импорт", "Импорт", "Import") : null, isAdmin ? "/Admin/Import" : null)' />
+}
+
+<div class="tree">
+    @foreach (var f in Model.Faculties)
+    {
+        var fStudents = f.Groups.Sum(g => Model.GroupSizes.GetValueOrDefault(g.Id));
+        <details class="tree-node" id="f@(f.Id)" open="@(Model.Faculties.Count <= 3)">
+            <summary>
+                <span class="chev">@Html.Icon("chevron-right")</span>
+                <span class="ibox">@Html.Icon("landmark")</span>
+                <div class="grow"><b>@f.Name</b> @if (f.Code.Length > 0) { <span class="badge badge-outline">@f.Code</span> }
+                    <div class="list-meta">@L.T("Декан", "Декан", "Dean"): @(f.Dean != null ? $"{f.Dean.FirstName} {f.Dean.LastName}" : "—")</div></div>
+                <span class="mini-stat">@Html.Icon("users", "icon-sm") @f.Groups.Count</span>
+                <span class="mini-stat">@Html.Icon("graduation-cap", "icon-sm") @fStudents</span>
+            </summary>
+            <div class="tree-body">
+                @if (isAdmin)
+                {
+                    <form method="post" action="/Structure/Faculty/@f.Id" class="flex gap-2 wrap items-end">
+                        @Html.AntiForgeryToken()
+                        <label class="field grow" style="min-width:200px"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input input-sm" name="name" value="@f.Name" maxlength="200" /></label>
+                        <label class="field" style="width:110px"><span class="label">@L.T("Код", "Код", "Code")</span><input class="input input-sm" name="code" value="@f.Code" maxlength="20" /></label>
+                        <label class="field" style="min-width:200px"><span class="label">@L.T("Декан (роль «Деканат»)", "Декан («Деканат» рөлі)", "Dean (role “Dean's office”)")</span>
+                            <select class="select select-sm" name="deanId"><option value="">—</option>@foreach (var d in Model.Deans) { <option value="@d.Id" selected="@(f.DeanId == d.Id)">@d.Name (@d.Email)</option> }</select></label>
+                        <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить", "Сақтау", "Save")</button>
+                    </form>
+                    @if (Model.Deans.Count == 0) { <p class="text-xs subtle">@L.T("Чтобы назначить декана, дайте сотруднику роль «Деканат» в разделе «Пользователи».", "Деканды тағайындау үшін қызметкерге «Пайдаланушылар» бөлімінде «Деканат» рөлін беріңіз.", "To assign a dean, give a staff member the “Dean's office” role under Users.")</p> }
+                }
+
+                <div class="flex gap-2 wrap items-center">
+                    <b class="text-sm">@L.T("Кафедры / программы", "Кафедралар / бағдарламалар", "Departments / programmes"):</b>
+                    @foreach (var d in f.Departments)
+                    {
+                        <span class="chip">@d.Name
+                            <form method="post" action="/Structure/Department/@d.Id/Delete" style="display:inline" data-confirm="@L.T("Удалить кафедру?", "Кафедраны жою керек пе?", "Delete the department?")">@Html.AntiForgeryToken()<button class="chip-x" type="submit" aria-label="@L.T("Удалить", "Жою", "Delete")">×</button></form>
+                        </span>
+                    }
+                    <form method="post" action="/Structure/Faculty/@f.Id/Department" class="flex gap-2">
+                        @Html.AntiForgeryToken()
+                        <input class="input input-sm" name="name" required maxlength="200" placeholder="@L.T("Новая кафедра", "Жаңа кафедра", "New department")" />
+                        <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("plus", "icon-sm")</button>
+                    </form>
+                </div>
+
+                @foreach (var g in f.Groups)
+                {
+                    <details class="tree-row-wrap">
+                        <summary class="tree-row">
+                            <span class="ibox ibox-sm">@Html.Icon("users")</span>
+                            <div class="grow"><b>@g.Name</b> <span class="list-meta">@(g.Year > 0 ? g.Year + " · " : "")@(g.Department?.Name ?? "")</span></div>
+                            <span class="mini-stat">@Html.Icon("graduation-cap", "icon-sm") @Model.GroupSizes.GetValueOrDefault(g.Id)</span>
+                            <span class="mini-stat" title="@L.T("Куратор", "Куратор", "Curator")">@Html.Icon("user-round-check", "icon-sm") @(g.Curator != null ? g.Curator.LastName : "—")</span>
+                            <span class="mini-stat" title="@L.T("Староста", "Топ басшысы", "Class leader")">@Html.Icon("star", "icon-sm") @(g.Leader != null ? g.Leader.LastName : "—")</span>
+                            <a class="btn btn-ghost btn-sm" href="/Structure/Group/@g.Id">@L.T("Студенты", "Студенттер", "Students")</a>
+                        </summary>
+                        <form method="post" action="/Structure/Group/@g.Id" class="grid cols-3 mt-2" style="gap:10px;padding:0 12px 12px">
+                            @Html.AntiForgeryToken()
+                            <label class="field"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input input-sm" name="name" value="@g.Name" maxlength="30" /></label>
+                            <label class="field"><span class="label">@L.T("Год поступления", "Түскен жылы", "Intake year")</span><input class="input input-sm" name="year" type="number" min="1990" max="2100" value="@(g.Year > 0 ? g.Year : null)" /></label>
+                            <label class="field"><span class="label">@L.T("Кафедра", "Кафедра", "Department")</span><select class="select select-sm" name="departmentId"><option value="">—</option>@foreach (var d in f.Departments) { <option value="@d.Id" selected="@(g.DepartmentId == d.Id)">@d.Name</option> }</select></label>
+                            <label class="field"><span class="label">@L.T("Куратор", "Куратор", "Curator")</span><select class="select select-sm" name="curatorId"><option value="">—</option>@foreach (var t in Model.Teachers) { <option value="@t.Id" selected="@(g.CuratorId == t.Id)">@t.Name</option> }</select></label>
+                            <label class="field"><span class="label">@L.T("Староста (email студента группы)", "Топ басшысы (топ студентінің email-і)", "Class leader (email of a student of the group)")</span><input class="input input-sm" name="leaderEmail" type="email" value="@g.Leader?.Email" /></label>
+                            <div class="flex gap-2 items-end">
+                                <button class="btn btn-primary btn-sm" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить", "Сақтау", "Save")</button>
+                                <button class="btn btn-ghost btn-sm" type="submit" formaction="/Structure/Group/@g.Id/Delete" data-confirm-click="@L.T("Удалить группу?", "Топты жою керек пе?", "Delete the group?")">@Html.Icon("trash-2", "icon-sm")</button>
+                            </div>
+                        </form>
+                    </details>
+                }
+
+                <form method="post" action="/Structure/Faculty/@f.Id/Group" class="flex gap-2 wrap items-end">
+                    @Html.AntiForgeryToken()
+                    <label class="field"><span class="label">@L.T("Новая группа", "Жаңа топ", "New group")</span><input class="input input-sm" name="name" required maxlength="30" placeholder="IT-2401" /></label>
+                    <label class="field" style="width:130px"><span class="label">@L.T("Год поступления", "Түскен жылы", "Intake year")</span><input class="input input-sm" name="year" type="number" min="1990" max="2100" value="@DateTime.Now.Year" /></label>
+                    <label class="field"><span class="label">@L.T("Кафедра", "Кафедра", "Department")</span><select class="select select-sm" name="departmentId"><option value="">—</option>@foreach (var d in f.Departments) { <option value="@d.Id">@d.Name</option> }</select></label>
+                    <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</button>
+                </form>
+
+                @if (isAdmin)
+                {
+                    <form method="post" action="/Structure/Faculty/@f.Id/Delete" data-confirm="@L.T("Удалить факультет со всеми пустыми группами?", "Факультетті барлық бос топтарымен жою керек пе?", "Delete the faculty with all its empty groups?")" class="flex justify-end">
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn-ghost btn-sm text-error" type="submit">@Html.Icon("trash-2", "icon-sm") @L.T("Удалить факультет", "Факультетті жою", "Delete faculty")</button>
+                    </form>
+                }
+            </div>
+        </details>
+    }
+</div>
+
+@if (isAdmin)
+{
+    <section class="card mt-6" id="semesters">
+        <div class="card-head"><div><div class="card-title">@Html.Icon("calendar-range", "icon-sm") @L.T("Семестры", "Семестрлер", "Semesters")</div><div class="card-sub">@L.T("Один текущий; прошлые остаются архивом.", "Біреуі ағымдағы; өткендері мұрағат болып қалады.", "One is current; past ones remain as the archive.")</div></div></div>
+        @if (Model.Semesters.Count > 0)
+        {
+            <div class="table-wrap mb-4">
+                <table class="table table-stack">
+                    <thead><tr><th>@L.T("Название", "Атауы", "Name")</th><th>@L.T("Даты", "Күндер", "Dates")</th><th>@L.T("Статус", "Күйі", "Status")</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model.Semesters)
+                        {
+                            <tr>
+                                <td class="cell-main"><b>@s.Name</b></td>
+                                <td>@s.StartsOn.ToString("dd.MM.yyyy") — @s.EndsOn.ToString("dd.MM.yyyy")</td>
+                                <td>@if (s.IsCurrent) { <span class="badge badge-success">@L.T("Текущий", "Ағымдағы", "Current")</span> } else { <span class="badge">@(s.EndsOn < DateTime.Today ? L.T("Архив", "Мұрағат", "Archive") : L.T("Будущий", "Келесі", "Upcoming"))</span> }</td>
+                                <td class="flex gap-1 justify-end">
+                                    @if (!s.IsCurrent)
+                                    {
+                                        <form method="post" action="/Structure/Semester/@s.Id/Current">@Html.AntiForgeryToken()<button class="btn btn-ghost btn-sm" type="submit">@L.T("Сделать текущим", "Ағымдағы ету", "Make current")</button></form>
+                                        <form method="post" action="/Structure/Semester/@s.Id/Delete" data-confirm="@L.T("Удалить семестр?", "Семестрді жою керек пе?", "Delete the semester?")">@Html.AntiForgeryToken()<button class="icon-btn" type="submit" aria-label="@L.T("Удалить", "Жою", "Delete")">@Html.Icon("trash-2")</button></form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <form method="post" action="/Structure/Semester" class="flex gap-2 wrap items-end">
+            @Html.AntiForgeryToken()
+            <label class="field grow" style="min-width:180px"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input input-sm" name="name" required maxlength="100" placeholder="@L.T("Осень 2026", "Күз 2026", "Fall 2026")" /></label>
+            <label class="field"><span class="label">@L.T("Начало", "Басы", "Start")</span><input class="input input-sm" name="startsOn" type="date" required /></label>
+            <label class="field"><span class="label">@L.T("Конец", "Соңы", "End")</span><input class="input input-sm" name="endsOn" type="date" required /></label>
+            <label class="check"><input type="checkbox" name="current" value="true" /> <span>@L.T("Текущий", "Ағымдағы", "Current")</span></label>
+            <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</button>
+        </form>
+    </section>
+
+    <div class="modal-backdrop" id="facultyModal">
+        <form class="modal" method="post" action="/Structure/Faculty">
+            @Html.AntiForgeryToken()
+            <div class="flex items-center justify-between mb-4"><h2>@L.T("Новый факультет", "Жаңа факультет", "New faculty")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+            <div class="col gap-3">
+                <label class="field"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input" name="name" required maxlength="200" placeholder="@L.T("Факультет информационных технологий", "Ақпараттық технологиялар факультеті", "Faculty of Information Technology")" /></label>
+                <label class="field"><span class="label">@L.T("Код", "Код", "Code")</span><input class="input" name="code" maxlength="20" placeholder="FIT" /></label>
+                <label class="field"><span class="label">@L.T("Декан", "Декан", "Dean")</span><select class="select" name="deanId"><option value="">—</option>@foreach (var d in Model.Deans) { <option value="@d.Id">@d.Name (@d.Email)</option> }</select></label>
+                <div class="flex gap-3 justify-end mt-2"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Создать", "Жасау", "Create")</button></div>
+            </div>
+        </form>
+    </div>
+}

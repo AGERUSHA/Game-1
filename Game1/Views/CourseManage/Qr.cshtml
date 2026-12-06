@@ -1,0 +1,42 @@
+@model CourseInviteLink
+@{
+    Layout = null;
+    var url = (string)ViewData["Url"]!;
+    var course = (string)ViewData["Course"]!;
+    var host = $"{Context.Request.Host}/join";
+    ViewData["Title"] = $"{Model.Code} · {course}";
+}
+<!DOCTYPE html>
+<html lang="@L.Current">
+<head>
+    <partial name="_Head" />
+</head>
+<body class="projector">
+    <main class="projector-wrap">
+        <div class="projector-card">
+            <div class="projector-kitten" aria-hidden="true"><partial name="_Kitten" model="1" /></div>
+            <h1>@course</h1>
+            @if (Model.Section != null) { <p class="projector-sub">@L.T("Секция", "Секция", "Section") «@Model.Section.Name»</p> }
+            <div class="projector-grid">
+                <div id="qr" class="projector-qr" role="img" aria-label="QR: @url"></div>
+                <div class="projector-steps">
+                    <p>@L.T("1. Наведите камеру телефона на QR-код", "1. Телефон камерасын QR-кодқа бағыттаңыз", "1. Point your phone camera at the QR code")</p>
+                    <p>@L.T("или откройте", "немесе ашыңыз", "or open") <b>@host</b></p>
+                    <p>@L.T("2. Введите код:", "2. Кодты енгізіңіз:", "2. Type the code:")</p>
+                    <div class="projector-code">@Model.Code</div>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-outline projector-full" type="button" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">@Html.Icon("maximize") @L.T("Во весь экран", "Толық экран", "Full screen")</button>
+    </main>
+    <script src="~/lib/qrcode/qrcode.js"></script>
+    <script>
+        (function () {
+            var q = qrcode(0, "M"); q.addData(@Json.Serialize(url)); q.make();
+            document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 10, margin: 2, scalable: true });
+        })();
+    </script>
+    <script src="~/lib/lucide/lucide.min.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

@@ -112,12 +112,6 @@
                                 }
                             </div>
                             <p class="text-sm muted mt-1">@Model.AiSummary</p>
-                            @if (Model.Plagiarism is { } plagiarism)
-                            {
-                                <div class="flex gap-3 wrap mt-2 text-sm">
-                                    <span>@Html.Icon("shield-check", "icon-sm c-success") @L.T("Плагиат", "Плагиат", "Plagiarism"): <b>@plagiarism%</b></span>
-                                </div>
-                            }
                         </div>
                     </div>
                 }

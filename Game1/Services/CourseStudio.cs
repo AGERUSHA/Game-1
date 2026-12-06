@@ -146,6 +146,12 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
         await db.LessonCompletions.Where(x => x.Lesson.Module.CourseId == courseId).ExecuteDeleteAsync();
         await db.MaterialMarks.Where(m => m.Material.CourseId == courseId).ExecuteDeleteAsync();
         await db.Enrollments.Where(e => e.CourseId == courseId).ExecuteDeleteAsync();
+        await db.CourseInvites.Where(i => i.CourseId == courseId).ExecuteDeleteAsync();
+        await db.KittenKnowledges.Where(k => k.CourseId == courseId).ExecuteDeleteAsync();
+        await db.Tournaments.Where(t => t.CourseId == courseId).ExecuteDeleteAsync();   // entries and matches cascade
+        await db.TeachSessions.Where(t => t.CourseId == courseId).ExecuteDeleteAsync();   // turns cascade
+        await db.CourseInviteLinks.Where(l => l.CourseId == courseId).ExecuteDeleteAsync();
+        await db.CourseSections.Where(x => x.CourseId == courseId).ExecuteDeleteAsync();   // teachers, groups, deadlines cascade
         await db.CourseLanguages.Where(x => x.CourseId == courseId).ExecuteDeleteAsync();
         await db.Courses.Where(c => c.Id == courseId).ExecuteDeleteAsync();   // modules, lessons, materials, decks cascade
     }
@@ -161,6 +167,8 @@ public class CourseStudio(AppDbContext db, AssignmentStore assignments, Notifier
         var subs = db.Submissions.Where(s => list.Any(a => a.Id == s.AssignmentId));
         assignments.DeleteFolders(await subs.Select(s => s.Id).ToListAsync());
         await subs.ExecuteDeleteAsync();   // files cascade
+        await db.SectionDeadlines.Where(d => list.Any(a => a.Id == d.AssignmentId)).ExecuteDeleteAsync();
+        await db.DeadlineExtensions.Where(d => list.Any(a => a.Id == d.AssignmentId)).ExecuteDeleteAsync();
         await list.ExecuteDeleteAsync();
     }
 

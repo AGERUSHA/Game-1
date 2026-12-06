@@ -2,7 +2,15 @@
 @{
     var nav = ViewData["Nav"] as string ?? "";
     var me = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "student";
-    var items = me == "teacher"
+    var items = me == "dean"
+        ? new[]
+        {
+            ("d-dashboard", "/Dean", "landmark", L.T("Факультет", "Факультет", "Faculty")),
+            ("d-groups", "/Dean/Groups", "users", L.T("Группы", "Топтар", "Groups")),
+            ("d-reports", "/Dean/Reports", "file-text", L.T("Отчёты", "Есептер", "Reports")),
+            ("profile", "/Profile", "user-round", L.T("Профиль", "Профиль", "Profile")),
+        }
+        : me == "teacher"
         ? new[]
         {
             ("t-dashboard", "/Teacher/Dashboard", "layout-dashboard", L.T("Главная", "Басты бет", "Home")),

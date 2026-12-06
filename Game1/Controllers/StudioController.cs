@@ -51,9 +51,11 @@ public class StudioController(CourseStudio studio, AppDbContext db, LangService 
 
     public IActionResult Index() => RedirectToAction("Courses", IsAdmin ? "Admin" : "Teacher");
 
+    [RequirePermission("create")]
     public IActionResult Create() => View(new CourseEntity { Cover = "violet", Icon = "book-open", Level = CourseStudio.Levels[0], Hours = 10 });
 
     [HttpPost, ValidateAntiForgeryToken]
+    [RequirePermission("create")]
     public async Task<IActionResult> Create(IFormCollection form)
     {
         var info = Info(form);

@@ -4,8 +4,7 @@ namespace Game1.Services;
 
 /// <summary>
 /// Data contract used by all controllers.
-/// Current implementation: <see cref="MockEduDataService"/> (static mock data).
-/// Next stage: a SQL Server implementation registered in Program.cs instead of the mock.
+/// Implementation: <see cref="SqlEduDataService"/> (SQL Server).
 /// </summary>
 public interface IEduDataService
 {

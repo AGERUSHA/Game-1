@@ -10,7 +10,7 @@ namespace Game1.Services;
 /// filtered by course, groups and period. Every report is a set of columns over the same per-student metrics,
 /// so the "custom report" is simply the columns the teacher ticks.
 /// </summary>
-public class ReportBuilder(AppDbContext db, IHttpContextAccessor http, LangService L, ContentText content)
+public class ReportBuilder(AppDbContext db, IHttpContextAccessor http, LangService L, ContentText content, AccessService access)
 {
     public record Filter(string Kind = "progress", int Days = 30, int Course = 0, string[]? Groups = null, string[]? Cols = null);
     public record Column(string Key, string[] Name, bool Number, Func<StudentMetrics, object?> Value);
@@ -70,14 +70,17 @@ public class ReportBuilder(AppDbContext db, IHttpContextAccessor http, LangServi
     private string N(string[] t) => L.T(t[0], t[1], t[2]);
 
     /// <summary>Courses the report may cover: the teacher's own, every course for an admin.</summary>
-    public IQueryable<Models.CourseEntity> MyCourses() => IsAdmin ? db.Courses : db.Courses.Where(c => c.TeacherId == Me);
+    public IQueryable<Models.CourseEntity> MyCourses() => IsAdmin ? db.Courses : access.TaughtCourses(Me);
+
+    /// <summary>Enrollments the report may include (a section teacher sees only their sections).</summary>
+    private IQueryable<Models.Enrollment> MyEnrollments() => IsAdmin ? db.Enrollments : access.TaughtEnrollments(Me);
 
     /// <summary>For the filters: my courses and the groups of my students with their sizes.</summary>
     public async Task<(List<(int Id, string Title)> Courses, List<(string Group, int Count)> Groups)> ScopeAsync()
     {
         var courses = await MyCourses().OrderBy(c => c.Title).Select(c => new { c.Id, c.Title }).ToListAsync();
         var ids = courses.Select(c => c.Id).ToList();
-        var groups = await db.Enrollments.Where(e => ids.Contains(e.CourseId) && e.User.Role == "student")
+        var groups = await MyEnrollments().Where(e => ids.Contains(e.CourseId) && e.User.Role == "student")
             .Select(e => new { e.UserId, e.User.Group }).Distinct().ToListAsync();
         return (courses.Select(c => (c.Id, content.X(c.Title, L.Current))).ToList(),
             groups.GroupBy(g => string.IsNullOrWhiteSpace(g.Group) ? "—" : g.Group!).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key).ToList());
@@ -144,7 +147,7 @@ public class ReportBuilder(AppDbContext db, IHttpContextAccessor http, LangServi
 
     private async Task<List<StudentMetrics>> MetricsAsync(List<int> courseIds, DateTime since, string[] groups)
     {
-        var enrol = await db.Enrollments.Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student")
+        var enrol = await MyEnrollments().Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student")
             .Select(e => new { e.UserId, e.CourseId, e.User.FirstName, e.User.LastName, e.User.Email, e.User.Group, e.User.LastLoginAt }).ToListAsync();
         if (groups.Length > 0) enrol = enrol.Where(e => groups.Contains(string.IsNullOrWhiteSpace(e.Group) ? "—" : e.Group)).ToList();
         var ids = enrol.Select(e => e.UserId).Distinct().ToList();

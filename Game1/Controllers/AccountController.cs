@@ -16,7 +16,7 @@ namespace Game1.Controllers;
 /// Passwords are hashed with PasswordHasher (PBKDF2 + salt) and never stored in plain text.
 /// </summary>
 public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, LangService L, IAuthenticationSchemeProvider schemes,
-    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env, AuditLog audit) : Controller
+    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env, AuditLog audit, InviteService invites) : Controller
 {
     [HttpGet]
     public IActionResult Login(string? returnUrl)
@@ -42,7 +42,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
     public async Task<IActionResult> DevLogin(string role)
     {
         if (!DevLoginAllowed) return NotFound();
-        if (role is not ("student" or "teacher" or "admin")) return BadRequest();
+        if (role is not ("student" or "teacher" or "dean" or "admin")) return BadRequest();
 
         var email = $"dev.{role}@eduai.local";
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
@@ -52,8 +52,8 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             {
                 Email = email,
                 Role = role,
-                FirstName = role switch { "teacher" => "Демо", "admin" => "Демо", _ => "Акерке" },
-                LastName = role switch { "teacher" => "Преподаватель", "admin" => "Админ", _ => "Студент" },
+                FirstName = role switch { "student" => "Акерке", _ => "Демо" },
+                LastName = role switch { "teacher" => "Преподаватель", "admin" => "Админ", "dean" => "Деканат", _ => "Студент" },
             };
             db.Users.Add(user);
         }
@@ -143,8 +143,10 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         return RedirectToDashboard(user.Role);
     }
 
+    /// <summary>Sign-up form; an invitation link passes its address and where to return (the course opens after confirmation).</summary>
     [HttpGet]
-    public IActionResult Register() => View(new RegisterViewModel());
+    public IActionResult Register(string? returnUrl, string? email) =>
+        View(new RegisterViewModel { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null, Email = email?.Trim() ?? "" });
 
     private string RegistrationClosedText => L.T("Самостоятельная регистрация студентов закрыта. Аккаунт создаёт администратор.",
         "Студенттердің өз бетімен тіркелуі жабық. Аккаунтты әкімші жасайды.",
@@ -156,7 +158,11 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         if (model.Role is not ("student" or "teacher")) model.Role = "student";
 
         // Admin → Settings → "Open registration" off: students can't sign themselves up (teachers still can, with approval).
-        if (model.Role == "student" && !PlatformSettings.Current.OpenRegistration)
+        // A personal course invitation to this address still lets the student in.
+        var invitedEmail = (model.Email ?? "").Trim().ToLowerInvariant();
+        var invited = await db.CourseInvites.AnyAsync(i => i.Email == invitedEmail && i.ExpiresAt > DateTime.UtcNow
+            && (i.Status == CourseInvite.Sent || i.Status == CourseInvite.Opened));
+        if (model.Role == "student" && !PlatformSettings.Current.OpenRegistration && !invited)
         {
             ViewData["Error"] = RegistrationClosedText;
             return View(ClearPasswords(model));
@@ -170,7 +176,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             return View(ClearPasswords(model));
         }
 
-        var email = model.Email.Trim().ToLowerInvariant();
+        var email = invitedEmail;
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
         if (user is { EmailConfirmed: true } or { Status: "blocked" })
         {
@@ -193,7 +199,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         await audit.LogAsync("auth", "registered", user.Role, user.Email, user.Id);
 
         await SendCodeAsync(user, EmailCode.Confirm);
-        return RedirectToAction(nameof(ConfirmEmail), new { email });
+        return RedirectToAction(nameof(ConfirmEmail), new { email, returnUrl = Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl : null });
     }
 
     // ------------------------------------------------------------ Confirm email
@@ -237,6 +243,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
         }
         user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
+        await invites.MarkRegisteredAsync(user);   // course invitations to this address now show "registered"
         await SignInAsync(user, rememberMe: true);
 
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
@@ -542,6 +549,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
     private IActionResult RedirectToDashboard(string role) => role switch
     {
         "teacher" => Redirect("/Teacher/Dashboard"),
+        "dean" => Redirect("/Dean"),
         "admin" => Redirect("/Admin/Dashboard"),
         _ => Redirect("/Student/Dashboard"),
     };

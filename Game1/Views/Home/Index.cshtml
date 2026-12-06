@@ -108,11 +108,12 @@
             </div>
         </div>
 
+        @{ var (fStudents, fCourses, fTeachers, fGames) = ((int, int, int, int))ViewData["Figures"]!; }
         <div class="stats-strip reveal">
-            <div><b data-count="12000" data-suffix="+">12 000+</b><span>@L.T("студентов", "студент", "students")</span></div>
-            <div><b data-count="120" data-suffix="+">120+</b><span>@L.T("курсов", "курс", "courses")</span></div>
-            <div><b data-count="350" data-suffix="+">350+</b><span>@L.T("преподавателей", "оқытушы", "teachers")</span></div>
-            <div><b data-count="94" data-suffix="%">94%</b><span>@L.T("довольных студентов", "риза студенттер", "satisfied students")</span></div>
+            <div><b data-count="@fStudents">@UiHelpers.Num(fStudents)</b><span>@L.T("студентов", "студент", "students")</span></div>
+            <div><b data-count="@fCourses">@UiHelpers.Num(fCourses)</b><span>@L.T("курсов", "курс", "courses")</span></div>
+            <div><b data-count="@fTeachers">@UiHelpers.Num(fTeachers)</b><span>@L.T("преподавателей", "оқытушы", "teachers")</span></div>
+            <div><b data-count="@fGames">@fGames</b><span>@L.T("обучающих игр", "оқу ойыны", "learning games")</span></div>
         </div>
     </div>
 </section>
@@ -308,7 +309,7 @@
             </div>
             <div><h5>@L.T("Платформа", "Платформа", "Platform")</h5><ul><li><a href="#features">@L.T("Возможности", "Мүмкіндіктер", "Features")</a></li><li><a href="/Student/Courses">@L.T("Курсы", "Курстар", "Courses")</a></li><li><a href="#ai">AI</a></li></ul></div>
             <div><h5>@L.T("Для кого", "Кімге арналған", "For")</h5><ul><li><a href="/Student/Dashboard">@L.T("Студентам", "Студенттерге", "Students")</a></li><li><a href="/Teacher/Dashboard">@L.T("Преподавателям", "Оқытушыларға", "Teachers")</a></li><li><a href="/Admin/Dashboard">@L.T("Администраторам", "Әкімшілерге", "Admins")</a></li></ul></div>
-            <div><h5>@L.T("Ресурсы", "Ресурстар", "Resources")</h5><ul><li><a href="/Home/DesignSystem">Design System</a></li><li><a href="/Home/Privacy">@L.T("Конфиденциальность", "Құпиялылық", "Privacy")</a></li><li><a href="/Account/Login">@L.T("Вход", "Кіру", "Sign in")</a></li></ul></div>
+            <div><h5>@L.T("Ресурсы", "Ресурстар", "Resources")</h5><ul><li><a href="/Home/Privacy">@L.T("Конфиденциальность", "Құпиялылық", "Privacy")</a></li><li><a href="/Account/Login">@L.T("Вход", "Кіру", "Sign in")</a></li></ul></div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 EDU AI. @L.T("Все права защищены.", "Барлық құқықтар қорғалған.", "All rights reserved.")</span>

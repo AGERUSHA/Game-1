@@ -104,6 +104,9 @@ public class Enrollment
     public int CourseId { get; set; }
     public CourseEntity Course { get; set; } = null!;
     public int? Rating { get; set; }
+    /// <summary>Section of the course the student studies in (null = the course has no sections).</summary>
+    public int? SectionId { get; set; }
+    public CourseSection? Section { get; set; }
     public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
     /// <summary>Last lesson opened or completed — "Continue" on the dashboard goes to the most recent course.</summary>
     public DateTime LastActivityAt { get; set; } = DateTime.UtcNow;

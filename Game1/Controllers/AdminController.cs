@@ -16,7 +16,7 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
     EmailSender emailSender, AssignmentStore assignments, Notifier notifier, ILogger<AdminController> log, CourseStudio studio,
     GameService games, AuditLog audit, PasswordResetTokens resetTokens) : Controller
 {
-    private static readonly string[] AllowedRoles = ["student", "teacher", "admin"];
+    private static readonly string[] AllowedRoles = ["student", "teacher", "dean", "admin"];
 
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -34,7 +34,20 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
             await games.GameRowsAsync(null, since), await games.HardestAsync(since), null, await games.FlaggedAsync(), true));
     }
 
-    public IActionResult Dashboard() => View(data);
+    /// <summary>Overview: real counts with the change over the last 30 days, and the health checks of /health.</summary>
+    public async Task<IActionResult> Dashboard([FromServices] Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckService health)
+    {
+        var monthAgo = DateTime.UtcNow.AddDays(-30);
+        var today = DateTime.UtcNow.Date;
+        ViewData["Counts"] = new AdminCounts(
+            await db.Users.CountAsync(), await db.Users.CountAsync(u => u.CreatedAt >= monthAgo),
+            await db.Users.CountAsync(u => u.Role == "teacher"), await db.Users.CountAsync(u => u.Role == "teacher" && u.CreatedAt >= monthAgo),
+            await db.Courses.CountAsync(), await db.Courses.CountAsync(c => c.CreatedAt >= monthAgo),
+            await db.Users.CountAsync(u => u.LastLoginAt >= today));
+        ViewData["Health"] = await SystemHealth.RunAsync(health);
+        return View(data);
+    }
+    public record AdminCounts(int Users, int UsersNew, int Teachers, int TeachersNew, int Courses, int CoursesNew, int ActiveToday);
 
     public IActionResult Users() => View(data.GetUsers());
 
@@ -138,6 +151,7 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
         var user = await db.Users.FindAsync(id);
         if (user == null) return NotFound();
         await assignments.DeleteUserFilesAsync(user.Id);
+        await AccessService.ReleaseUserAsync(db, user.Id);
         db.Users.Remove(user);
         await db.SaveChangesAsync();
         await audit.LogAsync("security", "user_deleted", user.Email);
@@ -148,43 +162,99 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
 
     public IActionResult Import() => View();
 
-    public record ImportRow(string? First, string? Last, string? Email, string? Role, string? Group);
+    public record ImportRow(string? First, string? Last, string? Email, string? Role, string? Group, string? Faculty = null, string? Department = null, int? Year = null);
 
     /// <summary>
-    /// Bulk import from the CSV preview (rows are checked again here). Each new account gets no password:
-    /// an invitation email carries a 7-day link to set one (or the person signs in with Google / Microsoft).
-    /// Addresses that already exist are skipped.
+    /// Bulk import (also a whole faculty from one file): creates accounts and emails each a link to set a password;
+    /// faculty / department / group columns create the university structure on the way and put students into their groups.
+    /// Existing addresses are not duplicated: a student already registered is only moved into the group from the file ("updated").
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ImportUsers([FromBody] List<ImportRow>? rows)
     {
-        if (rows is not { Count: > 0 and <= 2500 }) return BadRequest();
+        if (rows is not { Count: > 0 and <= 5000 }) return BadRequest();
         var emailCheck = new System.ComponentModel.DataAnnotations.EmailAddressAttribute();
         var wanted = rows.Select(r => r.Email?.Trim().ToLowerInvariant() ?? "").ToList();
-        var existing = (await db.Users.Where(u => wanted.Contains(u.Email)).Select(u => u.Email).ToListAsync()).ToHashSet();
+        var existing = await db.Users.Where(u => wanted.Contains(u.Email)).ToDictionaryAsync(u => u.Email);
         var created = new List<User>();
+        var updated = 0;
         var skipped = new List<object>();
         var seen = new HashSet<string>();
 
+        // structure cache: names are unique, so look them up once
+        var faculties = await db.Faculties.ToDictionaryAsync(f => f.Name.ToLower());
+        var departments = await db.Departments.ToListAsync();
+        var groups = await db.StudyGroups.ToDictionaryAsync(g => g.Name.ToLower());
+        int facultiesNew = 0, groupsNew = 0, departmentsNew = 0;
+        static string Cut(string? v, int n) => (v ?? "").Trim() is var t && t.Length > n ? t[..n] : (v ?? "").Trim();
+
+        async Task<StudyGroup?> GroupFor(ImportRow r)
+        {
+            var name = Cut(r.Group, 30);
+            if (name.Length == 0) return null;
+            if (groups.TryGetValue(name.ToLower(), out var g)) return g;
+            var fname = Cut(r.Faculty, 200);
+            if (fname.Length == 0) fname = "Общий факультет";
+            if (!faculties.TryGetValue(fname.ToLower(), out var f))
+            {
+                f = new Faculty { Name = fname, Code = fname == "Общий факультет" ? "GEN" : "" };
+                db.Faculties.Add(f);
+                await db.SaveChangesAsync();
+                faculties[fname.ToLower()] = f;
+                facultiesNew++;
+            }
+            Department? dep = null;
+            var dname = Cut(r.Department, 200);
+            if (dname.Length > 0)
+            {
+                dep = departments.FirstOrDefault(d => d.FacultyId == f.Id && string.Equals(d.Name, dname, StringComparison.OrdinalIgnoreCase));
+                if (dep == null)
+                {
+                    dep = new Department { FacultyId = f.Id, Name = dname };
+                    db.Departments.Add(dep);
+                    await db.SaveChangesAsync();
+                    departments.Add(dep);
+                    departmentsNew++;
+                }
+            }
+            g = new StudyGroup { FacultyId = f.Id, DepartmentId = dep?.Id, Name = name, Year = r.Year is >= 1990 and <= 2100 ? r.Year.Value : 0 };
+            db.StudyGroups.Add(g);
+            await db.SaveChangesAsync();
+            groups[name.ToLower()] = g;
+            groupsNew++;
+            return g;
+        }
+
+        var line = 1;
         foreach (var r in rows)
         {
+            line++;
             var email = r.Email?.Trim().ToLowerInvariant() ?? "";
             var first = (r.First ?? "").Trim();
-            string? why = first.Length == 0 ? L.T("нет имени", "аты жоқ", "no name")
+            string? why = first.Length == 0 && !existing.ContainsKey(email) ? L.T("нет имени", "аты жоқ", "no name")
                 : email.Length > 256 || !emailCheck.IsValid(email) || !email.Contains('.') ? L.T("неверный email", "email қате", "invalid email")
                 : !seen.Add(email) ? L.T("повтор в файле", "файлда қайталанады", "duplicate in file")
-                : existing.Contains(email) ? L.T("уже зарегистрирован", "тіркелген", "already registered")
                 : null;
-            if (why != null) { skipped.Add(new { email, reason = why }); continue; }
+            if (why != null) { skipped.Add(new { line, email, reason = why }); continue; }
 
             var role = AllowedRoles.Contains(r.Role?.Trim().ToLowerInvariant()) ? r.Role!.Trim().ToLowerInvariant() : "student";
-            var group = (r.Group ?? "").Trim();
+            var group = role == "student" ? await GroupFor(r) : null;
+            if (existing.TryGetValue(email, out var known))
+            {
+                if (known.Role == "student" && group != null && known.GroupId != group.Id)
+                {
+                    known.GroupId = group.Id;
+                    known.Group = group.Name;
+                    updated++;
+                }
+                else skipped.Add(new { line, email, reason = L.T("уже зарегистрирован, менять нечего", "тіркелген, өзгертетін ештеңе жоқ", "already registered, nothing to change") });
+                continue;
+            }
             var user = new User
             {
-                FirstName = first[..Math.Min(first.Length, 100)],
-                LastName = (r.Last ?? "").Trim() is var last && last.Length > 100 ? last[..100] : (r.Last ?? "").Trim(),
+                FirstName = Cut(first, 100), LastName = Cut(r.Last, 100),
                 Email = email, Role = role, Status = "active", EmailConfirmed = false, PasswordHash = "",
-                Group = group.Length == 0 ? null : group[..Math.Min(group.Length, 30)],
+                GroupId = group?.Id, Group = group?.Name,
             };
             db.Users.Add(user);
             created.Add(user);
@@ -197,9 +267,26 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
             try { await SendInviteAsync(u); emailed++; }
             catch (Exception ex) { log.LogError(ex, "Invitation email to {Email} failed", u.Email); }
         }
-        if (created.Count > 0)
-            await audit.LogAsync("role", "users_imported", L.T($"{created.Count} создано, {skipped.Count} пропущено", $"{created.Count} жасалды, {skipped.Count} өткізілді", $"{created.Count} created, {skipped.Count} skipped"));
-        return Json(new { created = created.Count, emailed, mailOn = emailSender.IsConfigured, skipped });
+        if (created.Count > 0 || updated > 0 || groupsNew > 0)
+            await audit.LogAsync("role", "users_imported", L.T($"{created.Count} создано, {updated} обновлено, {skipped.Count} пропущено, групп +{groupsNew}", $"{created.Count} жасалды, {updated} жаңартылды, {skipped.Count} өткізілді, топ +{groupsNew}", $"{created.Count} created, {updated} updated, {skipped.Count} skipped, groups +{groupsNew}"));
+        return Json(new { created = created.Count, updated, emailed, mailOn = emailSender.IsConfigured, skipped, facultiesNew, departmentsNew, groupsNew });
+    }
+
+    /// <summary>An Excel file (.xlsx) for the import: the first sheet comes back as CSV text, parsed and checked in the browser like a CSV.</summary>
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(10_000_000)]
+    public IActionResult ImportXlsx(IFormFile? file)
+    {
+        if (file == null || file.Length == 0) return BadRequest();
+        try
+        {
+            using var stream = file.OpenReadStream();
+            return Content(XlsxReader.FirstSheetAsCsv(stream), "text/plain; charset=utf-8");
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "XLSX import could not be read");
+            return BadRequest();
+        }
     }
 
     private async Task SendInviteAsync(User user)

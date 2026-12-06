@@ -3,7 +3,8 @@ namespace Game1.Services;
 /// <summary>
 /// The permission matrix on Admin → Roles: built-in roles, permissions, default cells, plus the admin's
 /// saved changes and extra roles from <see cref="PlatformSettings"/>. Cell values: y = full, n = denied, l = limited.
-/// It documents the access policy; the code enforces the three system roles (student / teacher / admin) itself.
+/// The matrix is enforced: AccessService.CanAsync / [RequirePermission] check it on grading, exporting, creating courses
+/// and the dean's reports, for the account role plus the curator / class leader roles taken from the university structure.
 /// </summary>
 public static class Rbac
 {

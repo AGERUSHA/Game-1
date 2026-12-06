@@ -43,14 +43,104 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Game zone history (Models/GameEntities.cs)
     public DbSet<GameSession> GameSessions => Set<GameSession>();
     public DbSet<GameStat> GameStats => Set<GameStat>();
-    public DbSet<GameWaitlist> GameWaitlist => Set<GameWaitlist>();
 
     // Admin: audit log and platform settings (Models/AdminEntities.cs)
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
 
+    // University structure, course sections and invitations (Models/UniversityEntities.cs)
+    public DbSet<Faculty> Faculties => Set<Faculty>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<StudyGroup> StudyGroups => Set<StudyGroup>();
+    public DbSet<Semester> Semesters => Set<Semester>();
+    public DbSet<CourseSection> CourseSections => Set<CourseSection>();
+    public DbSet<SectionTeacher> SectionTeachers => Set<SectionTeacher>();
+    public DbSet<SectionGroup> SectionGroups => Set<SectionGroup>();
+    public DbSet<SectionDeadline> SectionDeadlines => Set<SectionDeadline>();
+    public DbSet<DeadlineExtension> DeadlineExtensions => Set<DeadlineExtension>();
+    public DbSet<CourseInviteLink> CourseInviteLinks => Set<CourseInviteLink>();
+    public DbSet<CourseInvite> CourseInvites => Set<CourseInvite>();
+
+    // "Teach Mysykai" (Models/MascotEntities.cs)
+    public DbSet<KittenKnowledge> KittenKnowledges => Set<KittenKnowledge>();
+    public DbSet<Misconception> Misconceptions => Set<Misconception>();
+    public DbSet<TeachSession> TeachSessions => Set<TeachSession>();
+    public DbSet<TeachTurn> TeachTurns => Set<TeachTurn>();
+
+    // Real-time party games and tournaments (Models/PartyEntities.cs, Models/TournamentEntities.cs)
+    public DbSet<PartyMatch> PartyMatches => Set<PartyMatch>();
+    public DbSet<PartyMistake> PartyMistakes => Set<PartyMistake>();
+    public DbSet<PlayerRating> PlayerRatings => Set<PlayerRating>();
+    public DbSet<PlayerReport> PlayerReports => Set<PlayerReport>();
+    public DbSet<PlayerSanction> PlayerSanctions => Set<PlayerSanction>();
+    public DbSet<Tournament> Tournaments => Set<Tournament>();
+    public DbSet<TournamentEntry> TournamentEntries => Set<TournamentEntry>();
+    public DbSet<TournamentMatch> TournamentMatches => Set<TournamentMatch>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<PartyMatch>().HasOne(m => m.Course).WithMany().OnDelete(DeleteBehavior.SetNull);
+        b.Entity<PartyMatch>().HasIndex(m => new { m.CourseId, m.FinishedAt });
+        b.Entity<PartyMistake>().HasOne(m => m.Match).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PartyMistake>().HasIndex(m => new { m.CourseId, m.Topic });
+        b.Entity<PlayerRating>().HasOne(r => r.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PlayerRating>().HasIndex(r => new { r.UserId, r.Mode }).IsUnique();
+        b.Entity<PlayerReport>().HasOne(r => r.Target).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PlayerReport>().HasIndex(r => new { r.Status, r.CreatedAt });
+        b.Entity<PlayerSanction>().HasOne(s => s.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PlayerSanction>().HasIndex(s => new { s.UserId, s.Until });
+        b.Entity<Tournament>().HasOne(t => t.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TournamentEntry>().HasOne(e => e.Tournament).WithMany(t => t.Entries).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TournamentEntry>().HasOne(e => e.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TournamentEntry>().HasIndex(e => new { e.TournamentId, e.UserId }).IsUnique();
+        b.Entity<TournamentMatch>().HasOne(m => m.Tournament).WithMany(t => t.Matches).OnDelete(DeleteBehavior.Cascade);
+
+        b.Entity<KittenKnowledge>().HasOne(k => k.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<KittenKnowledge>().HasOne(k => k.Course).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<KittenKnowledge>().HasIndex(k => new { k.UserId, k.CourseId, k.Topic }).IsUnique();
+        b.Entity<Misconception>().HasOne(m => m.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Misconception>().HasIndex(m => new { m.CourseId, m.Topic });
+        b.Entity<TeachSession>().HasOne(s => s.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TeachSession>().HasOne(s => s.Course).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<TeachSession>().HasIndex(s => new { s.UserId, s.StartedAt });
+        b.Entity<TeachTurn>().HasOne(t => t.Session).WithMany(s => s.Turns).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<TeachTurn>().HasIndex(t => new { t.TeacherLabel, t.Who });
+
+        // Structure: deleting a user never deletes a faculty or group — the reference is cleared instead.
+        b.Entity<Faculty>().HasOne(f => f.Dean).WithMany().OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Faculty>().HasIndex(f => f.Name).IsUnique();
+        b.Entity<Department>().HasOne(d => d.Faculty).WithMany(f => f.Departments).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<StudyGroup>().HasOne(g => g.Faculty).WithMany(f => f.Groups).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<StudyGroup>().HasOne(g => g.Department).WithMany(d => d.Groups).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<StudyGroup>().HasOne(g => g.Curator).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<StudyGroup>().HasOne(g => g.Leader).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<StudyGroup>().HasIndex(g => g.Name).IsUnique();
+        b.Entity<User>().HasOne(u => u.StudyGroup).WithMany().HasForeignKey(u => u.GroupId).OnDelete(DeleteBehavior.SetNull);
+
+        b.Entity<CourseSection>().HasOne(s => s.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionTeacher>().HasOne(t => t.Section).WithMany(s => s.Teachers).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionTeacher>().HasOne(t => t.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionTeacher>().HasIndex(t => new { t.SectionId, t.UserId }).IsUnique();
+        b.Entity<SectionGroup>().HasOne(g => g.Section).WithMany(s => s.Groups).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionGroup>().HasOne(g => g.Group).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionGroup>().HasIndex(g => new { g.SectionId, g.GroupId }).IsUnique();
+        b.Entity<SectionDeadline>().HasOne(d => d.Section).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SectionDeadline>().HasOne(d => d.Assignment).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<SectionDeadline>().HasIndex(d => new { d.SectionId, d.AssignmentId }).IsUnique();
+        b.Entity<DeadlineExtension>().HasOne(d => d.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<DeadlineExtension>().HasOne(d => d.Assignment).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<DeadlineExtension>().HasIndex(d => new { d.AssignmentId, d.UserId }).IsUnique();
+        b.Entity<Enrollment>().HasOne(e => e.Section).WithMany().OnDelete(DeleteBehavior.NoAction);
+
+        b.Entity<CourseInviteLink>().HasOne(l => l.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CourseInviteLink>().HasOne(l => l.Section).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<CourseInviteLink>().HasIndex(l => l.Code).IsUnique();
+        b.Entity<CourseInvite>().HasOne(i => i.Course).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CourseInvite>().HasOne(i => i.Section).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<CourseInvite>().HasOne(i => i.User).WithMany().OnDelete(DeleteBehavior.NoAction);
+        b.Entity<CourseInvite>().HasIndex(i => i.Token).IsUnique();
+        b.Entity<CourseInvite>().HasIndex(i => new { i.CourseId, i.Email });
+
         b.Entity<User>().HasIndex(u => u.Email).IsUnique();
 
         b.Entity<ExternalLogin>().HasIndex(l => new { l.Provider, l.ProviderKey }).IsUnique();
@@ -115,8 +205,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<GameStat>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
         b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
 
-        b.Entity<GameWaitlist>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
-        b.Entity<GameWaitlist>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
 
         b.Entity<AuditEvent>().HasIndex(x => x.CreatedAt);
         b.Entity<AuditEvent>().HasIndex(x => new { x.Kind, x.CreatedAt });

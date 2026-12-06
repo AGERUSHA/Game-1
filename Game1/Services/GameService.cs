@@ -10,9 +10,8 @@ namespace Game1.Services;
 /// here from the catalog's limits — the client only reports what happened. Also the statistics read by the
 /// hub, the "My history" tab, the profile and the teacher / admin screens.
 ///
-/// XP of a round (the rules games.js used to apply in the browser):
-///   base (clamped, see <see cref="CheckBase"/>) · perfect +50% · first win of the day in this game +20 ·
-///   game of the day ×2 · repeats today: rounds 1–3 100%, 4–5 50%, then 20% · at most <see cref="DailyCap"/> XP a day from games.
+/// XP of a round: the base the client reports is checked (<see cref="CheckBase"/>), then <see cref="GameXp.Compute"/>
+/// turns it into XP of the game's level and play mode, with the win bonus, game of the day, repeats and the daily cap.
 /// </summary>
 public class GameService(AppDbContext db, Progression progression, GameCatalog catalog, LangService L, StudyStore study, ILogger<GameService> log)
 {
@@ -31,7 +30,7 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
 
     public async Task<GameSession?> StartAsync(int userId, string gameId, string? mode)
     {
-        if (catalog.Find(gameId) is not { Playable: true }) return null;
+        if (catalog.Find(gameId) == null) return null;
         var s = new GameSession
         {
             UserId = userId, GameId = gameId, Mode = Clip(mode, 30) ?? "",
@@ -73,26 +72,20 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
         s.Flag = flag;
         if (flag != null) log.LogWarning("Game round {Id} of user {User} rejected: {Flag}", s.Id, userId, flag);
 
-        // ---- XP (server side)
-        var lines = new List<Line> { new(L.T("Очки за игру", "Ойын ұпайы", "Round points"), baseXp) };
-        var total = baseXp;
+        // ---- XP (server side, rules in GameXp)
         var dayStart = Progression.DayStartUtc(Progression.Today);
         var today = db.GameSessions.Where(x => x.UserId == userId && x.FinishedAt >= dayStart && x.Id != s.Id);
-        if (s.Perfect && baseXp > 0) { var b = (int)Math.Round(baseXp * .5); total += b; lines.Add(new(L.T("Без ошибок +50%", "Қатесіз +50%", "Perfect +50%"), b)); }
-        if (s.Win && baseXp > 0 && !await today.AnyAsync(x => x.GameId == s.GameId && x.Win && x.Flag == null))
-        { total += 20; lines.Add(new(L.T("Первая победа дня", "Күннің алғашқы жеңісі", "First win today"), 20)); }
-        if (s.IsGameOfDay && total > 0) { lines.Add(new(L.T("Игра дня ×2", "Күн ойыны ×2", "Game of the day ×2"), total)); total *= 2; }
-        var plays = await today.CountAsync(x => x.GameId == s.GameId) + 1;
-        var factor = plays <= 3 ? 1.0 : plays <= 5 ? .5 : .2;   // repeats count less — learn, don't farm
-        if (factor < 1 && total > 0)
-        {
-            var cut = total - (int)Math.Round(total * factor); total -= cut;
-            lines.Add(new(L.T($"Повтор: {factor * 100:0}% XP", $"Қайталау: {factor * 100:0}% XP", $"Repeat: {factor * 100:0}% XP"), -cut));
-        }
+        var hardIds = catalog.All().Where(g => g.Difficulty >= GameXp.HardLevel).Select(g => g.Id).ToList();
+        // The first rewarded win of the day in a 🔥/👑 game carried the above-cap bonus
+        var bonusGiven = await today.AnyAsync(x => hardIds.Contains(x.GameId) && x.Win && x.Flag == null && x.XpAwarded >= GameXp.HardWinBonus);
         var xpToday = await today.SumAsync(x => (int?)x.XpAwarded) ?? 0;
-        var room = Math.Max(0, DailyCap - xpToday);
-        var capped = false;
-        if (total > room) { lines.Add(new(L.T("Дневной лимит", "Күндік шек", "Daily cap"), room - total)); total = room; capped = true; }
+        var mode = GameXp.ModeOf(s.Mode);
+        var xp = GameXp.Compute(new(baseXp, game.MaxXp, game.Difficulty, mode, s.Win, s.IsGameOfDay,
+            await today.CountAsync(x => x.GameId == s.GameId) + 1,
+            Math.Max(0, xpToday - (bonusGiven ? GameXp.HardWinBonus : 0)), DailyCap, bonusGiven));
+        var lines = xp.Lines.Select(x => new Line(LineText(x, game, mode), x.Value)).ToList();
+        var total = xp.Total;
+        var capped = xp.Capped;
 
         s.XpAwarded = total;
         await db.SaveChangesAsync();
@@ -147,6 +140,37 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
         if (duration < minFull) b = Math.Min(b, (int)Math.Ceiling(game.MaxXp * (double)duration / minFull));
         return (b, null);
     }
+
+    private string LineText(GameXp.Line x, GameInfo game, string mode) => x.Kind switch
+    {
+        GameXp.LineKind.Level => L.T($"Очки за игру · уровень {game.Level.Icon}", $"Ойын ұпайы · деңгей {game.Level.Icon}", $"Round points · level {game.Level.Icon}"),
+        GameXp.LineKind.Mode => L.T($"Режим «{ModeName(mode)}» ×{x.Factor:0.#}", $"«{ModeName(mode)}» режимі ×{x.Factor:0.#}", $"“{ModeName(mode)}” mode ×{x.Factor:0.#}"),
+        GameXp.LineKind.Win => L.T("Победа", "Жеңіс", "Win"),
+        GameXp.LineKind.GameOfDay => L.T("Игра дня ×2", "Күн ойыны ×2", "Game of the day ×2"),
+        GameXp.LineKind.Repeat => L.T($"Повтор: {x.Factor * 100:0}% XP", $"Қайталау: {x.Factor * 100:0}% XP", $"Repeat: {x.Factor * 100:0}% XP"),
+        GameXp.LineKind.Cap => L.T("Дневной лимит", "Күндік шек", "Daily cap"),
+        GameXp.LineKind.HardBonus => L.T("Первая сложная победа дня — сверх лимита", "Күннің алғашқы күрделі жеңісі — шектен тыс", "First hard win today — above the cap"),
+        _ => "",
+    };
+
+    /// <summary>
+    /// Level advice on the intro screen from the latest rounds (newest first): "harder" when 4 of the last 5 were
+    /// won with three stars, "easier" after three losses in a row, otherwise null. Never a lock — only a hint.
+    /// </summary>
+    public static string? Suggest(IReadOnlyList<GameSession> recent)
+    {
+        var fair = recent.Where(x => x.Flag == null).ToList();
+        if (fair.Count >= 3 && fair.Take(3).All(x => !x.Win)) return "easier";
+        if (fair.Count >= 5 && fair.Take(5).Count(x => x.Win && x.Stars >= 3) >= 4) return "harder";
+        return null;
+    }
+
+    public string ModeName(string mode) => mode switch
+    {
+        "hard" => L.T("Сложно", "Қиын", "Hard"),
+        "normal" => L.T("Нормально", "Қалыпты", "Normal"),
+        _ => L.T("Легко", "Оңай", "Easy"),
+    };
 
     private FinishResult Fail(string error) => new(false, error, 0, [], false, 0, DailyCap, false, 0, null);
 

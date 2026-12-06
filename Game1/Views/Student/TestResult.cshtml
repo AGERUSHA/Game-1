@@ -55,7 +55,7 @@
         </div>
     </div>
     <div class="result-side">
-        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Owl" model="Data.GetStudent().Level" /></div>
+        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Kitten" model="Data.GetStudent().Level" /></div>
         @Html.Ring(pct, 150, 12, null, passed ? null : "ring-warn")
     </div>
 </section>

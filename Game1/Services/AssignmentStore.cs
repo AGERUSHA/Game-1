@@ -100,11 +100,14 @@ public class AssignmentStore(AppDbContext db, CourseStore courses, IWebHostEnvir
     // ------------------------------------------------------------------ grading
 
     /// <summary>
-    /// Submissions a teacher may open: the ones handed in on the courses they own.
+    /// Submissions a teacher may open: handed in on the courses they own, or by students of the sections they teach.
     /// An admin sees every queue.
     /// </summary>
     public IQueryable<SubmissionEntity> Reviewable(int teacherId, bool admin) =>
-        db.Submissions.Where(s => admin || s.Assignment.Course.TeacherId == teacherId);
+        admin ? db.Submissions
+        : db.Submissions.Where(s => s.Assignment.Course.TeacherId == teacherId
+            || db.Enrollments.Any(e => e.UserId == s.UserId && e.CourseId == s.Assignment.CourseId && e.SectionId != null
+                && db.SectionTeachers.Any(t => t.SectionId == e.SectionId && t.UserId == teacherId)));
 
     /// <summary>
     /// Approves a grade: the work becomes "graded" and the student is paid XP in proportion to the score.

@@ -132,13 +132,31 @@
     hideAll() { $$("[data-hud]").forEach(e => e.hidden = true); },
   };
 
-  /** Countdown that survives pauses: timer(seconds, onTick(left), onEnd()). */
+  /* ---------- Play mode: Easy / Normal / Hard (chips "lvl-*" on every intro screen) ----------
+     The server multiplies XP by ×1 / ×1.5 / ×2 (Services/GameXp.cs); here the mode changes the game itself:
+     more time and an extra hint when easy, less time and half the hints when hard. Remembered per browser. */
+  const LVL_KEY = "edu_games_lvl";
+  const level = () => (option("lvl") || "lvl-easy").slice(4);
+  const timeScale = () => ({ easy: 1.25, normal: 1, hard: .75 })[level()] ?? 1;
+  const scaleTime = (s) => Math.max(5, Math.round(s * timeScale()));
+  function restoreLevel() {
+    let saved = null; try { saved = localStorage.getItem(LVL_KEY); } catch { }
+    const b = saved && $(`[data-opt-group="lvl"] [data-opt="lvl-${saved}"]`);
+    if (b) $$("[data-opt]", b.parentElement).forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-checked", x === b); });
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest('[data-opt-group="lvl"] [data-opt]');
+    if (b) try { localStorage.setItem(LVL_KEY, b.dataset.opt.slice(4)); } catch { }
+  });
+
+  /** Countdown that survives pauses: timer(seconds, onTick(left), onEnd()). The play mode stretches or shortens it. */
   function timer(seconds, onTick, onEnd) {
+    seconds = scaleTime(seconds);
     let left = seconds, id = null, paused = false;
     const t = {
       start() { t.stop(); onTick?.(left, seconds); id = setInterval(() => { if (paused) return; left--; onTick?.(left, seconds); if (left <= 0) { t.stop(); onEnd?.(); } }, 1000); return t; },
       stop() { clearInterval(id); id = null; },
-      reset(s) { left = seconds = s ?? seconds; },
+      reset(s) { left = seconds = s == null ? seconds : scaleTime(s); },
       add(s) { left = Math.max(0, left + s); onTick?.(left, seconds); if (left <= 0 && id) { t.stop(); onEnd?.(); } },
       pause(p) { paused = p; },
       get left() { return left; },
@@ -192,7 +210,9 @@
 
   const hints = {
     /** Called by a game on start: max per round, perStep per question (0 = no per-question limit). */
-    setup(o) { hintCfg = { max: Math.max(0, o.max ?? 3), perStep: o.perStep ?? 1, provider: o.provider }; hintUsed = 0; hintStep = 0; hintLevel = 0; clearHint(); renderHints(); },
+    setup(o) {
+      const base = Math.max(0, o.max ?? 3), lv = level();
+      hintCfg = { max: lv === "easy" ? base + 1 : lv === "hard" ? Math.floor(base / 2) : base, perStep: o.perStep ?? 1, provider: o.provider }; hintUsed = 0; hintStep = 0; hintLevel = 0; clearHint(); renderHints(); },
     /** A new question / level: the per-question budget and the hint level start over. */
     step() { hintStep = 0; hintLevel = 0; clearHint(); renderHints(); },
     off() { hintCfg = null; clearHint(); renderHints(); },
@@ -392,7 +412,7 @@
     $$("[data-opt]", g).forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-checked", x === b); });
     sfx.click();
   });
-  const option = (group) => $(`[data-opt-group="${group}"] [data-opt].active`)?.dataset.opt;
+  function option(group) { return $(`[data-opt-group="${group}"] [data-opt].active`)?.dataset.opt; }
 
   /* ---------- Intro screen helper: shows the stage when "Start" is pressed ---------- */
   function intro(onStart) {
@@ -420,7 +440,7 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", () => { renderSound(); importOnce(); });
+  document.addEventListener("DOMContentLoaded", () => { renderSound(); importOnce(); restoreLevel(); });
 
   /* ---------- Tutorial: "How to play" + tips step by step, then a practice round (not scored) ---------- */
   let practice = false;
@@ -476,6 +496,6 @@
   window.EduGames = {
     LANG, T, tr, esc, plain, rnd, shuffle, sample, seeded, pick, todayKey, dayNumber,
     setBest, setStars, getStars, state: load, patch, sfx, hud, timer, owl, floatText, shake, highlight, beginRound,
-    finish, gameOver, hints, intro, toIntro, option, emit, onAgain: (fn) => { againFn = fn; }, ready3D, tutorial, get practice() { return practice; },
+    finish, gameOver, hints, intro, toIntro, option, level, emit, onAgain: (fn) => { againFn = fn; }, ready3D, tutorial, get practice() { return practice; },
   };
 })();

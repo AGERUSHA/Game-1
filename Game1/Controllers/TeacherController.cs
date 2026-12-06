@@ -12,8 +12,8 @@ namespace Game1.Controllers;
 /// results, grading of real submissions, messages and invitations, and reports built from the database (Services/ReportBuilder).</summary>
 [Authorize(Roles = "teacher,admin")]
 public class TeacherController(IEduDataService data, AssignmentStore assignments, AppDbContext db, LangService L, CourseStudio studio, Notifier notifier,
-    GameService games, AuditLog audit, EmailSender mail, ILogger<TeacherController> log, ContentText content,
-    ReportBuilder reports, AiTutor aiTutor) : Controller
+    GameService games, AuditLog audit, EmailSender mail, ILogger<TeacherController> log,
+    ReportBuilder reports, AiTutor aiTutor, AccessService access) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsAdmin => User.IsInRole("admin");
@@ -29,7 +29,8 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
         return View(data.GetStudents());
     }
 
-    private IQueryable<CourseEntity> MyCourses() => IsAdmin ? db.Courses : db.Courses.Where(c => c.TeacherId == MyId);
+    /// <summary>Courses I work in: my own and those where I teach a section (all for an admin).</summary>
+    private IQueryable<CourseEntity> MyCourses() => access.TaughtCourses(MyId);
 
     /// <summary>A personal message to a student of one of my courses: a notification in their bell and an email.</summary>
     [HttpPost, ValidateAntiForgeryToken]
@@ -41,8 +42,8 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
             TempData["Error"] = L.T("Напишите сообщение (до 1000 символов).", "Хабарлама жазыңыз (1000 таңбаға дейін).", "Write a message (up to 1000 characters).");
             return RedirectToAction(nameof(Students));
         }
-        var mine = MyCourses().Select(c => c.Id);
-        var student = await db.Users.FirstOrDefaultAsync(u => u.Id == id && db.Enrollments.Any(e => e.UserId == id && mine.Contains(e.CourseId)));
+        var taught = access.TaughtEnrollments(MyId);
+        var student = await db.Users.FirstOrDefaultAsync(u => u.Id == id && taught.Any(e => e.UserId == id));
         if (student == null) return NotFound();
 
         var from = await MyNameAsync();
@@ -62,59 +63,27 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
     }
 
     /// <summary>
-    /// Invites people to one of my published courses by email. Registered students also get a notification;
-    /// others get a sign-up link. Up to 50 addresses at a time.
+    /// Invites people to one of my published courses by email (no limit — letters go through the background queue).
+    /// The status of every invitation is then on Teacher → My courses → Sections &amp; invitations.
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Invite(string? emails, int courseId, string? text)
+    public async Task<IActionResult> Invite(string? emails, int courseId, string? text, [FromServices] InviteService invites)
     {
-        var course = await MyCourses().FirstOrDefaultAsync(c => c.Id == courseId && c.Status == "published");
-        if (course == null) return NotFound();
+        var course = await access.OwnedCourseAsync(courseId);
+        if (course is not { Status: "published" }) return NotFound();
         var check = new System.ComponentModel.DataAnnotations.EmailAddressAttribute();
         var list = (emails ?? "").Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries)
             .Select(e => e.Trim().ToLowerInvariant()).Where(e => e.Length <= 256 && check.IsValid(e)).Distinct().ToList();
-        if (list.Count is 0 or > 50)
+        if (list.Count is 0 or > 5000)
         {
-            TempData["Error"] = L.T("Укажите от 1 до 50 email-адресов.", "1-ден 50-ге дейін email көрсетіңіз.", "Enter 1 to 50 email addresses.");
+            TempData["Error"] = L.T("Укажите от 1 до 5000 email-адресов.", "1-ден 5000-ға дейін email көрсетіңіз.", "Enter 1 to 5000 email addresses.");
             return RedirectToAction(nameof(Students));
         }
-        text = (text ?? "").Trim() is var t && t.Length > 500 ? t[..500] : (text ?? "").Trim();
-
-        var from = await MyNameAsync();
-        var title = content.X(course.Title, L.Current);
-        var courseUrl = Url.Action("CourseDetails", "Student", new { id = course.Id }, Request.Scheme)!;
-        var signUp = Url.Action("Register", "Account", null, Request.Scheme)!;
-        var users = await db.Users.Where(u => list.Contains(u.Email)).ToDictionaryAsync(u => u.Email);
-        var name = PlatformSettings.Current.PlatformName;
-        static string E(string s) => System.Net.WebUtility.HtmlEncode(s);
-        int notified = 0, emailed = 0;
-        foreach (var email in list)
-        {
-            var known = users.GetValueOrDefault(email);
-            if (known is { Role: "student", Status: "active" })
-            {
-                await notifier.NotifyAsync(known.Id, "course_invite", new { from, course = course.Title, text }, $"/Student/CourseDetails/{course.Id}", $"invite:{course.Id}");
-                notified++;
-            }
-            var intro = L.T($"{from} приглашает вас на курс «{title}» на платформе {name}.", $"{from} сізді {name} платформасындағы «{title}» курсына шақырады.", $"{from} invites you to the course “{title}” on {name}.");
-            var how = known != null
-                ? L.T("Откройте курс и нажмите «Записаться»:", "Курсты ашып, «Жазылу» батырмасын басыңыз:", "Open the course and press “Enroll”:")
-                : L.T("Зарегистрируйтесь с этим адресом, затем откройте курс:", "Осы мекенжаймен тіркеліп, курсты ашыңыз:", "Sign up with this address, then open the course:");
-            var links = known != null ? courseUrl : $"{signUp}\n{courseUrl}";
-            try
-            {
-                await mail.SendAsync(email, L.T($"Приглашение на курс «{title}»", $"«{title}» курсына шақыру", $"Invitation to “{title}”"),
-                    $@"<div style=""font-family:Arial,sans-serif;font-size:15px;color:#1f2937""><p>{E(intro)}</p>{(text.Length > 0 ? $@"<p style=""white-space:pre-wrap"">{E(text)}</p>" : "")}<p>{E(how)}</p>"
-                    + (known == null ? $@"<p><a href=""{E(signUp)}"">{E(signUp)}</a></p>" : "") + $@"<p><a href=""{E(courseUrl)}"">{E(courseUrl)}</a></p></div>",
-                    $"{intro}\n\n{(text.Length > 0 ? text + "\n\n" : "")}{how}\n{links}\n\n— {name}");
-                emailed++;
-            }
-            catch (Exception ex) { log.LogError(ex, "Invitation email to {Email} failed", email); }
-        }
-        await audit.LogAsync("role", "course_invite", $"{course.Title}: {list.Count}");
-        TempData["Success"] = L.T($"Приглашения отправлены: {emailed} писем, {notified} уведомлений на платформе.", $"Шақырулар жіберілді: {emailed} хат, платформада {notified} хабарландыру.", $"Invitations sent: {emailed} emails, {notified} in-app notifications.")
-            + (mail.IsConfigured ? "" : " " + L.T("(Почта не настроена — письма записаны в лог сервера.)", "(Пошта бапталмаған — хаттар сервер логына жазылды.)", "(Email isn't set up — letters went to the server log.)"));
-        return RedirectToAction(nameof(Students));
+        var r = await invites.InviteEmailsAsync(course, null, list, text, MyId, L.Current, $"{Request.Scheme}://{Request.Host}{Request.PathBase}", await MyNameAsync());
+        await audit.LogAsync("role", "course_invite", $"{course.Title}: {r.Created}");
+        TempData["Success"] = L.T($"Приглашений создано: {r.Created}, пропущено: {r.Skipped}. Письма уходят в фоне.", $"Шақырулар жасалды: {r.Created}, өткізілді: {r.Skipped}. Хаттар фонда жіберіледі.", $"Invitations created: {r.Created}, skipped: {r.Skipped}. Letters are sent in the background.")
+            + (mail.IsConfigured ? "" : " " + L.T("(Почта не настроена — письма записываются в лог сервера.)", "(Пошта бапталмаған — хаттар сервер логына жазылады.)", "(Email isn't set up — letters go to the server log.)"));
+        return Redirect($"/Teacher/Invites/{course.Id}?tab=people");
     }
 
     /// <summary>The teacher's own courses (editable) and colleagues' published courses (view only).</summary>
@@ -131,8 +100,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Remind(int id)
     {
-        var mine = IsAdmin ? db.Courses.Select(c => c.Id) : db.Courses.Where(c => c.TeacherId == MyId).Select(c => c.Id);
-        if (!await db.Enrollments.AnyAsync(e => e.UserId == id && mine.Contains(e.CourseId))) return NotFound();
+        if (!await access.TaughtEnrollments(MyId).AnyAsync(e => e.UserId == id)) return NotFound();
 
         await notifier.NotifyAsync(id, "reminder", new
         {
@@ -149,8 +117,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
     {
         // Game activity of the students of my courses (all students for an admin), last 30 days
         var me = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var courseIds = User.IsInRole("admin") ? db.Courses.Select(c => c.Id) : db.Courses.Where(c => c.TeacherId == me).Select(c => c.Id);
-        var students = await db.Enrollments.Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student").Select(e => e.UserId).Distinct().ToListAsync();
+        var students = await access.TaughtEnrollments(me).Where(e => e.User.Role == "student").Select(e => e.UserId).Distinct().ToListAsync();
         var since = DateTime.UtcNow.AddDays(-30);
         ViewData["Games"] = new GameStatsPanel(L.T("Игры студентов", "Студенттердің ойындары", "Students' games"),
             L.T("Ваши студенты за 30 дней", "Сіздің студенттеріңіз, 30 күн", "Your students, last 30 days"),
@@ -187,6 +154,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
         return View(r);
     }
 
+    [RequirePermission("export")]
     public async Task<IActionResult> ReportCsv(string? kind, int days = 30, int course = 0, [FromQuery] string[]? groups = null, [FromQuery] string[]? cols = null)
     {
         var f = F(kind, days, course, groups, cols);
@@ -197,6 +165,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
 
     /// <summary>Emails the report as CSV to the dean's office address set in Admin → Settings.</summary>
     [HttpPost, ValidateAntiForgeryToken]
+    [RequirePermission("export")]
     public async Task<IActionResult> SendReport(string? kind, int days = 30, int course = 0, string[]? groups = null, string[]? cols = null, string? back = null)
     {
         var to = PlatformSettings.Current.DeanEmail;
@@ -267,6 +236,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
         await db.Users.Where(u => u.Id == MyId).Select(u => (u.FirstName + " " + u.LastName).Trim()).FirstAsync();
 
     [HttpPost, ValidateAntiForgeryToken]
+    [RequirePermission("grade")]
     public async Task<IActionResult> Grade(int id, int score, string? feedback)
     {
         if (await GradableAsync(id) is not { } sub) return NotFound();
@@ -278,6 +248,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
     }
 
     [HttpPost, ValidateAntiForgeryToken]
+    [RequirePermission("grade")]
     public async Task<IActionResult> Return(int id, string? reason)
     {
         if (await GradableAsync(id) is not { } sub) return NotFound();
@@ -294,7 +265,7 @@ public class TeacherController(IEduDataService data, AssignmentStore assignments
         var f = await db.SubmissionFiles
             .Include(x => x.Submission).ThenInclude(s => s.Assignment).ThenInclude(a => a.Course)
             .FirstOrDefaultAsync(x => x.Id == id);
-        if (f == null || !(IsAdmin || f.Submission.Assignment.Course.TeacherId == MyId)) return NotFound();
+        if (f == null || !await assignments.Reviewable(MyId, IsAdmin).AnyAsync(s => s.Id == f.SubmissionId)) return NotFound();
         var path = assignments.PathOf(f);
         if (!System.IO.File.Exists(path)) return NotFound();
         return PhysicalFile(path, "application/octet-stream", f.FileName);

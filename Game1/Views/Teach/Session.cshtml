@@ -1,0 +1,137 @@
+@model TeachSession
+@{
+    ViewData["Title"] = L.T("Урок для Мысықай", "Мысықайға сабақ", "A lesson for Mysykai");
+    ViewData["Nav"] = "teach";
+    ViewData["Role"] = "student";
+    var know = ViewData["Know"] as Dictionary<string, double> ?? [];
+    var titles = ViewData["Titles"] as Dictionary<string, string> ?? [];
+    var topics = TeachService.TopicsOf(Model);
+    var opened = Model.Turns.Select(t => t.Topic).Distinct().ToList();
+    var current = Context.Request.Query["topic"].ToString() is { Length: > 0 } q && opened.Contains(q) ? q : opened.LastOrDefault() ?? topics[0];
+    var studentTurns = Model.Turns.Count(t => t.Who == "student" && t.Topic == current);
+    string LabelText(string? l) => l switch { "correct" => L.T("верно", "дұрыс", "correct"), "partial" => L.T("частично", "ішінара", "partial"), _ => L.T("неверно", "қате", "wrong") };
+}
+<div class="page-head">
+    <div>
+        <a class="back-link" href="/Teach?course=@Model.CourseId">@Html.Icon("arrow-left", "icon-sm") @L.T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai")</a>
+        <h1>@titles.GetValueOrDefault(current, current)</h1>
+        <p>@L.T("Объясните так, чтобы котёнок понял. Модель оценит объяснение, а знание Мысықай обновится.", "Мысық түсінетіндей түсіндіріңіз. Модель түсіндірмені бағалайды, ал Мысықайдың білімі жаңарады.", "Explain so the kitten understands. The model scores it and Mysykai's knowledge updates.")</p>
+    </div>
+    <form method="post" action="/Teach/Exam">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+        <button class="btn btn-primary" type="submit" data-confirm-click="@L.T("Отправить Мысықай на экзамен? После этого урок закончится.", "Мысықайды емтиханға жіберу керек пе? Осыдан кейін сабақ аяқталады.", "Send Mysykai to the exam? The lesson ends after that.")">@Html.Icon("clipboard-check") @L.T("На экзамен", "Емтиханға", "To the exam")</button>
+    </form>
+</div>
+
+<div class="grid cols-main-side teach-grid">
+    <section class="card teach-chat">
+        <div class="teach-log" id="teachLog" aria-live="polite">
+            @foreach (var t in Model.Turns.Where(t => t.Topic == current))
+            {
+                <div class="tmsg tmsg-@t.Who">
+                    @if (t.Who == "kitten") { <span class="tmsg-ava" aria-hidden="true">🐱</span> }
+                    <div class="tmsg-bubble">@t.Text
+                        @if (t.Who == "student" && t.Label != null) { <span class="tlabel tlabel-@t.Label">@LabelText(t.Label)</span> }
+                    </div>
+                </div>
+            }
+        </div>
+        @if (studentTurns < TeachService.MaxTurnsPerTopic)
+        {
+            <form class="teach-form" id="teachForm">
+                @Html.AntiForgeryToken()
+                <textarea class="input textarea" name="text" rows="3" maxlength="3000" required placeholder="@L.T("Объясните своими словами… Можно привести пример или код.", "Өз сөзіңізбен түсіндіріңіз… Мысал немесе код келтіруге болады.", "Explain in your own words… An example or code helps.")" data-counter="#tc"></textarea>
+                <div class="flex items-center gap-2 mt-2">
+                    <small class="subtle" id="tc"></small>
+                    <span class="subtle text-xs grow">@L.T($"Объяснений по теме: {studentTurns} из {TeachService.MaxTurnsPerTopic}", $"Тақырып бойынша түсіндірмелер: {TeachService.MaxTurnsPerTopic}-тен {studentTurns}", $"Explanations on this topic: {studentTurns} of {TeachService.MaxTurnsPerTopic}")</span>
+                    <button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Объяснить", "Түсіндіру", "Explain")</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <p class="text-sm subtle mt-3">@L.T("По этой теме достаточно. Переходите к следующей или на экзамен.", "Бұл тақырып бойынша жеткілікті. Келесісіне немесе емтиханға өтіңіз.", "That's enough for this topic. Move to the next one or to the exam.")</p>
+        }
+    </section>
+
+    <aside class="col gap-4">
+        <section class="card teach-side">
+            <div class="teach-kitten" data-owl id="teachKitten">
+                <span class="owl-bubble" role="status" aria-live="polite"></span>
+                <partial name="_Kitten" model="1" />
+            </div>
+            <div class="card-title mb-2">@L.T("Знание Мысықай", "Мысықайдың білімі", "Mysykai's knowledge")</div>
+            @foreach (var tp in topics)
+            {
+                var pct = (int)Math.Round(know.GetValueOrDefault(tp, Bkt.PInit) * 100);
+                <div class="mb-3">
+                    <div class="flex justify-between text-sm"><span class="@(tp == current ? "fw-600" : "")">@titles.GetValueOrDefault(tp, tp)</span><b class="tabular" data-pk-text="@tp">@pct%</b></div>
+                    <span class="pknow"><i style="--p:@pct%" data-pk="@tp"></i></span>
+                    @if (tp != current)
+                    {
+                        <form method="post" action="/Teach/Topic" class="mt-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="topic" value="@tp" />
+                            <button class="btn btn-ghost btn-sm" type="submit">@(opened.Contains(tp) ? L.T("Вернуться к теме", "Тақырыпқа оралу", "Back to topic") : L.T("Учить эту тему", "Осы тақырыпты үйрету", "Teach this topic")) @Html.Icon("arrow-right", "icon-sm")</button>
+                        </form>
+                    }
+                </div>
+            }
+            <p class="text-xs subtle">@L.T("P(know) — вероятность, что котёнок знает тему (модель Bayesian Knowledge Tracing).", "P(know) — мысықтың тақырыпты білу ықтималдығы (Bayesian Knowledge Tracing моделі).", "P(know) — the probability the kitten knows the topic (Bayesian Knowledge Tracing).")</p>
+        </section>
+    </aside>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById("teachForm");
+    if (!form) return;
+    const log = document.getElementById("teachLog");
+    const kitten = document.getElementById("teachKitten");
+    const S = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        correct = L.T("верно", "дұрыс", "correct"), partial = L.T("частично", "ішінара", "partial"), wrong = L.T("неверно", "қате", "wrong"),
+        thinking = L.T("Мысықай думает…", "Мысықай ойланып жатыр…", "Mysykai is thinking…"),
+        failed = L.T("Не получилось отправить. Попробуйте ещё раз.", "Жіберу мүмкін болмады. Қайталап көріңіз.", "Couldn't send. Please try again."),
+    }));
+    const topic = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(current));
+    log.scrollTop = log.scrollHeight;
+    function add(who, text, label) {
+        const row = document.createElement("div"); row.className = "tmsg tmsg-" + who;
+        if (who === "kitten") { const a = document.createElement("span"); a.className = "tmsg-ava"; a.textContent = "🐱"; row.appendChild(a); }
+        const b = document.createElement("div"); b.className = "tmsg-bubble"; b.textContent = text;
+        if (label) { const l = document.createElement("span"); l.className = "tlabel tlabel-" + label; l.textContent = S[label]; b.appendChild(l); }
+        row.appendChild(b); log.appendChild(row); log.scrollTop = log.scrollHeight;
+        return row;
+    }
+    form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const ta = form.querySelector("textarea"), text = ta.value.trim();
+        if (!text) return;
+        const btn = form.querySelector("button"); btn.disabled = true;
+        const mine = add("student", text);
+        const wait = add("kitten", S.thinking); wait.classList.add("is-wait");
+        window.eduOwl?.mood(kitten, "is-thinking");
+        try {
+            const fd = new FormData(); fd.append("id", "@Model.Id"); fd.append("topic", topic); fd.append("text", text);
+            fd.append("__RequestVerificationToken", form.querySelector("[name=__RequestVerificationToken]").value);
+            const res = await fetch("/Teach/Explain", { method: "POST", body: fd });
+            const r = await res.json();
+            wait.remove();
+            if (!r.ok) { add("kitten", r.error || S.failed); return; }
+            const l = document.createElement("span"); l.className = "tlabel tlabel-" + r.label; l.textContent = S[r.label]; mine.querySelector(".tmsg-bubble").appendChild(l);
+            add("kitten", r.reply);
+            const pct = Math.round(r.after * 100);
+            document.querySelectorAll("[data-pk]").forEach(i => { if (i.dataset.pk === topic) i.style.setProperty("--p", pct + "%"); });
+            document.querySelectorAll("[data-pk-text]").forEach(i => { if (i.dataset.pkText === topic) i.textContent = pct + "%"; });
+            kitten.classList.remove("is-thinking");
+            if (r.label === "correct") { window.eduOwl?.mood(kitten, "is-happy", 2200); window.eduOwl?.hop(kitten); }
+            else if (r.label === "wrong") window.eduOwl?.mood(kitten, "is-sad", 2200);
+            ta.value = "";
+        } catch { wait.remove(); add("kitten", S.failed); }
+        finally { btn.disabled = false; kitten.classList.remove("is-thinking"); }
+    });
+})();
+</script>
+}

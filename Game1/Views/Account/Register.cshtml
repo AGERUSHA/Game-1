@@ -14,6 +14,7 @@
 
     <form class="auth-form" method="post" asp-action="Register" data-loading="@L.T("Создаём…", "Жасалуда…", "Creating…")">
         <partial name="_FormError" />
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
         <div class="field">
             <span class="label">@L.T("Роль", "Рөл", "Role")</span>
             <div class="role-pick">
@@ -54,5 +55,5 @@
     <div class="divider-text">@L.T("или", "немесе", "or")</div>
     <partial name="_ExternalLogins" />
 
-    <p class="auth-foot">@L.T("Уже есть аккаунт?", "Аккаунтыңыз бар ма?", "Already have an account?") <a class="fw-600" href="/Account/Login">@L.T("Войти", "Кіру", "Sign in")</a></p>
+    <p class="auth-foot">@L.T("Уже есть аккаунт?", "Аккаунтыңыз бар ма?", "Already have an account?") <a class="fw-600" href="/Account/Login@(Model.ReturnUrl != null ? "?returnUrl=" + Uri.EscapeDataString(Model.ReturnUrl) : "")">@L.T("Войти", "Кіру", "Sign in")</a></p>
 </div>

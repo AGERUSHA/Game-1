@@ -8,12 +8,22 @@ namespace Game1.Services;
 /// <summary>
 /// SQL Server–backed data for the signed-in user: courses and progress, tests, assignments,
 /// XP / level / streak / league, achievements, notifications, flashcards, calendar, quests, shop.
-/// The teacher screens (students, activity, completion, test results) read the same database;
-/// the few admin screens that are not built yet still fall back to <see cref="MockEduDataService"/>.
+/// The teacher and admin screens (students, activity, completion, test results, users) read the same database.
 /// </summary>
-public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAccessor http, Progression progression,
-    AssignmentStore assignments, ContentText content, CourseLang courseLang, GameCatalog games) : MockEduDataService(l)
+public class SqlEduDataService(LangService l, AppDbContext db, AccessService access, IHttpContextAccessor http, Progression progression,
+    AssignmentStore assignments, ContentText content, CourseLang courseLang, GameCatalog games) : IEduDataService
 {
+    private string T(string ru, string kk, string en) => l.T(ru, kk, en);
+
+    private string[] WeekDays => l.Current switch
+    {
+        "kk" => ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс"],
+        "en" => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        _ => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+    };
+
+    private string[] Weeks(int n) => Enumerable.Range(1, n).Select(i => T($"Нед {i}", $"{i}-апта", $"Wk {i}")).ToArray();
+
     /// <summary>Course content in the UI language — for lists that span courses (feeds, teacher charts).</summary>
     private string X(string? text) => content.X(text, l.Current);
     private string? XN(string? text) => content.XN(text, l.Current);
@@ -36,9 +46,12 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     /// <summary>Signed-in account, or null for anonymous visitors.</summary>
     private User? CurrentUser => UserId is int id ? db.Users.Find(id) : null;
 
-    // Real name / email / course counts on top of the demo stats.
-    public override UserProfile GetStudent() => WithAccount(base.GetStudent());
-    public override UserProfile GetTeacher() => WithAccount(base.GetTeacher());
+    // The signed-in account with its real stats; an empty guest profile for anonymous visitors.
+    public UserProfile GetStudent() => WithAccount(Guest("student", T("Студент", "Студент", "Student")));
+    public UserProfile GetTeacher() => WithAccount(Guest("teacher", T("Преподаватель", "Оқытушы", "Teacher")));
+
+    private static UserProfile Guest(string role, string roleTitle) => new("", "", "", role, roleTitle,
+        Xp: 0, Level: 0, LevelStartXp: 0, NextLevelXp: 1, Courses: 0, AverageScore: 0, Streak: 0, CompletedCourses: 0, Certificates: 0);
 
     private UserProfile WithAccount(UserProfile p)
     {
@@ -66,23 +79,23 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ courses
 
-    public override List<string> GetCategories() =>
+    public List<string> GetCategories() =>
         [T("Все", "Барлығы", "All"), .. db.Courses.Where(c => c.Status == "published").Select(c => c.Category).Distinct().ToList().Select(X).Distinct().OrderBy(c => c)];
 
     /// <summary>Asked several times per page (sidebar, profile stats…) — read once per request.</summary>
     private List<Course>? catalog;
 
-    public override List<Course> GetCourses() => catalog ??= Query(db.Courses.Where(c => c.Status == "published").OrderBy(c => c.Id));
+    public List<Course> GetCourses() => catalog ??= Query(db.Courses.Where(c => c.Status == "published").OrderBy(c => c.Id));
 
     /// <summary>Published courses for everyone; drafts only for their author and admins.</summary>
-    public override Course? GetCourse(int id)
+    public Course? GetCourse(int id)
     {
         var uid = UserId;
         var admin = Principal?.IsInRole("admin") == true;
         return Query(db.Courses.Where(c => c.Id == id && (c.Status == "published" || admin || (uid != null && c.TeacherId == uid)))).FirstOrDefault();
     }
 
-    public override Course? GetContinueCourse()
+    public Course? GetContinueCourse()
     {
         var uid = UserId;
         var id = db.Enrollments.Where(e => e.UserId == uid && e.Course.Status == "published")
@@ -119,7 +132,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     /// Modules and lessons with the student's status: completed, the first unfinished one is "current",
     /// the rest are locked. Not enrolled → everything locked.
     /// </summary>
-    public override List<CourseModule> GetCurriculum(int courseId)
+    public List<CourseModule> GetCurriculum(int courseId)
     {
         var uid = UserId;
         var modules = db.Modules.Where(m => m.CourseId == courseId).OrderBy(m => m.Order)
@@ -142,7 +155,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                 ContentText.Field(x.I18n, loc, "Duration") ?? DC(courseId, x.Duration), Status(x.Id), x.Id)).ToList())).ToList();
     }
 
-    public override LessonPage? GetLesson(int lessonId)
+    public LessonPage? GetLesson(int lessonId)
     {
         var row = db.Lessons.Where(x => x.Id == lessonId)
             .Select(x => new { x.Body, x.VideoUrl, x.I18n, CourseId = x.Module.CourseId, Module = x.Module.Title }).FirstOrDefault();
@@ -163,7 +176,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ materials
 
-    public override List<Material> GetMaterials()
+    public List<Material> GetMaterials()
     {
         var uid = UserId;
         return db.Materials.Where(m => m.Course.Status == "published" && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == m.CourseId))
@@ -175,7 +188,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>A material of a course the student is enrolled in (any material for admins / the author).</summary>
-    public override MaterialPage? GetMaterial(int materialId)
+    public MaterialPage? GetMaterial(int materialId)
     {
         var uid = UserId;
         var r = db.Materials.Where(m => m.Id == materialId)
@@ -227,10 +240,10 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         return map;
     }
 
-    public override List<TestItem> GetTests() => QueryTests(db.Tests.Where(t =>
+    public List<TestItem> GetTests() => QueryTests(db.Tests.Where(t =>
         t.Course.Status == "published" && db.Enrollments.Any(e => e.UserId == UserId && e.CourseId == t.CourseId)));
 
-    public override TestItem? GetTest(int testId) => QueryTests(db.Tests.Where(t => t.Id == testId)).FirstOrDefault();
+    public TestItem? GetTest(int testId) => QueryTests(db.Tests.Where(t => t.Id == testId)).FirstOrDefault();
 
     private List<TestItem> QueryTests(IQueryable<TestEntity> tests)
     {
@@ -254,7 +267,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Questions, answer options and hints in the language of the test's course.</summary>
-    public override List<Question> GetQuestions(int testId)
+    public List<Question> GetQuestions(int testId)
     {
         var courseId = db.Tests.Where(t => t.Id == testId).Select(t => t.CourseId).FirstOrDefault();
         return db.Questions.Where(q => q.TestId == testId).OrderBy(q => q.Order)
@@ -263,7 +276,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
                 XC(courseId, q.Topic), q.Code, XNC(courseId, q.Explanation))).ToList();
     }
 
-    public override AttemptView? GetAttempt(int attemptId)
+    public AttemptView? GetAttempt(int attemptId)
     {
         var a = db.TestAttempts.FirstOrDefault(x => x.Id == attemptId && x.UserId == UserId);
         if (a == null || GetTest(a.TestId) is not { } test) return null;
@@ -275,14 +288,14 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ assignments
 
-    public override List<Assignment> GetAssignments()
+    public List<Assignment> GetAssignments()
     {
         var uid = UserId;
         return QueryAssignments(db.Assignments.Where(x => x.Course.Status == "published" && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == x.CourseId)))
             .Select(r => r.Info).OrderBy(a => a.Status is "graded" ? 2 : a.Status is "submitted" ? 1 : 0).ThenBy(a => a.DaysLeft).ToList();
     }
 
-    public override AssignmentDetail? GetAssignment(int id)
+    public AssignmentDetail? GetAssignment(int id)
     {
         var uid = UserId;
         var r = QueryAssignments(db.Assignments.Where(x => x.Id == id && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == x.CourseId))).FirstOrDefault();
@@ -375,7 +388,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         new(s.Id, student, Initials(student), group ?? T("Без группы", "Топсыз", "No group"), title, course,
             "assignment", Ago(s.SubmittedAt), 0, QueueStatus(s.Status), s.Late, maxScore);
 
-    public override List<Submission> GetSubmissions()
+    public List<Submission> GetSubmissions()
     {
         var rows = ReviewQueue().Select(s => new
         {
@@ -395,7 +408,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .ToList();
     }
 
-    public override SubmissionDetail? GetSubmission(int id)
+    public SubmissionDetail? GetSubmission(int id)
     {
         var s = ReviewQueue()
             .Include(x => x.Files)
@@ -412,7 +425,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             preview?.Name, preview?.Language, preview?.Code, Score: s.Score, Feedback: s.Feedback, Xp: s.Assignment.Xp);
     }
 
-    public override ReviewStats GetReviewStats()
+    public ReviewStats GetReviewStats()
     {
         var rows = ReviewQueue().Select(s => new { s.Status, s.Score, s.SubmittedAt, s.GradedAt, s.Assignment.MaxScore }).ToList();
         var graded = rows.Where(r => r.Status == "graded" && r.Score != null && r.GradedAt != null && r.MaxScore > 0).ToList();
@@ -430,18 +443,19 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     private string KindIcon(string kind) => kind switch
     {
         "lesson" => "book-open", "test" => "clipboard-check", "assignment" => "file-check-2", "flashcards" => "layers",
-        "focus" => "timer", "quest" => "target", "achievement" => "trophy", "league" => "medal", "game" => "gamepad-2", _ => "zap",
+        "focus" => "timer", "quest" => "target", "achievement" => "trophy", "league" => "medal", "game" => "gamepad-2", "teach" => "graduation-cap", "party" => "users", _ => "zap",
     };
     private string KindTone(string kind) => kind switch
     {
-        "lesson" => "success", "test" => "primary", "assignment" => "info", "achievement" => "warning", "game" => "warning", _ => "primary",
+        "lesson" => "success", "test" => "primary", "assignment" => "info", "achievement" => "warning", "game" => "warning", "teach" => "success", "party" => "warning", _ => "primary",
     };
     private string KindLabel(string kind) => kind switch
     {
         "lesson" => T("Урок", "Сабақ", "Lesson"), "test" => T("Тест", "Тест", "Quiz"), "assignment" => T("Задание", "Тапсырма", "Assignment"),
         "flashcards" => T("Карточки", "Карточкалар", "Flashcards"), "focus" => T("Фокус", "Фокус", "Focus"),
         "quest" => T("Задание дня", "Күн тапсырмасы", "Daily quest"), "achievement" => T("Достижение", "Жетістік", "Achievement"),
-        "league" => T("Лига", "Лига", "League"), "game" => T("Игра", "Ойын", "Game"), _ => T("Бонус", "Бонус", "Bonus"),
+        "league" => T("Лига", "Лига", "League"), "game" => T("Игра", "Ойын", "Game"),
+        "teach" => T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai"), "party" => T("Командная игра", "Командалық ойын", "Team game"), _ => T("Бонус", "Бонус", "Bonus"),
     };
     private string QuestTitle(string key) => key switch
     {
@@ -457,6 +471,8 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         "test" => T($"Тест «{title}»", $"«{title}» тесті", $"Quiz “{title}”"),
         "assignment" => T($"Задание «{title}»", $"«{title}» тапсырмасы", $"Assignment “{title}”"),
         "flashcards" => T("Повторение карточек", "Карточкаларды қайталау", "Flashcard review"),
+        "teach" => T($"Мысықай сдала экзамен: «{title}»", $"Мысықай емтихан тапсырды: «{title}»", $"Mysykai passed the exam: “{title}”"),
+        "party" => T($"Командная игра «{title}»", $"«{title}» командалық ойыны", $"Team game “{title}”"),
         "game" => games.Find(title)?.Title is { } g ? T($"Игра «{g}»", $"«{g}» ойыны", $"Game “{g}”") : title,
         "focus" => title.Length > 0 ? T($"Фокус-сессия: {title}", $"Фокус-сессия: {title}", $"Focus session: {title}") : T("Фокус-сессия", "Фокус-сессия", "Focus session"),
         "quest" => T($"Задание дня: {QuestTitle(title)}", $"Күн тапсырмасы: {QuestTitle(title)}", $"Daily quest: {QuestTitle(title)}"),
@@ -514,10 +530,10 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .Concat(cards).OrderByDescending(x => x.At).Take(take).ToList();
     }
 
-    public override List<Activity> GetRecentActivity() =>
+    public List<Activity> GetRecentActivity() =>
         Events(5).Select(e => new Activity(KindIcon(e.Kind), EventText(e.Kind, e.Title), Ago(e.At), e.Amount, KindTone(e.Kind))).ToList();
 
-    public override List<XpEvent> GetXpHistory() =>
+    public List<XpEvent> GetXpHistory() =>
         Events(30).Select(e => new XpEvent(EventText(e.Kind, e.Title), KindLabel(e.Kind), e.Amount, Ago(e.At), KindIcon(e.Kind))).ToList();
 
     /// <summary>Unread first; deadlines within 2 days are turned into notifications when the list is built.</summary>
@@ -538,10 +554,10 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             n.Href != null && courseOf.TryGetValue(n.Href, out var cid) ? t => XC(cid, t) : X))).ToList();
     }
 
-    public override List<Notification> GetNotifications() =>
+    public List<Notification> GetNotifications() =>
         NotificationRows(6).Select(r => new Notification(r.Txt.Icon, r.Txt.Title, Ago(r.N.CreatedAt), r.N.ReadAt == null, r.Txt.Tone, r.N.Id)).ToList();
 
-    public override List<FeedItem> GetNotificationFeed() =>
+    public List<FeedItem> GetNotificationFeed() =>
         NotificationRows(200).Select(r =>
         {
             var day = Progression.LocalDay(r.N.CreatedAt);
@@ -552,7 +568,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ achievements, topics, recommendations
 
-    public override List<Achievement> GetAchievements()
+    public List<Achievement> GetAchievements()
     {
         if (UserId is not int uid) return [];
         var metrics = Sync(progression.MetricsAsync(uid));
@@ -563,7 +579,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Share of right answers per question topic, over the latest attempt of every test.</summary>
-    public override List<TopicScore> GetTopicScores()
+    public List<TopicScore> GetTopicScores()
     {
         var uid = UserId;
         var latest = db.TestAttempts.Where(a => a.UserId == uid && a.FinishedAt != null)
@@ -584,7 +600,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         return stats.Select(kv => new TopicScore(kv.Key, kv.Value.Ok * 100 / kv.Value.All)).OrderByDescending(t => t.Score).ToList();
     }
 
-    public override List<Recommendation> GetRecommendations()
+    public List<Recommendation> GetRecommendations()
     {
         var list = new List<Recommendation>();
         if (GetTopicScores().Where(t => t.Score < 70).OrderBy(t => t.Score).FirstOrDefault() is { } weak)
@@ -619,14 +635,14 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         _ => ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
     };
 
-    public override ChartSpec GetWeeklyActivity()
+    public ChartSpec GetWeeklyActivity()
     {
         var daily = Snap?.Daily ?? [];
         var start = Progression.WeekStart;
         return new("bar", DayNames, [new(T("XP за день", "Күндік XP", "XP per day"), Enumerable.Range(0, 7).Select(i => daily.GetValueOrDefault(start.AddDays(i))).ToArray())], Suffix: " XP");
     }
 
-    public override ChartSpec GetXpByWeek()
+    public ChartSpec GetXpByWeek()
     {
         var daily = Snap?.Daily ?? [];
         var starts = Enumerable.Range(0, 8).Select(i => Progression.WeekStart.AddDays(-7 * (7 - i))).ToList();
@@ -634,7 +650,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             [new("XP", starts.Select(s => daily.Where(kv => kv.Key >= s && kv.Key < s.AddDays(7)).Sum(kv => kv.Value)).ToArray())]);
     }
 
-    public override ChartSpec GetTestPerformance()
+    public ChartSpec GetTestPerformance()
     {
         var uid = UserId;
         var from = DateTime.UtcNow.AddMonths(-6);
@@ -650,7 +666,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>18 weeks × 7 days ending with the current week; level 0–4 by XP that day.</summary>
-    public override int[] GetActivityHeatmap()
+    public int[] GetActivityHeatmap()
     {
         var daily = Snap?.Daily ?? [];
         var start = Progression.WeekStart.AddDays(-7 * 17);
@@ -666,7 +682,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     public int MyTier => UserId is int id ? Sync(progression.TiersAsync()).GetValueOrDefault(id) : 0;
 
     /// <summary>This week's XP among active students of my tier; Change = places won since yesterday.</summary>
-    public override List<LeagueRow> GetLeague()
+    public List<LeagueRow> GetLeague()
     {
         var uid = UserId;
         var tiers = Sync(progression.TiersAsync());
@@ -689,7 +705,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ flashcards
 
-    public override List<Deck> GetDecks()
+    public List<Deck> GetDecks()
     {
         var uid = UserId;
         var now = DateTime.UtcNow;
@@ -709,7 +725,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Cards due now (new ones included), in deck order.</summary>
-    public override List<Flashcard> GetFlashcards(int deckId)
+    public List<Flashcard> GetFlashcards(int deckId)
     {
         var uid = UserId;
         var now = DateTime.UtcNow;
@@ -723,10 +739,10 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ calendar, quests, shop
 
-    public override List<CalendarEvent> GetCalendar() => GetCalendar(DateTime.Today.Year, DateTime.Today.Month);
+    public List<CalendarEvent> GetCalendar() => GetCalendar(DateTime.Today.Year, DateTime.Today.Month);
 
     /// <summary>Assignment deadlines of the month (tests and lessons have no dates).</summary>
-    public override List<CalendarEvent> GetCalendar(int year, int month)
+    public List<CalendarEvent> GetCalendar(int year, int month)
     {
         var uid = UserId;
         var rows = db.Assignments.Where(a => a.Course.Status == "published" && db.Enrollments.Any(e => e.UserId == uid && e.CourseId == a.CourseId))
@@ -739,7 +755,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .ToList();
     }
 
-    public override List<Quest> GetDailyQuests()
+    public List<Quest> GetDailyQuests()
     {
         if (UserId is not int uid) return [];
         return Sync(progression.QuestsAsync(uid)).Select(q => new Quest(q.Icon, QuestTitle(q.Key), q.Key switch
@@ -750,7 +766,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         }, q.Done, q.Goal, q.Xp)).ToList();
     }
 
-    public override List<ShopItem> GetShop()
+    public List<ShopItem> GetShop()
     {
         var uid = UserId;
         var owned = db.Purchases.Where(p => p.UserId == uid).Select(p => new { p.ItemKey, p.Equipped }).ToList();
@@ -776,13 +792,17 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     {
         if (UserId is not int uid || Principal is not { } p) return [];
         if (p.IsInRole("admin")) return db.Courses.Select(c => c.Id).ToList();
-        return p.IsInRole("teacher") ? db.Courses.Where(c => c.TeacherId == uid).Select(c => c.Id).ToList() : [];
+        return p.IsInRole("teacher") ? access.TaughtCourses(uid).Select(c => c.Id).ToList() : [];
     }
+
+    /// <summary>Enrollments of those courses the user may see (a section teacher sees only their sections).</summary>
+    private IQueryable<Enrollment> TaughtEnrollments() =>
+        UserId is int uid ? access.TaughtEnrollments(uid) : db.Enrollments.Where(e => false);
 
     /// <summary>Ids of the students enrolled in those courses.</summary>
     private List<int> TaughtStudentIds(List<int> courseIds) =>
         courseIds.Count == 0 ? [] :
-        db.Enrollments.Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student")
+        TaughtEnrollments().Where(e => courseIds.Contains(e.CourseId) && e.User.Role == "student")
             .Select(e => e.UserId).Distinct().ToList();
 
     /// <summary>Monday of the current week, UTC.</summary>
@@ -801,7 +821,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .ToList();
 
     /// <summary>The teacher's own courses with their real student count and average completion.</summary>
-    public override List<Course> GetTeacherCourses()
+    public List<Course> GetTeacherCourses()
     {
         var ids = TaughtCourseIds();
         if (ids.Count == 0) return [];
@@ -822,12 +842,12 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     /// Every student enrolled in the teacher's courses: progress over the lessons of those courses,
     /// average of their best test results, total XP, and how long ago they last studied.
     /// </summary>
-    public override List<StudentRow> GetStudents()
+    public List<StudentRow> GetStudents()
     {
         var ids = TaughtCourseIds();
         if (ids.Count == 0) return [];
 
-        var enrolled = db.Enrollments.Where(e => ids.Contains(e.CourseId) && e.User.Role == "student")
+        var enrolled = TaughtEnrollments().Where(e => ids.Contains(e.CourseId) && e.User.Role == "student")
             .Select(e => new
             {
                 e.UserId, e.CourseId, e.LastActivityAt,
@@ -861,7 +881,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             var finished = g.Sum(e => Math.Min(done.GetValueOrDefault((e.UserId, e.CourseId)), lessons.GetValueOrDefault(e.CourseId)));
             var progress = total == 0 ? 0 : finished * 100 / total;
             var score = avgScore.GetValueOrDefault(u.UserId);
-            var last = g.Max(e => e.LastActivityAt > (e.LastLoginAt ?? e.LastActivityAt) ? e.LastActivityAt : e.LastLoginAt!.Value);
+            var last = g.Max(e => e.LastLoginAt is DateTime login && login > e.LastActivityAt ? login : e.LastActivityAt);
             var idle = (DateTime.UtcNow - last).TotalDays;
             // A name the view can take initials from: no empty parts.
             var name = string.Join(' ', $"{u.FirstName} {u.LastName}".Split(' ', StringSplitOptions.RemoveEmptyEntries));
@@ -873,7 +893,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Unique students who finished a lesson or a test on each weekday, this week against the last.</summary>
-    public override ChartSpec GetStudentActivity()
+    public ChartSpec GetStudentActivity()
     {
         var ids = TaughtCourseIds();
         var monday = Monday();
@@ -907,7 +927,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Share of the teacher's students who finished every lesson, started, or have not started yet.</summary>
-    public override ChartSpec GetCourseCompletion()
+    public ChartSpec GetCourseCompletion()
     {
         var students = GetStudents();
         string[] labels = [T("Завершили", "Аяқтағандар", "Completed"), T("В процессе", "Үдерісте", "In progress"), T("Не начали", "Бастамағандар", "Not started")];
@@ -918,7 +938,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>Average best score per test, for the eight tests the most students have taken.</summary>
-    public override ChartSpec GetTeacherTestPerformance()
+    public ChartSpec GetTeacherTestPerformance()
     {
         var per = BestScores(TaughtCourseIds())
             .GroupBy(a => (a.TestId, a.Title))
@@ -929,7 +949,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>How the students' best test results are spread over score bands.</summary>
-    public override ChartSpec GetScoreDistribution()
+    public ChartSpec GetScoreDistribution()
     {
         int[] edges = [50, 60, 70, 80, 90];
         var buckets = new int[6];
@@ -944,7 +964,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
     }
 
     /// <summary>XP earned by the teacher's students over the last eight weeks.</summary>
-    public override ChartSpec GetXpEarned()
+    public ChartSpec GetXpEarned()
     {
         var studentIds = TaughtStudentIds(TaughtCourseIds());
         var from = Monday().AddDays(-49);
@@ -963,7 +983,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
 
     // ------------------------------------------------------------------ admin
 
-    public override List<AdminUser> GetUsers() =>
+    public List<AdminUser> GetUsers() =>
         db.Users.OrderByDescending(u => u.CreatedAt).ToList()
             .Select(u => new AdminUser(
                 $"{u.FirstName} {u.LastName}".Trim(), u.Email, u.Role, u.Status,
@@ -973,7 +993,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
             .ToList();
 
     /// <summary>Admin dashboard: students and teachers registered by the end of each of the last 6 months.</summary>
-    public override ChartSpec GetUserGrowth()
+    public ChartSpec GetUserGrowth()
     {
         var now = DateTime.Now;
         var months = Enumerable.Range(0, 6).Select(i => new DateTime(now.Year, now.Month, 1).AddMonths(i - 5)).ToList();
@@ -988,7 +1008,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, IHttpContextAcces
         ]);
     }
 
-    public override ChartSpec GetRoleDistribution()
+    public ChartSpec GetRoleDistribution()
     {
         var counts = db.Users.GroupBy(u => u.Role).Select(g => new { g.Key, N = g.Count() }).ToDictionary(x => x.Key, x => x.N);
         int C(string r) => counts.GetValueOrDefault(r);

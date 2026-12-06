@@ -12,8 +12,7 @@ namespace Game1.Controllers;
 /// round; a round is started and finished on the server, which stores it and computes its XP (Services/GameService).
 /// </summary>
 [Authorize(Roles = "student,admin")]
-public class GamesController(GameCatalog games, GameService service, StudyStore study, AiTutor ai, LangService L,
-    Game1.Data.AppDbContext db, Notifier notifier) : Controller
+public class GamesController(GameCatalog games, GameService service, StudyStore study, AiTutor ai, LangService L) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -24,47 +23,34 @@ public class GamesController(GameCatalog games, GameService service, StudyStore 
         ViewData["Leaders"] = await service.WeeklyLeadersAsync();
         ViewData["KodlToday"] = await service.TodayRoundAsync(MyId, "kodl", "daily");
         ViewData["MyId"] = MyId;
-        await NotifyReleasedAsync();
-        ViewData["Waiting"] = db.GameWaitlist.Where(w => w.UserId == MyId && w.NotifiedAt == null).Select(w => w.GameId).ToHashSet();
         return View(games.All());
     }
 
-    /// <summary>"Let me know when it's out" on a coming-soon game — pressed again, it cancels.</summary>
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Notify(string id)
+    /// <summary>
+    /// Prototype: "Deck of knowledge" — a roguelite card game where SQL clauses are cards and a query that makes sense
+    /// multiplies the score. Runs in the browser; the traps before bosses use real questions of the SQL course.
+    /// </summary>
+    [HttpGet("/Games/Deck")]
+    public async Task<IActionResult> Deck([FromServices] Game1.Data.AppDbContext db, [FromServices] PartyRooms rooms, [FromServices] CourseLang courseLang)
     {
-        if (games.Find(id) is not { Playable: false } game) return NotFound();
-        var row = db.GameWaitlist.FirstOrDefault(w => w.UserId == MyId && w.GameId == id);
-        if (row == null) db.GameWaitlist.Add(new Models.GameWaitlist { UserId = MyId, GameId = id });
-        else db.GameWaitlist.Remove(row);
-        await db.SaveChangesAsync();
-        TempData["Success"] = row == null
-            ? L.T($"Пришлём уведомление, как только «{game.Title}» выйдет.", $"«{game.Title}» шыққан бойда хабарлаймыз.", $"We'll notify you as soon as “{game.Title}” is out.")
-            : L.T("Уведомление отменено.", "Хабарландыру болдырылмады.", "Notification cancelled.");
-        return RedirectToAction(nameof(Index));
-    }
-
-    /// <summary>Games switched to playable since a student asked → one notification each (run on hub visits, cheap).</summary>
-    private async Task NotifyReleasedAsync()
-    {
-        var playable = games.All().Where(g => g.Playable).ToDictionary(g => g.Id);
-        var due = db.GameWaitlist.Where(w => w.NotifiedAt == null).ToList().Where(w => playable.ContainsKey(w.GameId)).ToList();
-        foreach (var w in due)
-        {
-            await notifier.NotifyAsync(w.UserId, "game_released", new { title = playable[w.GameId].Title }, $"/Games/Play/{w.GameId}", $"game:{w.GameId}");
-            w.NotifiedAt = DateTime.UtcNow;
-        }
-        if (due.Count > 0) await db.SaveChangesAsync();
+        var sql = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+            db.Courses.Where(c => c.Status == "published" && c.Title.Contains("SQL")).Select(c => (int?)c.Id));
+        var questions = sql is int id ? await rooms.QuestionsAsync(id, courseLang.For(id)) : [];
+        ViewData["Questions"] = questions.Where(q => q.Options.Length is >= 2 and <= 4 && q.Text.Length <= 220)
+            .OrderBy(_ => Random.Shared.Next()).Take(12)
+            .Select(q => new { q = q.Text, o = q.Options, a = q.Correct, e = q.Explanation }).ToList();
+        return View();
     }
 
     [Route("/Games/Play/{id}")]
     public async Task<IActionResult> Play(string id)
     {
         var game = games.Find(id);
-        if (game is not { Playable: true }) return NotFound();
+        if (game == null) return NotFound();
         ViewData["GameOfDay"] = games.GameOfDay().Id == id;
         ViewData["History"] = await service.HistoryAsync(MyId, id, 20);
         ViewData["Stat"] = (await service.StatsAsync(MyId)).GetValueOrDefault(id);
+        ViewData["Suggest"] = GameService.Suggest(ViewData["History"] as List<Game1.Models.GameSession> ?? []);
         return View(game);
     }
 

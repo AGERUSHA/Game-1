@@ -1,0 +1,172 @@
+@model Game1.Controllers.TournamentsController.DetailsModel
+@{
+    var t = Model.T;
+    ViewData["Title"] = t.Title;
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    var li = L.Current == "kk" ? 1 : L.Current == "en" ? 2 : 0;
+    var me = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var game = PartyCatalog.Find(t.GameId);
+    string Name(int? id) => id is int x ? Model.Names.GetValueOrDefault(x, "—") : "";
+    var rounds = t.Matches.GroupBy(m => m.Round).OrderBy(g => g.Key).ToList();
+    var maxRound = rounds.Count == 0 ? 0 : rounds.Max(g => g.Key);
+    string RoundTitle(int r) => t.Format == "round" ? L.T($"Тур {r}", $"{r}-тур", $"Round {r}")
+        : r == maxRound ? L.T("Финал", "Финал", "Final") : r == maxRound - 1 ? L.T("Полуфинал", "Жартылай финал", "Semi-final") : L.T($"Раунд {r}", $"{r}-раунд", $"Round {r}");
+    string StatusText(string s) => s switch
+    {
+        "registration" => L.T("Регистрация открыта", "Тіркеу ашық", "Registration open"),
+        "running" => L.T("Турнир идёт", "Турнир жүріп жатыр", "Running"),
+        _ => L.T("Турнир завершён", "Турнир аяқталды", "Finished"),
+    };
+    var myMatch = t.Matches.FirstOrDefault(m => m.Status is "ready" or "live" && (m.PlayerA == me || m.PlayerB == me));
+    var standings = t.Format == "round"
+        ? t.Entries.Select(e => (e.UserId, Wins: t.Matches.Count(m => m.WinnerId == e.UserId), Played: t.Matches.Count(m => m.Status == "done" && (m.PlayerA == e.UserId || m.PlayerB == e.UserId))))
+            .OrderByDescending(x => x.Wins).ThenBy(x => x.Played).ToList()
+        : [];
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+
+<nav class="breadcrumbs">
+    <a href="/Party">@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a> @Html.Icon("chevron-right") <a href="/Tournaments">@L.T("Турниры", "Турнирлер", "Tournaments")</a> @Html.Icon("chevron-right") <span>@t.Title</span>
+</nav>
+
+<div class="page-head">
+    <div>
+        <h1>@t.Title</h1>
+        <p>@game?.Title[li] · @Model.Course @(Model.Group != null ? "· " + Model.Group : "") · @(t.Format == "round" ? L.T("круговой", "айналмалы", "round robin") : L.T("плей-офф", "плей-офф", "play-off")) · @L.T("приз", "жүлде", "prize") @t.PrizeXp XP</p>
+    </div>
+    <div class="flex gap-2 wrap items-center">
+        <span class="badge @(t.Status == "running" ? "badge-success" : t.Status == "registration" ? "badge-primary" : "badge-outline")">@StatusText(t.Status)</span>
+        @if (Model.CanJoin)
+        {
+            <form method="post" action="/Tournaments/@t.Id/Join">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">@Html.Icon("user-plus", "icon-sm") @L.T("Участвовать", "Қатысу", "Join")</button></form>
+        }
+        @if (Model.Joined && t.Status == "registration")
+        {
+            <form method="post" action="/Tournaments/@t.Id/Leave">@Html.AntiForgeryToken()<button class="btn btn-ghost" type="submit">@L.T("Выйти", "Шығу", "Leave")</button></form>
+        }
+        @if (Model.CanManage && t.Status == "registration")
+        {
+            <form method="post" action="/Tournaments/@t.Id/Start">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit" @(t.Entries.Count < 2 ? "disabled" : "")>@Html.Icon("play", "icon-sm") @L.T("Начать турнир", "Турнирді бастау", "Start")</button></form>
+        }
+        @if (Model.CanManage && t.Status != "running")
+        {
+            <form method="post" action="/Tournaments/@t.Id/Delete" data-confirm="@L.T("Удалить турнир вместе с сеткой?", "Турнирді торымен бірге жою керек пе?", "Delete the tournament and its bracket?")">@Html.AntiForgeryToken()<button class="btn btn-ghost" type="submit">@Html.Icon("trash-2", "icon-sm") @L.T("Удалить", "Жою", "Delete")</button></form>
+        }
+    </div>
+</div>
+
+@if (Model.JoinBlock is "group")
+{
+    <div class="callout callout-info mb-4">@Html.Icon("info") @L.T("Турнир проводится только для группы", "Турнир тек мына топ үшін", "This tournament is only for group") @Model.Group.</div>
+}
+else if (Model.JoinBlock is "full")
+{
+    <div class="callout callout-warning mb-4">@Html.Icon("users") @L.T("Все места заняты.", "Барлық орын толды.", "All seats are taken.")</div>
+}
+
+@if (myMatch != null)
+{
+    var opp = myMatch.PlayerA == me ? myMatch.PlayerB : myMatch.PlayerA;
+    <div class="callout callout-success mb-4 flex items-center wrap gap-3">
+        @Html.Icon("swords")
+        <span class="grow">@L.T("Ваш матч готов! Соперник:", "Матчыңыз дайын! Қарсылас:", "Your match is ready! Opponent:") <b>@Name(opp)</b>.
+            @L.T($"Если не придёте за {t.NoShowMinutes} мин., засчитается техническое поражение.", $"{t.NoShowMinutes} минут ішінде келмесеңіз, техникалық жеңіліс есептеледі.", $"Not there within {t.NoShowMinutes} min means a technical loss.")</span>
+        <form method="post" action="/Tournaments/@t.Id/Play/@myMatch.Id">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</button></form>
+    </div>
+}
+
+@if (t.Status == "finished" && t.WinnerId is int win)
+{
+    <section class="card mb-6 flex items-center gap-4 wrap" style="background:var(--gradient-soft)">
+        <span style="font-size:44px" aria-hidden="true">🏆</span>
+        <div class="grow"><div class="text-sm subtle">@L.T("Победитель", "Жеңімпаз", "Winner")</div><div style="font-size:24px;font-weight:800">@Name(win)</div></div>
+        <span class="badge badge-primary">+@t.PrizeXp XP</span>
+    </section>
+}
+
+<div class="grid cols-main-side gap-6">
+    <section class="card">
+        <div class="card-head"><div class="card-title">@(t.Format == "round" ? L.T("Матчи по турам", "Турлар бойынша матчтар", "Matches by round") : L.T("Сетка", "Тор", "Bracket"))</div>
+            @if (t.Status == "running") { <span class="badge badge-success" id="liveBadge">● @L.T("обновляется вживую", "тікелей жаңарады", "live")</span> }</div>
+        @if (rounds.Count == 0)
+        {
+            <p class="text-sm subtle">@L.T("Сетка появится, когда преподаватель начнёт турнир. Посев — по рейтингу Glicko-2.", "Оқытушы турнирді бастағанда тор пайда болады. Себу — Glicko-2 рейтингі бойынша.", "The bracket appears when the teacher starts the tournament. Seeding is by Glicko-2 rating.")</p>
+        }
+        else
+        {
+            <div class="bracket" role="list">
+                @foreach (var r in rounds)
+                {
+                    <div class="bracket-round" role="listitem">
+                        <h3>@RoundTitle(r.Key)</h3>
+                        @foreach (var m in r.OrderBy(x => x.Slot))
+                        {
+                            var mine = m.PlayerA == me || m.PlayerB == me;
+                            var bye = m.Status == "done" && (m.PlayerA == null || m.PlayerB == null);
+                            <div class="bmatch @(m.Status == "live" ? "is-live" : m.Status == "ready" ? "is-ready" : "") @(mine ? "is-mine" : "")">
+                                @foreach (var p in new[] { m.PlayerA, m.PlayerB })
+                                {
+                                    <div class="bmatch-row @(p != null && m.WinnerId == p ? "is-win" : "") @(p == null ? "is-tbd" : "")">
+                                        <span class="grow">@(p == null ? (bye ? L.T("— свободно —", "— бос —", "— bye —") : L.T("ожидается", "күтілуде", "TBD")) : Name(p))</span>
+                                        @if (p != null && m.WinnerId == p) { @Html.Icon("check", "icon-sm") }
+                                    </div>
+                                }
+                                <div class="bmatch-foot">
+                                    <span>@(m.Status switch { "live" => L.T("идёт", "жүріп жатыр", "live") + (Model.Present.TryGetValue(m.Id, out var n) ? $" · {n}/2" : ""), "ready" => L.T("готов", "дайын", "ready"), "done" => m.Forfeit ? L.T("тех. победа", "тех. жеңіс", "forfeit") : bye ? L.T("проход", "өту", "bye") : L.T("сыгран", "ойналды", "played"), _ => L.T("ждёт", "күтеді", "waiting") })</span>
+                                    @if (m.Status == "done" && m.PartyMatchId is int pm) { <a href="/Party/Match/@pm">@L.T("разбор", "талдау", "review")</a> }
+                                    else if (m.Status == "live" && m.RoomCode != null && !mine) { <a href="/Party/Room/@m.RoomCode?watch=true">@Html.Icon("eye", "icon-sm") @L.T("смотреть", "көру", "watch")</a> }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <aside class="col gap-4">
+        @if (standings.Count > 0)
+        {
+            <section class="card">
+                <div class="card-title mb-2">@L.T("Таблица", "Кесте", "Standings")</div>
+                <ol class="col gap-1" style="margin:0;padding-left:20px">
+                    @foreach (var s in standings) { <li class="text-sm flex justify-between gap-2"><span>@if (s.UserId == me) { <b>@Name(s.UserId)</b> } else { @Name(s.UserId) }</span><b class="tabular">@s.Wins / @s.Played</b></li> }
+                </ol>
+            </section>
+        }
+        <section class="card">
+            <div class="card-title mb-2">@Html.Icon("users", "icon-sm") @L.T("Участники", "Қатысушылар", "Players") <span class="subtle">@t.Entries.Count / @t.MaxPlayers</span></div>
+            @if (t.Entries.Count == 0) { <p class="text-sm subtle">@L.T("Пока никто не записался.", "Әзірге ешкім жазылмады.", "Nobody has registered yet.")</p> }
+            <ul class="col gap-1" style="list-style:none;margin:0;padding:0">
+                @foreach (var e in t.Entries.OrderBy(e => e.Seed == 0 ? int.MaxValue : e.Seed).ThenBy(e => e.JoinedAt))
+                {
+                    <li class="text-sm flex items-center gap-2">@if (e.Seed > 0) { <span class="badge badge-outline tabular">#@e.Seed</span> }<span class="grow">@Name(e.UserId)</span>@if (e.UserId == me) { <span class="badge">@L.T("вы", "сіз", "you")</span> }</li>
+                }
+            </ul>
+        </section>
+        <section class="card text-sm subtle">
+            <p class="mb-2">@Html.Icon("calendar", "icon-sm") @L.T("Начало", "Басталуы", "Starts"): <b>@t.StartsAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b></p>
+            <p class="mb-2">@Html.Icon("user", "icon-sm") @L.T("Организатор", "Ұйымдастырушы", "Organiser"): <b>@Name(t.CreatedById)</b></p>
+            <p>@L.T("Победитель получает весь приз, остальные участники — пятую часть.", "Жеңімпаз бүкіл жүлдені алады, қалғандары — бестен бірін.", "The winner gets the whole prize, everyone else a fifth.")</p>
+        </section>
+    </aside>
+</div>
+
+@section Scripts {
+@if (t.Status != "finished")
+{
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+        (function () {
+            const conn = new signalR.HubConnectionBuilder().withUrl("/hubs/game").withAutomaticReconnect().configureLogging(signalR.LogLevel.Warning).build();
+            let timer = null;
+            conn.on("bracket", id => { if (id !== @t.Id) return; clearTimeout(timer); timer = setTimeout(() => location.reload(), 400); });
+            const watch = () => conn.invoke("WatchTournament", @t.Id).catch(() => { });
+            conn.onreconnected(watch);
+            conn.start().then(watch).catch(() => { });
+        })();
+    </script>
+}
+}

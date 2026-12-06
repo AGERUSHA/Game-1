@@ -113,7 +113,7 @@ public record Submission(int Id, string Student, string Initials, string Group, 
 /// </summary>
 public record SubmissionDetail(Submission Info, List<SubmittedFile> Files, string? StudentComment,
     string? FileName = null, string? Language = null, string? Code = null, string? AiSummary = null,
-    int? Plagiarism = null, int? Score = null, string? Feedback = null, int Xp = 0);
+    int? Score = null, string? Feedback = null, int Xp = 0);
 
 /// <summary>Header of the grading page: how many works wait, how fast they get graded, the cohort average.</summary>
 public record ReviewStats(int Pending, double? TurnaroundHours, int? CohortAverage);

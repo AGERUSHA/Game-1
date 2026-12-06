@@ -1,0 +1,94 @@
+@model Game1.Controllers.PartyController.LobbyModel
+@{
+    ViewData["Title"] = L.T("Алтыбақан — командные игры", "Алтыбақан — командалық ойындар", "Altybakan — team games");
+    ViewData["Nav"] = User.IsInRole("student") ? "party" : "t-party";
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    int idx(string lang) => lang == "kk" ? 1 : lang == "en" ? 2 : 0;
+    var li = idx(L.Current);
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+<section class="alty-hero mb-6">
+    <div class="alty-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="alty-swing" aria-hidden="true"><span></span></div>
+    <div class="alty-text">
+        <span class="badge mb-2" style="background:rgba(255,255,255,.18);color:#fff">@Html.Icon("moon-star") @L.T("Вечерние игры с однокурсниками", "Курстастармен кешкі ойындар", "Evening games with classmates")</span>
+        <h1>@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</h1>
+        <p>@L.T("Как на традиционных вечерних посиделках — только игры по вашему курсу. Знание — сила: очки приносят правильные ответы, а Мысықай ведёт игру и в конце объясняет ошибки.",
+            "Дәстүрлі кешкі алтыбақандағыдай — тек ойындар сіздің курсыңыз бойынша. Білім — күш: ұпайды дұрыс жауаптар әкеледі, ал Мысықай ойынды жүргізіп, соңында қателерді түсіндіреді.",
+            "Like the traditional evening gatherings — only the games are about your course. Knowledge is power: points come from right answers, and Mysykai hosts and explains the mistakes at the end.")</p>
+        @if (Model.CurrentRoom != null) { <a class="btn btn-white" href="/Party/Room/@Model.CurrentRoom">@Html.Icon("log-in") @L.T("Вернуться в комнату", "Бөлмеге оралу", "Back to your room") @Model.CurrentRoom</a> }
+    </div>
+</section>
+
+<div class="grid cols-main-side">
+    <div class="col gap-6">
+        @if (Model.Courses.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("gamepad-2", L.T("Нет курса для игры", "Ойынға курс жоқ", "No course to play"), L.T("Игры строятся на вопросах курса. Запишитесь на курс с тестами — и зовите однокурсников.", "Ойындар курс сұрақтарына құрылады. Тесттері бар курсқа жазылыңыз — курстастарыңызды шақырыңыз.", "Games are built from course questions. Enrol in a course with quizzes and invite classmates."), null, L.T("К курсам", "Курстарға", "Courses"), "/Student/Courses")' />
+        }
+        else
+        {
+            <form method="post" action="/Party/Create" class="col gap-4">
+                @Html.AntiForgeryToken()
+                <div class="party-games">
+                    @foreach (var g in PartyCatalog.All)
+                    {
+                        <label class="party-game">
+                            <input type="radio" name="game" value="@g.Id" checked="@(g.Id == "fake")" />
+                            <span class="party-card">
+                                <span class="ibox">@Html.Icon(g.Icon)</span>
+                                <b>@g.Title[li]</b>
+                                <small class="muted">@g.Rules[li]</small>
+                                <span class="text-xs subtle">@Html.Icon("users", "icon-sm") @g.MinPlayers–@g.MaxPlayers @(g.Teams ? L.T("· команды", "· командалар", "· teams") : "")</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+                <div class="card flex gap-3 wrap items-end">
+                    <label class="field grow" style="min-width:220px"><span class="label">@L.T("Вопросы из курса", "Курс сұрақтары", "Questions from the course")</span>
+                        <select class="select" name="courseId">@foreach (var (id, t) in Model.Courses) { <option value="@id">@t</option> }</select></label>
+                    <button class="btn btn-primary btn-lg" type="submit">@Html.Icon("plus") @L.T("Создать комнату", "Бөлме құру", "Create a room")</button>
+                </div>
+            </form>
+        }
+
+        <section class="card">
+            <div class="card-head"><div class="card-title">@L.T("Открытые комнаты ваших курсов", "Курстарыңыздың ашық бөлмелері", "Open rooms of your courses")</div></div>
+            @if (Model.Open.Count == 0)
+            {
+                <p class="text-sm subtle">@L.T("Сейчас никто не собирает игру. Создайте свою и отправьте код друзьям.", "Қазір ешкім ойын жинап жатқан жоқ. Өзіңіз құрып, кодты достарыңызға жіберіңіз.", "Nobody is gathering right now. Create a room and send the code to friends.")</p>
+            }
+            <ul class="col gap-2" style="list-style:none;margin:0;padding:0">
+                @foreach (var r in Model.Open)
+                {
+                    var info = PartyCatalog.Find(r.GameId)!;
+                    <li class="tree-row"><span class="ibox ibox-sm">@Html.Icon(info.Icon)</span>
+                        <div class="grow"><b>@info.Title[li]</b> <span class="badge badge-outline">@r.Code</span><div class="list-meta">@r.CourseTitle · @Model.Names.GetValueOrDefault(r.HostId, "") · @r.Players.Count @L.T("игр.", "ойыншы", "players")</div></div>
+                        <a class="btn btn-primary btn-sm" href="/Party/Room/@r.Code">@L.T("Войти", "Кіру", "Join")</a></li>
+                }
+            </ul>
+        </section>
+    </div>
+
+    <aside class="col gap-4">
+        <form method="post" action="/Party/Join" class="card">
+            @Html.AntiForgeryToken()
+            <div class="card-title mb-2">@Html.Icon("key-round", "icon-sm") @L.T("Войти по коду", "Код арқылы кіру", "Join by code")</div>
+            <div class="flex gap-2"><input class="input join-code-input" style="height:46px;font-size:20px" name="code" maxlength="7" required placeholder="ABC123" autocomplete="off" /><button class="btn btn-primary" type="submit">@Html.Icon("arrow-right")</button></div>
+        </form>
+        <section class="card">
+            <div class="card-title mb-2">@Html.Icon("trophy", "icon-sm") @L.T("Рейтинг (Glicko-2)", "Рейтинг (Glicko-2)", "Rating (Glicko-2)")</div>
+            @if (Model.Mine != null) { <p class="text-sm mb-2">@L.T("Ваш рейтинг", "Сіздің рейтингіңіз", "Your rating"): <b>@Math.Round(Model.Mine.Rating)</b> <span class="subtle">± @Math.Round(Model.Mine.Rd * 2) · @Model.Mine.Games @L.T("игр", "ойын", "games")</span></p> }
+            @if (Model.Top.Count == 0) { <p class="text-sm subtle">@L.T("Сыграйте первый матч — здесь появится таблица.", "Алғашқы матчты ойнаңыз — мұнда кесте пайда болады.", "Play the first match — the table appears here.")</p> }
+            <ol class="col gap-1" style="margin:0;padding-left:20px">
+                @foreach (var r in Model.Top) { <li class="text-sm flex justify-between gap-2"><span>@Model.Names.GetValueOrDefault(r.UserId, "—")</span><b class="tabular">@Math.Round(r.Rating)</b></li> }
+            </ol>
+        </section>
+        <div class="flex gap-2 wrap">
+            <a class="btn btn-outline grow" href="/Tournaments">@Html.Icon("swords") @L.T("Турниры", "Турнирлер", "Tournaments")</a>
+            <a class="btn btn-ghost grow" href="/Party/History">@Html.Icon("history") @L.T("Мои матчи", "Матчтарым", "My matches")</a>
+        </div>
+    </aside>
+</div>

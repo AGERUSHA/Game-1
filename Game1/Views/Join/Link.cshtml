@@ -1,0 +1,59 @@
+@model CourseInviteLink
+@inject ContentText Content
+@{
+    Layout = "_AuthLayout";
+    var title = Content.X(Model.Course.Title, L.Current);
+    ViewData["Title"] = title;
+    var problem = ViewData["Problem"] as string;
+    var already = ViewData["Already"] as bool? == true;
+    var pending = ViewData["Pending"] as bool? == true;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var back = $"/join/{Model.Code}";
+    string Note(string tone) => $"display:flex;gap:8px;align-items:center;padding:10px 12px;margin-bottom:12px;border-radius:10px;background:var(--{tone}-bg);color:var(--{tone}-ink);font-size:14px;font-weight:600";
+}
+<div class="auth-card">
+    <partial name="_Mascot" />
+    <span class="badge badge-primary mb-2">@Html.Icon("key-round", "icon-sm") @Model.Code</span>
+    <h2>@title</h2>
+    <p class="sub">
+        @Model.Course.TeacherName
+        @if (Model.Section != null) { <span> · @L.T("Секция", "Секция", "Section") «@Model.Section.Name»</span> }
+    </p>
+    <partial name="_FormError" />
+
+    @if (already)
+    {
+        <a class="btn btn-primary btn-lg btn-block" href="/Student/CourseDetails/@Model.CourseId">@Html.Icon("book-open") @L.T("Вы уже записаны — открыть курс", "Сіз жазылғансыз — курсты ашу", "You're enrolled — open the course")</a>
+    }
+    else if (problem != null)
+    {
+        <div role="alert" style="@Note("error")">@Html.Icon("alert-circle")
+            @(problem switch
+            {
+                "revoked" => L.T("Ссылка отозвана преподавателем.", "Сілтемені оқытушы кері қайтарды.", "The teacher revoked this link."),
+                "expired" => L.T("Срок действия ссылки истёк.", "Сілтеменің мерзімі өтті.", "This link has expired."),
+                "full" => L.T("Мест больше нет.", "Орын қалмады.", "There are no seats left."),
+                _ => L.T("Курс сейчас закрыт для записи.", "Курс қазір жазылуға жабық.", "The course is closed for enrolment right now."),
+            })
+        </div>
+    }
+    else if (pending)
+    {
+        <div role="status" style="@Note("warning")">@Html.Icon("hourglass") @L.T("Заявка ждёт одобрения преподавателя.", "Өтінім оқытушының мақұлдауын күтуде.", "Your request is waiting for the teacher's approval.")</div>
+    }
+    else if (!signedIn)
+    {
+        <p class="text-sm muted mb-3">@L.T("Чтобы записаться, войдите или создайте аккаунт — курс откроется сразу после этого.", "Жазылу үшін кіріңіз немесе аккаунт жасаңыз — курс бірден ашылады.", "Sign in or create an account to join — the course opens right after.")</p>
+        <a class="btn btn-primary btn-lg btn-block" href="/Account/Register?returnUrl=@Uri.EscapeDataString(back)">@Html.Icon("user-plus") @L.T("Создать аккаунт", "Аккаунт жасау", "Create account")</a>
+        <a class="btn btn-outline btn-lg btn-block mt-2" href="/Account/Login?returnUrl=@Uri.EscapeDataString(back)">@Html.Icon("log-in") @L.T("Войти", "Кіру", "Sign in")</a>
+    }
+    else
+    {
+        <form method="post" action="@back">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-primary btn-lg btn-block" type="submit">@Html.Icon("log-in")
+                @(Model.NeedsApproval ? L.T("Отправить заявку", "Өтінім жіберу", "Request to join") : L.T("Записаться на курс", "Курсқа жазылу", "Join the course"))</button>
+        </form>
+        @if (Model.NeedsApproval) { <p class="text-xs subtle mt-2">@L.T("Преподаватель одобряет каждую заявку.", "Оқытушы әр өтінімді мақұлдайды.", "The teacher approves each request.")</p> }
+    }
+</div>

@@ -1,0 +1,37 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("hand", L.T("Мысықай показывает утверждение «термин — определение». Свайп вправо или кнопка «Правда» — если верно, влево или «Ложь» — если нет.", "Мысықай «термин — анықтама» тұжырымын көрсетеді. Дұрыс болса — оңға немесе «Шын», болмаса — солға немесе «Өтірік».", "Mysykai shows “term — definition”. Swipe right or press True if it's right, left or False if not.")),
+        ("heart", L.T("Три сердечка. После ошибки котёнок покажет правильное определение — и игра продолжается.", "Үш жүрек. Қателескенде мысық дұрыс анықтаманы көрсетеді — ойын жалғаса береді.", "Three hearts. After a mistake the kitten shows the right definition — and the game goes on.")),
+        ("timer", L.T("12 утверждений, общий таймер мягкий: на ответ времени не ограничено.", "12 тұжырым, жалпы таймер жұмсақ: жауапқа уақыт шектелмейді.", "12 statements; the round timer is gentle, there's no limit per answer.")),
+        ("keyboard", L.T("Клавиши: ← ложь, → правда.", "Пернелер: ← өтірік, → шын.", "Keys: ← false, → true.")),
+    };
+    ViewData["OptionTitles"] = new Dictionary<string, string> { ["topic"] = L.T("Тема", "Тақырып", "Topic") };
+    ViewData["Options"] = new (string, string, string)[]
+    {
+        ("topic", "all", L.T("Все темы", "Барлық тақырыптар", "All topics")),
+        ("topic", "code", L.T("Программирование", "Бағдарламалау", "Programming")),
+        ("topic", "data", "SQL"),
+        ("topic", "web", L.T("Веб", "Веб", "Web")),
+        ("topic", "cs", L.T("Алгоритмы", "Алгоритмдер", "Algorithms")),
+    };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="tf-stage" data-game-stage hidden>
+    <div class="tf-card" data-tf-card tabindex="-1">
+        <span class="g-tag" data-tf-topic></span>
+        <b class="tf-term" data-tf-term></b>
+        <p class="tf-def" data-tf-def></p>
+        <span class="tf-stamp yes">✓</span><span class="tf-stamp no">✗</span>
+    </div>
+    <p class="text-xs subtle text-center mt-3">@L.T("Свайп вправо — правда, влево — ложь", "Оңға — шын, солға — өтірік", "Swipe right — true, left — false")</p>
+    <div class="g-choices tf">
+        <button class="g-choice tf-no" type="button" data-tf="0"><span class="key">←</span><span>@L.T("Ложь", "Өтірік", "False")</span></button>
+        <button class="g-choice tf-yes" type="button" data-tf="1"><span class="key">→</span><span>@L.T("Правда", "Шын", "True")</span></button>
+    </div>
+    <p class="sg-explain" data-sg-explain hidden></p>
+</section>
+
+<partial name="~/Views/Games/Stages/_SimpleText.cshtml" />

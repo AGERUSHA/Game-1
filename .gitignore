@@ -28,3 +28,6 @@ Game1/App_Data/
 
 # Site screenshots for the work-log PDF (regenerate with .claude/site-shots.py)
 .claude/shots/
+
+# Browser automation logs and snapshots
+.playwright-mcp/

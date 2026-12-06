@@ -1,0 +1,322 @@
+@model Game1.Controllers.CourseManageController.PageModel
+@inject ContentText Content
+@{
+    var c = Model.Course;
+    var title = Content.X(c.Title, L.Current);
+    ViewData["Title"] = L.T("Секции и приглашения", "Секциялар мен шақырулар", "Sections & invitations") + " · " + title;
+    ViewData["Nav"] = "t-courses";
+    ViewData["Role"] = "teacher";
+    var tab = ViewData["Tab"] as string ?? "sections";
+    var f = Model.Funnel;
+    var pending = Model.Invites.Where(i => i.Status == CourseInvite.Pending).ToList();
+    var people = Model.Invites.Where(i => i.Status != CourseInvite.Pending && i.Status != CourseInvite.Rejected).ToList();
+    var published = c.Status == "published";
+    string Pct(int n) => f.Sent == 0 ? "0" : Math.Round(n * 100.0 / f.Sent).ToString();
+    (string Cls, string Label) StatusOf(CourseInvite i) => i.Status switch
+    {
+        CourseInvite.Sent => ("", L.T("Отправлено", "Жіберілді", "Sent")),
+        CourseInvite.Opened => ("badge-info", L.T("Открыто", "Ашылды", "Opened")),
+        CourseInvite.Registered => ("badge-primary", L.T("Есть аккаунт", "Аккаунты бар", "Has account")),
+        CourseInvite.Accepted => ("badge-success", L.T("Принято", "Қабылданды", "Accepted")),
+        CourseInvite.Declined => ("badge-error", L.T("Отклонено", "Бас тартты", "Declined")),
+        _ => ("", L.T("Истекло", "Мерзімі өтті", "Expired")),
+    };
+    string KindName(string k) => k switch { "lecturer" => L.T("Лектор", "Лектор", "Lecturer"), "assistant" => L.T("Ассистент", "Ассистент", "Assistant"), _ => L.T("Практик", "Практика", "Practice") };
+}
+
+<div class="page-head">
+    <div>
+        <a class="back-link" href="/Teacher/Courses">@Html.Icon("arrow-left", "icon-sm") @L.T("Мои курсы", "Менің курстарым", "My courses")</a>
+        <h1>@title</h1>
+        <p>@L.T("Секции курса, коды и ссылки для записи, приглашения и их статус.", "Курс секциялары, жазылу кодтары мен сілтемелері, шақырулар және олардың күйі.", "Course sections, join codes and links, invitations and their status.")</p>
+    </div>
+    <div class="flex gap-2 wrap">
+        <a class="btn btn-outline" href="/Studio/Edit/@c.Id">@Html.Icon("pencil") @L.T("Студия курса", "Курс студиясы", "Course studio")</a>
+    </div>
+</div>
+
+@if (!published)
+{
+    <div class="callout callout-warning mb-4">@Html.Icon("alert-triangle") @L.T("Курс ещё не опубликован. Секции можно готовить заранее, а приглашения и коды появятся после публикации.", "Курс әлі жарияланбаған. Секцияларды алдын ала дайындауға болады, ал шақырулар мен кодтар жариялағаннан кейін ашылады.", "The course isn't published yet. You can prepare sections now; invitations and codes open after publishing.")</div>
+}
+
+<div class="grid cols-4 mb-6 stagger">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В курсе", "Курста", "Enrolled")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value" data-count="@Model.Enrolled">@Model.Enrolled</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Секций", "Секциялар", "Sections")</span><span class="ibox">@Html.Icon("split")</span></div><div class="stat-value">@Model.Sections.Count</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Приглашено", "Шақырылды", "Invited")</span><span class="ibox">@Html.Icon("mail")</span></div><div class="stat-value">@f.Sent</div><div class="text-xs subtle">@L.T("приняли", "қабылдады", "accepted") @f.Accepted · @Pct(f.Accepted)%</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Заявки", "Өтінімдер", "Requests")</span><span class="ibox ibox-warning">@Html.Icon("hourglass")</span></div><div class="stat-value">@pending.Count</div></div>
+</div>
+
+<div data-tabs-scope>
+    <div class="tabs mb-4" role="tablist">
+        <button class="tab @(tab == "sections" ? "active" : "")" data-tab="sections" type="button">@Html.Icon("split", "icon-sm") @L.T("Секции", "Секциялар", "Sections") <span class="count">@Model.Sections.Count</span></button>
+        <button class="tab @(tab == "links" ? "active" : "")" data-tab="links" type="button">@Html.Icon("qr-code", "icon-sm") @L.T("Код и QR", "Код және QR", "Code & QR") <span class="count">@Model.Links.Count(l => InviteService.LinkProblem(l) == null)</span></button>
+        <button class="tab @(tab == "invite" ? "active" : "")" data-tab="invite" type="button">@Html.Icon("send", "icon-sm") @L.T("Пригласить", "Шақыру", "Invite")</button>
+        <button class="tab @(tab == "people" ? "active" : "")" data-tab="people" type="button">@Html.Icon("filter", "icon-sm") @L.T("Воронка", "Воронка", "Funnel") <span class="count">@people.Count</span></button>
+        <button class="tab @(tab == "requests" ? "active" : "")" data-tab="requests" type="button">@Html.Icon("user-plus", "icon-sm") @L.T("Заявки", "Өтінімдер", "Requests") <span class="count">@pending.Count</span></button>
+    </div>
+
+    @* ------------------------------------------------------------ sections *@
+    <div class="tab-pane @(tab == "sections" ? "active" : "")" data-tab-panel="sections">
+        <div class="grid cols-main-side">
+            <div class="col gap-4">
+                @if (Model.Sections.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("split", L.T("Секций пока нет", "Секциялар әлі жоқ", "No sections yet"), L.T("Разделите курс на секции: у каждой свои группы, преподаватели и дедлайны, а содержание общее. Небольшому курсу секции не нужны.", "Курсты секцияларға бөліңіз: әрқайсысының өз топтары, оқытушылары және мерзімдері бар, ал мазмұны ортақ. Шағын курсқа секция қажет емес.", "Split the course into sections: each has its own groups, teachers and deadlines; the content is shared. A small course doesn’t need them."))' />
+                }
+                @foreach (var s in Model.Sections)
+                {
+                    var n = Model.SectionCounts.GetValueOrDefault(s.Id);
+                    <section class="card">
+                        <div class="card-head">
+                            <div>
+                                <div class="card-title">@Html.Icon("split", "icon-sm") @s.Name</div>
+                                <div class="card-sub">@n @L.T("студ.", "студ.", "students")@(s.Capacity > 0 ? $" / {s.Capacity}" : "") · @string.Join(", ", s.Groups.Select(g => g.Group.Name).OrderBy(x => x))</div>
+                            </div>
+                            <form method="post" action="/Teacher/Invites/@c.Id/Section/@s.Id/Delete" data-confirm="@L.T("Удалить секцию? Студенты останутся в курсе без секции.", "Секцияны жою керек пе? Студенттер курста секциясыз қалады.", "Delete the section? Students stay in the course without a section.")">
+                                @Html.AntiForgeryToken()
+                                <button class="icon-btn" type="submit" title="@L.T("Удалить", "Жою", "Delete")">@Html.Icon("trash-2")</button>
+                            </form>
+                        </div>
+                        @if (s.Capacity > 0) { @Html.Progress(Math.Min(100, n * 100 / s.Capacity), "progress-sm mb-3") }
+                        <div class="chips mb-3">
+                            @foreach (var t in s.Teachers)
+                            {
+                                <span class="chip">@Html.Icon("presentation", "icon-sm") @t.User.FirstName @t.User.LastName · @KindName(t.Kind)
+                                    <form method="post" action="/Teacher/Invites/@c.Id/Section/@s.Id/Teacher/@t.Id/Remove" style="display:inline">@Html.AntiForgeryToken()<button class="chip-x" type="submit" aria-label="@L.T("Убрать", "Алып тастау", "Remove")">×</button></form>
+                                </span>
+                            }
+                            @if (s.Teachers.Count == 0) { <span class="text-xs subtle">@L.T("Ведёт автор курса", "Курс авторы жүргізеді", "Taught by the course author")</span> }
+                        </div>
+                        <details class="disclosure">
+                            <summary>@Html.Icon("settings-2", "icon-sm") @L.T("Настроить", "Баптау", "Configure")</summary>
+                            <form method="post" action="/Teacher/Invites/@c.Id/Section/@s.Id/Teacher" class="flex gap-2 wrap mt-3">
+                                @Html.AntiForgeryToken()
+                                <input class="input input-sm grow" name="email" type="email" required placeholder="@L.T("email преподавателя", "оқытушы email-і", "teacher's email")" style="min-width:180px" />
+                                <select class="select select-sm" name="kind" style="width:auto"><option value="lecturer">@KindName("lecturer")</option><option value="practice" selected>@KindName("practice")</option><option value="assistant">@KindName("assistant")</option></select>
+                                <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("user-plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</button>
+                            </form>
+                            <form method="post" action="/Teacher/Invites/@c.Id/Section/@s.Id" class="col gap-3 mt-4">
+                                @Html.AntiForgeryToken()
+                                <div class="grid cols-2" style="gap:10px">
+                                    <label class="field"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input input-sm" name="name" value="@s.Name" maxlength="100" /></label>
+                                    <label class="field"><span class="label">@L.T("Мест (0 — без лимита)", "Орын (0 — шектеусіз)", "Seats (0 — no limit)")</span><input class="input input-sm" name="capacity" type="number" min="0" max="10000" value="@s.Capacity" /></label>
+                                </div>
+                                <partial name="_GroupPicker" model="(Model.Tree, Model.GroupSizes, s.Groups.Select(g => g.GroupId).ToHashSet(), false)" />
+                                <div><button class="btn btn-primary btn-sm" type="submit">@Html.Icon("save", "icon-sm") @L.T("Сохранить", "Сақтау", "Save")</button></div>
+                            </form>
+                        </details>
+                    </section>
+                }
+            </div>
+            <aside class="card">
+                <div class="card-title mb-3">@Html.Icon("plus-circle", "icon-sm") @L.T("Новая секция", "Жаңа секция", "New section")</div>
+                <form method="post" action="/Teacher/Invites/@c.Id/Section" class="col gap-3">
+                    @Html.AntiForgeryToken()
+                    <label class="field"><span class="label">@L.T("Название", "Атауы", "Name")</span><input class="input" name="name" required maxlength="100" placeholder="@L.T("Секция 1 (понедельник)", "1-секция (дүйсенбі)", "Section 1 (Monday)")" /></label>
+                    <label class="field"><span class="label">@L.T("Мест (0 — без лимита)", "Орын (0 — шектеусіз)", "Seats (0 — no limit)")</span><input class="input" name="capacity" type="number" min="0" max="10000" value="0" /></label>
+                    <partial name="_GroupPicker" model="(Model.Tree, Model.GroupSizes, new HashSet<int>(), false)" />
+                    <button class="btn btn-primary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Создать секцию", "Секция жасау", "Create section")</button>
+                </form>
+            </aside>
+        </div>
+    </div>
+
+    @* ------------------------------------------------------------ codes and links *@
+    <div class="tab-pane @(tab == "links" ? "active" : "")" data-tab-panel="links">
+        <div class="grid cols-main-side">
+            <div class="col gap-3">
+                @if (Model.Links.Count == 0)
+                {
+                    <partial name="_EmptyState" model='new EmptyState("qr-code", L.T("Кодов пока нет", "Кодтар әлі жоқ", "No codes yet"), L.T("Создайте код — студенты введут его на /join или отсканируют QR-код с проектора на первой паре.", "Код жасаңыз — студенттер оны /join бетінде енгізеді немесе бірінші сабақта проектордағы QR-кодты сканерлейді.", "Create a code — students type it at /join or scan the QR code from the projector in the first class."))' />
+                }
+                @foreach (var l in Model.Links)
+                {
+                    var problem = InviteService.LinkProblem(l);
+                    var url = $"{Context.Request.Scheme}://{Context.Request.Host}/join/{l.Code}";
+                    <div class="card invite-link @(problem != null ? "is-off" : "")">
+                        <div class="invite-code" aria-label="@L.T("Код", "Код", "Code")">@l.Code</div>
+                        <div class="grow" style="min-width:200px">
+                            <div class="list-title">@(l.Section?.Name ?? L.T("Весь курс", "Бүкіл курс", "Whole course"))
+                                @if (l.NeedsApproval) { <span class="badge badge-warning">@L.T("с одобрением", "мақұлдаумен", "approval")</span> }
+                                @if (problem != null) { <span class="badge">@(problem switch { "revoked" => L.T("отозвана", "қайтарылды", "revoked"), "expired" => L.T("истекла", "мерзімі өтті", "expired"), _ => L.T("мест нет", "орын жоқ", "full") })</span> }
+                            </div>
+                            <div class="list-meta">
+                                @L.T("Записались", "Жазылды", "Joined"): @l.Uses@(l.MaxUses > 0 ? $" / {l.MaxUses}" : "")
+                                · @(l.ExpiresAt is { } e ? L.T($"до {e.ToLocalTime():dd.MM.yyyy}", $"{e.ToLocalTime():dd.MM.yyyy} дейін", $"until {e.ToLocalTime():dd.MM.yyyy}") : L.T("бессрочно", "мерзімсіз", "no expiry"))
+                            </div>
+                            <div class="flex gap-2 mt-2 wrap">
+                                <input class="input input-sm grow" value="@url" readonly aria-label="@L.T("Ссылка", "Сілтеме", "Link")" style="min-width:180px" />
+                                <button class="btn btn-ghost btn-sm" type="button" data-copy="@url">@Html.Icon("copy", "icon-sm") @L.T("Копировать", "Көшіру", "Copy")</button>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 wrap">
+                            @if (problem == null)
+                            {
+                                <a class="btn btn-primary btn-sm" href="/Teacher/Invites/@c.Id/Qr/@l.Id" target="_blank" rel="noopener">@Html.Icon("projector", "icon-sm") @L.T("На проектор", "Проекторға", "Projector")</a>
+                                <form method="post" action="/Teacher/Invites/@c.Id/Link/@l.Id/Revoke" data-confirm="@L.T("Отозвать ссылку? По ней больше нельзя будет записаться.", "Сілтемені кері қайтару керек пе? Ол арқылы енді жазылуға болмайды.", "Revoke the link? Nobody will be able to join with it.")">
+                                    @Html.AntiForgeryToken()
+                                    <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("ban", "icon-sm") @L.T("Отозвать", "Қайтару", "Revoke")</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+            <aside class="card">
+                <div class="card-title mb-3">@Html.Icon("key-round", "icon-sm") @L.T("Новый код", "Жаңа код", "New code")</div>
+                <form method="post" action="/Teacher/Invites/@c.Id/Link" class="col gap-3">
+                    @Html.AntiForgeryToken()
+                    <label class="field"><span class="label">@L.T("Куда записывает", "Қайда жазады", "Joins to")</span>
+                        <select class="select" name="sectionId"><option value="">@L.T("Весь курс", "Бүкіл курс", "Whole course")</option>@foreach (var s in Model.Sections) { <option value="@s.Id">@s.Name</option> }</select></label>
+                    <label class="field"><span class="label">@L.T("Действует", "Жарамды", "Valid for")</span>
+                        <select class="select" name="days"><option value="1">@L.T("1 день", "1 күн", "1 day")</option><option value="7">@L.T("7 дней", "7 күн", "7 days")</option><option value="14" selected>@L.T("14 дней", "14 күн", "14 days")</option><option value="30">@L.T("30 дней", "30 күн", "30 days")</option><option value="0">@L.T("Бессрочно", "Мерзімсіз", "No expiry")</option></select></label>
+                    <label class="field"><span class="label">@L.T("Лимит мест (0 — без лимита)", "Орын шегі (0 — шектеусіз)", "Seat limit (0 — no limit)")</span><input class="input" name="maxUses" type="number" min="0" value="0" /></label>
+                    <label class="check"><input type="checkbox" name="approval" value="true" /> <span>@L.T("Нужно моё одобрение", "Менің мақұлдауым керек", "I approve each request")</span></label>
+                    <button class="btn btn-primary" type="submit" disabled="@(!published)">@Html.Icon("plus", "icon-sm") @L.T("Создать код", "Код жасау", "Create code")</button>
+                </form>
+            </aside>
+        </div>
+    </div>
+
+    @* ------------------------------------------------------------ invite *@
+    <div class="tab-pane @(tab == "invite" ? "active" : "")" data-tab-panel="invite">
+        <div class="grid cols-2">
+            <section class="card">
+                <div class="card-title mb-1">@Html.Icon("network", "icon-sm") @L.T("Группы, поток или факультет", "Топтар, ағын немесе факультет", "Groups, cohort or faculty")</div>
+                <p class="text-sm muted mb-4">@L.T("Отметьте узлы структуры университета. Студентов можно сразу зачислить или отправить им приглашения.", "Университет құрылымының түйіндерін белгілеңіз. Студенттерді бірден қабылдауға немесе шақыру жіберуге болады.", "Tick nodes of the university structure. Enrol the students at once or send them invitations.")</p>
+                @if (Model.Tree.Count == 0)
+                {
+                    <p class="text-sm subtle">@L.T("Структура университета ещё не заполнена — её создаёт администратор (Админ → Структура) или импорт факультета.", "Университет құрылымы әлі толтырылмаған — оны әкімші (Әкімші → Құрылым) немесе факультет импорты жасайды.", "The university structure is empty — an administrator creates it (Admin → Structure) or imports a faculty.")</p>
+                }
+                else
+                {
+                    <form method="post" action="/Teacher/Invites/@c.Id/Groups" class="col gap-3">
+                        @Html.AntiForgeryToken()
+                        <partial name="_GroupPicker" model="(Model.Tree, Model.GroupSizes, new HashSet<int>(), true)" />
+                        <label class="field"><span class="label">@L.T("Только поток (год поступления)", "Тек ағын (түскен жылы)", "Only cohort (intake year)")</span>
+                            <select class="select" name="year"><option value="">@L.T("Все годы", "Барлық жылдар", "All years")</option>@foreach (var y in Model.Tree.SelectMany(t => t.Groups).Select(g => g.Year).Where(y => y > 0).Distinct().OrderByDescending(y => y)) { <option value="@y">@y</option> }</select></label>
+                        <label class="field"><span class="label">@L.T("Секция", "Секция", "Section")</span>
+                            <select class="select" name="sectionId"><option value="">@L.T("Без секции", "Секциясыз", "No section")</option>@foreach (var s in Model.Sections) { <option value="@s.Id">@s.Name</option> }</select></label>
+                        <div class="segmented" role="radiogroup">
+                            <label><input type="radio" name="mode" value="invite" checked /> <span>@L.T("Пригласить", "Шақыру", "Invite")</span></label>
+                            <label><input type="radio" name="mode" value="enroll" /> <span>@L.T("Сразу зачислить", "Бірден қабылдау", "Enrol now")</span></label>
+                        </div>
+                        <label class="field"><span class="label">@L.T("Сообщение (необязательно)", "Хабарлама (міндетті емес)", "Message (optional)")</span><textarea class="input textarea" name="message" maxlength="500" rows="2"></textarea></label>
+                        <button class="btn btn-primary" type="submit" disabled="@(!published)">@Html.Icon("send", "icon-sm") @L.T("Выполнить", "Орындау", "Go")</button>
+                    </form>
+                }
+            </section>
+            <section class="card">
+                <div class="card-title mb-1">@Html.Icon("mail", "icon-sm") @L.T("По email", "Email бойынша", "By email")</div>
+                <p class="text-sm muted mb-4">@L.T("Любое количество адресов через запятую или с новой строки. Письмо ведёт прямо на «Принять приглашение»; новичок сначала регистрируется и сразу попадает в курс.", "Мекенжайлардың кез келген саны, үтір арқылы немесе жаңа жолдан. Хат тікелей «Шақыруды қабылдау» бетіне апарады; жаңа пайдаланушы алдымен тіркеліп, бірден курсқа түседі.", "Any number of addresses, comma- or line-separated. The letter goes straight to “Accept invitation”; a newcomer signs up first and lands in the course.")</p>
+                <form method="post" action="/Teacher/Invites/@c.Id/Emails" class="col gap-3">
+                    @Html.AntiForgeryToken()
+                    <label class="field"><span class="label">Email</span><textarea class="input textarea" name="emails" rows="6" required placeholder="a.nurgali@uni.kz&#10;d.serikov@uni.kz"></textarea></label>
+                    <label class="field"><span class="label">@L.T("Секция", "Секция", "Section")</span>
+                        <select class="select" name="sectionId"><option value="">@L.T("Без секции", "Секциясыз", "No section")</option>@foreach (var s in Model.Sections) { <option value="@s.Id">@s.Name</option> }</select></label>
+                    <label class="field"><span class="label">@L.T("Сообщение (необязательно)", "Хабарлама (міндетті емес)", "Message (optional)")</span><textarea class="input textarea" name="message" maxlength="500" rows="2"></textarea></label>
+                    <button class="btn btn-primary" type="submit" disabled="@(!published)">@Html.Icon("send", "icon-sm") @L.T("Пригласить", "Шақыру", "Invite")</button>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    @* ------------------------------------------------------------ funnel *@
+    <div class="tab-pane @(tab == "people" ? "active" : "")" data-tab-panel="people">
+        <section class="card mb-4">
+            <div class="card-title mb-3">@L.T("Воронка записи", "Жазылу воронкасы", "Enrolment funnel")</div>
+            <div class="funnel">
+                @foreach (var (label, n, icon) in new[] {
+                    (L.T("Отправлено", "Жіберілді", "Sent"), f.Sent, "send"),
+                    (L.T("Открыли", "Ашты", "Opened"), f.Opened, "mail-open"),
+                    (L.T("Есть аккаунт", "Аккаунты бар", "Have account"), f.Registered, "user-check"),
+                    (L.T("Приняли", "Қабылдады", "Accepted"), f.Accepted, "check-circle-2") })
+                {
+                    <div class="funnel-step">
+                        <div class="funnel-bar" style="--w:@(f.Sent == 0 ? 0 : Math.Max(4, n * 100 / f.Sent))%"></div>
+                        <div class="funnel-text">@Html.Icon(icon, "icon-sm") <b>@n</b> @label <span class="subtle">@Pct(n)%</span></div>
+                    </div>
+                }
+            </div>
+            <div class="text-xs subtle mt-2">@L.T("Отклонили", "Бас тартты", "Declined"): @f.Declined · @L.T("Истекло", "Мерзімі өтті", "Expired"): @f.Expired</div>
+        </section>
+        @if (people.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("mail", L.T("Приглашений ещё нет", "Шақырулар әлі жоқ", "No invitations yet"), L.T("Пригласите студентов по email или целыми группами — здесь будет видно, кто открыл письмо и принял приглашение.", "Студенттерді email арқылы немесе тұтас топтармен шақырыңыз — мұнда хатты кім ашқаны және шақыруды қабылдағаны көрінеді.", "Invite students by email or whole groups — you’ll see who opened the letter and accepted here."))' />
+        }
+        else
+        {
+            <form method="post" action="/Teacher/Invites/@c.Id/Remind" id="remindForm">@Html.AntiForgeryToken()</form>
+            <section class="card card-flush">
+                <div class="toolbar" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--border)">
+                    <div class="input-group search">@Html.Icon("search")<input class="input input-sm" type="search" placeholder="@L.T("Поиск по email…", "Email бойынша іздеу…", "Search by email…")" data-search-target="#invTable" /></div>
+                    <button class="btn btn-outline btn-sm ml-auto" form="remindForm" type="submit">@Html.Icon("bell-ring", "icon-sm") @L.T("Напомнить отмеченным", "Белгіленгендерге еске салу", "Remind selected")</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="table table-stack" id="invTable">
+                        <thead><tr><th style="width:36px"><input type="checkbox" data-check-all="#invTable" aria-label="@L.T("Отметить все", "Барлығын белгілеу", "Select all")" /></th><th>Email</th><th>@L.T("Секция", "Секция", "Section")</th><th>@L.T("Статус", "Күйі", "Status")</th><th>@L.T("Отправлено", "Жіберілді", "Sent")</th><th>@L.T("Напоминание", "Еске салу", "Reminder")</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var i in people)
+                            {
+                                var (cls, label) = StatusOf(i);
+                                var open = InviteService.IsOpen(i);
+                                <tr>
+                                    <td>@if (open) { <input type="checkbox" name="ids" value="@i.Id" form="remindForm" aria-label="@i.Email" /> }</td>
+                                    <td class="cell-main" data-label="Email"><b>@(i.UserId is int u && Model.UserNames.TryGetValue(u, out var nm) && nm.Length > 0 ? nm : i.Email)</b><div class="text-xs subtle">@i.Email</div></td>
+                                    <td data-label="@L.T("Секция", "Секция", "Section")">@(i.Section?.Name ?? "—")</td>
+                                    <td data-label="@L.T("Статус", "Күйі", "Status")"><span class="badge @cls">@label</span>@if (i.EmailQueuedAt != null) { <span class="text-xs subtle"> · @L.T("письмо в очереди", "хат кезекте", "letter queued")</span> }</td>
+                                    <td data-label="@L.T("Отправлено", "Жіберілді", "Sent")" class="text-sm">@i.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                    <td data-label="@L.T("Напоминание", "Еске салу", "Reminder")" class="text-sm">@(i.RemindedAt?.ToLocalTime().ToString("dd.MM HH:mm") ?? "—")</td>
+                                    <td>@if (open)
+                                        {
+                                            <form method="post" action="/Teacher/Invites/@c.Id/Cancel/@i.Id">@Html.AntiForgeryToken()<button class="icon-btn" type="submit" title="@L.T("Отозвать", "Қайтару", "Withdraw")">@Html.Icon("x")</button></form>
+                                        }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+
+    @* ------------------------------------------------------------ requests *@
+    <div class="tab-pane @(tab == "requests" ? "active" : "")" data-tab-panel="requests">
+        @if (pending.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("user-plus", L.T("Заявок нет", "Өтінімдер жоқ", "No requests"), L.T("Заявки приходят по кодам с опцией «Нужно моё одобрение».", "Өтінімдер «Менің мақұлдауым керек» опциясы бар кодтар арқылы келеді.", "Requests come from codes with “I approve each request” on."))' />
+        }
+        else
+        {
+            <form method="post" action="/Teacher/Invites/@c.Id/Decide">
+                @Html.AntiForgeryToken()
+                <section class="card card-flush">
+                    <div class="toolbar" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--border)">
+                        <span class="text-sm muted">@L.T("Отметьте заявки", "Өтінімдерді белгілеңіз", "Select requests")</span>
+                        <div class="flex gap-2 ml-auto">
+                            <button class="btn btn-primary btn-sm" name="approve" value="true">@Html.Icon("check", "icon-sm") @L.T("Принять", "Қабылдау", "Approve")</button>
+                            <button class="btn btn-ghost btn-sm" name="approve" value="false">@Html.Icon("x", "icon-sm") @L.T("Отклонить", "Қабылдамау", "Reject")</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="table table-stack" id="reqTable">
+                            <thead><tr><th style="width:36px"><input type="checkbox" data-check-all="#reqTable" checked aria-label="@L.T("Отметить все", "Барлығын белгілеу", "Select all")" /></th><th>@L.T("Студент", "Студент", "Student")</th><th>@L.T("Секция", "Секция", "Section")</th><th>@L.T("Когда", "Қашан", "When")</th></tr></thead>
+                            <tbody>
+                                @foreach (var i in pending)
+                                {
+                                    <tr>
+                                        <td><input type="checkbox" name="ids" value="@i.Id" checked aria-label="@i.Email" /></td>
+                                        <td class="cell-main"><b>@(i.UserId is int u && Model.UserNames.TryGetValue(u, out var nm) ? nm : i.Email)</b><div class="text-xs subtle">@i.Email</div></td>
+                                        <td>@(i.Section?.Name ?? "—")</td>
+                                        <td class="text-sm">@i.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </form>
+        }
+    </div>
+</div>

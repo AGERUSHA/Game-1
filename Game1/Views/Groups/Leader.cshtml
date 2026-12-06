@@ -1,0 +1,53 @@
+@model List<CohortStats.Row>
+@{
+    var g = (StudyGroup)ViewData["Group"]!;
+    var curator = ViewData["Curator"] as string;
+    ViewData["Title"] = L.T($"Моя группа {g.Name}", $"Менің тобым {g.Name}", $"My group {g.Name}");
+    ViewData["Nav"] = "leader";
+    ViewData["Role"] = "student";
+    var active = Model.Count == 0 ? 0 : Model.Count(r => r.ActiveDays14 > 0) * 100 / Model.Count;
+}
+<div class="page-head">
+    <div>
+        <span class="badge badge-warning mb-2">@Html.Icon("star") @L.T("Староста", "Топ басшысы", "Class leader")</span>
+        <h1>@g.Name</h1>
+        <p>@g.Faculty.Name · @L.T("Куратор", "Куратор", "Curator"): @(curator ?? "—")</p>
+    </div>
+    <button class="btn btn-primary" data-modal-open="#announce">@Html.Icon("megaphone") @L.T("Объявление группе", "Топқа хабарландыру", "Announce to the group")</button>
+</div>
+<div class="callout callout-info mb-4">@Html.Icon("shield") @L.T("Староста видит прогресс и активность одногруппников, но не их оценки — оценки видят только преподаватели и куратор.", "Топ басшысы топтастарының прогресі мен белсенділігін көреді, бірақ бағаларын көрмейді — бағаларды тек оқытушылар мен куратор көреді.", "The class leader sees classmates’ progress and activity but not their grades — only teachers and the curator see grades.")</div>
+<div class="grid cols-3 mb-6">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Студентов", "Студенттер", "Students")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">@Model.Count</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активны за 14 дней", "14 күнде белсенді", "Active in 14 days")</span><span class="ibox">@Html.Icon("activity")</span></div><div class="stat-value">@active<small>%</small></div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">@(Model.Count == 0 ? 0 : (int)Math.Round(Model.Average(r => r.Progress)))<small>%</small></div></div>
+</div>
+<section class="card card-flush">
+    <div class="table-wrap">
+        <table class="table table-stack">
+            <thead><tr><th>@L.T("Студент", "Студент", "Student")</th><th class="num">@L.T("Курсы", "Курстар", "Courses")</th><th class="num">@L.T("Прогресс", "Прогресс", "Progress")</th><th class="num">@L.T("Дней активности", "Белсенді күндер", "Active days")</th><th class="num">@L.T("Просрочено", "Мерзімі өткен", "Overdue")</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="cell-main"><b>@r.Name</b></td>
+                        <td class="num" data-label="@L.T("Курсы", "Курстар", "Courses")">@r.Courses</td>
+                        <td class="num" data-label="@L.T("Прогресс", "Прогресс", "Progress")">@r.Progress%</td>
+                        <td class="num" data-label="@L.T("Дней активности", "Белсенді күндер", "Active days")">@r.ActiveDays14 / 14</td>
+                        <td class="num" data-label="@L.T("Просрочено", "Мерзімі өткен", "Overdue")">@(r.Overdue > 0 ? r.Overdue.ToString() : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<div class="modal-backdrop" id="announce">
+    <form class="modal" method="post" action="/Leader/Announce">
+        @Html.AntiForgeryToken()
+        <div class="flex items-center justify-between mb-4"><h2>@L.T("Объявление группе", "Топқа хабарландыру", "Announcement to the group")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        <div class="col gap-3">
+            <label class="field"><span class="label">@L.T("Заголовок", "Тақырып", "Title")</span><input class="input" name="title" required maxlength="120" /></label>
+            <label class="field"><span class="label">@L.T("Текст", "Мәтін", "Text")</span><textarea class="input textarea" name="text" maxlength="1000" rows="4"></textarea></label>
+            <div class="flex gap-3 justify-end"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+        </div>
+    </form>
+</div>

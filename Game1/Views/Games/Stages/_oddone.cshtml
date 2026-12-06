@@ -1,0 +1,28 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("search-x", L.T("Четыре карточки: три из одной темы, одна — из другой. Нажмите на лишнюю.", "Төрт карточка: үшеуі бір тақырыптан, біреуі — басқасынан. Артығын басыңыз.", "Four cards: three from one topic, one from another. Tap the odd one.")),
+        ("heart", L.T("Три сердечка. После каждого ответа видно, к какой теме относится каждая карточка.", "Үш жүрек. Әр жауаптан кейін әр карточканың тақырыбы көрінеді.", "Three hearts. After every answer you see each card's topic.")),
+        ("sprout", L.T("В режиме 🌱 под терминами есть определения.", "🌱 режимінде терминдердің астында анықтамалары бар.", "In 🌱 mode the terms come with definitions.")),
+        ("keyboard", L.T("Клавиши 1–4.", "1–4 пернелері.", "Keys 1–4.")),
+    };
+    ViewData["OptionTitles"] = new Dictionary<string, string> { ["topic"] = L.T("Тема", "Тақырып", "Topic") };
+    ViewData["Options"] = new (string, string, string)[]
+    {
+        ("topic", "all", L.T("Все темы", "Барлық тақырыптар", "All topics")),
+        ("topic", "code", L.T("Программирование", "Бағдарламалау", "Programming")),
+        ("topic", "data", "SQL"),
+        ("topic", "web", L.T("Веб", "Веб", "Web")),
+        ("topic", "cs", L.T("Алгоритмы", "Алгоритмдер", "Algorithms")),
+    };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="odd-stage" data-game-stage hidden>
+    <p class="odd-q">@L.T("Что здесь лишнее?", "Мұнда не артық?", "Which one doesn't belong?")</p>
+    <div class="odd-grid" data-odd-grid></div>
+    <p class="sg-explain" data-sg-explain hidden></p>
+</section>
+
+<partial name="~/Views/Games/Stages/_SimpleText.cshtml" />

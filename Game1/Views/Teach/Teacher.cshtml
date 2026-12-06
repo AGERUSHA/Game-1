@@ -1,0 +1,90 @@
+@model Game1.Controllers.TeachController.TeacherModel
+@inject ContentText Content
+@{
+    ViewData["Title"] = L.T("Научи Мысықай: стенограммы", "Мысықайды үйрет: стенограммалар", "Teach Mysykai: transcripts");
+    ViewData["Nav"] = "t-teach";
+    ViewData["Role"] = "teacher";
+    var back = Context.Request.Path + Context.Request.QueryString;
+    string LabelText(string? l) => l switch { "correct" => L.T("верно", "дұрыс", "correct"), "partial" => L.T("частично", "ішінара", "partial"), "wrong" => L.T("неверно", "қате", "wrong"), _ => "—" };
+    string SourceText(string? s) => s switch { "model" => L.T("модель", "модель", "model"), "llm" => L.T("ИИ", "ЖИ", "AI"), _ => L.T("правило", "ереже", "rule") };
+}
+<div class="page-head">
+    <div><h1>@ViewData["Title"]</h1><p>@L.T("Как студенты объясняют темы котёнку. Ваша разметка — это и проверка, и обучающие данные для модели Мысықай.", "Студенттер мысыққа тақырыптарды қалай түсіндіреді. Сіздің белгілеуіңіз — әрі тексеру, әрі Мысықай моделіне оқыту деректері.", "How students explain topics to the kitten. Your labels are both a check and training data for Mysykai's model.")</p></div>
+</div>
+@if (Model.Courses.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("book-marked", L.T("Нет курсов", "Курстар жоқ", "No courses"), L.T("Здесь появятся объяснения студентов ваших курсов.", "Мұнда курстарыңыздың студенттерінің түсіндірмелері шығады.", "Explanations by students of your courses appear here."))' />
+}
+else
+{
+<form method="get" class="flex gap-2 wrap mb-4 items-center">
+    <select class="select" name="course" style="width:auto" onchange="this.form.submit()" aria-label="@L.T("Курс", "Курс", "Course")">@foreach (var (id, t) in Model.Courses) { <option value="@id" selected="@(id == Model.CourseId)">@t</option> }</select>
+    <div class="segmented">
+        @foreach (var (key, label) in new[] { ("unlabeled", L.T($"Без разметки ({Model.Unlabeled})", $"Белгісіз ({Model.Unlabeled})", $"Unlabeled ({Model.Unlabeled})")), ("wrong", L.T("Объяснил неверно", "Қате түсіндірді", "Explained wrong")), ("all", L.T("Все", "Барлығы", "All")) })
+        {
+            <a class="@(Model.Filter == key ? "active" : "")" href="?course=@Model.CourseId&filter=@key">@label</a>
+        }
+    </div>
+    <span class="text-sm subtle ml-auto">@L.T("Размечено", "Белгіленді", "Labeled"): @Model.Labeled</span>
+</form>
+
+<div class="col gap-3 mb-6">
+    @if (Model.Turns.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("message-square", L.T("Объяснений нет", "Түсіндірмелер жоқ", "No explanations"), L.T("Когда студенты начнут учить Мысықай, их объяснения появятся здесь.", "Студенттер Мысықайды үйрете бастағанда, түсіндірмелері осында шығады.", "When students start teaching Mysykai, their explanations appear here."))' />
+    }
+    @foreach (var t in Model.Turns)
+    {
+        <div class="card teach-review">
+            <div class="flex gap-2 wrap items-center mb-2">
+                <b>@Model.Students.GetValueOrDefault(t.Session.UserId, "—")</b>
+                <span class="badge badge-outline">@Content.X(t.Topic, t.Session.Lang)</span>
+                <span class="text-xs subtle">@t.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm") · @t.Session.Lang.ToUpperInvariant()</span>
+                <span class="ml-auto text-xs">@L.T("Оценка", "Баға", "Score") (@SourceText(t.LabelSource)): <span class="tlabel tlabel-@t.Label">@LabelText(t.Label)</span></span>
+            </div>
+            <p class="text-sm" style="white-space:pre-wrap;margin:0 0 10px">@t.Text</p>
+            <form method="post" action="/Teacher/Teach/Label" class="flex gap-2 wrap items-center">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="back" value="@back" />
+                <span class="text-xs subtle">@L.T("Ваша оценка:", "Сіздің бағаңыз:", "Your label:")</span>
+                @foreach (var l in new[] { "correct", "partial", "wrong" })
+                {
+                    <button class="btn btn-sm @(t.TeacherLabel == l ? "btn-primary" : "btn-outline")" name="label" value="@l" type="submit">@LabelText(l)</button>
+                }
+            </form>
+        </div>
+    }
+</div>
+
+<section class="card" id="bank">
+    <div class="card-head"><div><div class="card-title">@Html.Icon("brain", "icon-sm") @L.T("Банк заблуждений", "Қате түсініктер банкі", "Misconception bank")</div><div class="card-sub">@L.T("С этих фраз Мысықай начинает урок по теме.", "Мысықай тақырып бойынша сабақты осы сөйлемдерден бастайды.", "Mysykai opens a topic with one of these lines.")</div></div></div>
+    @if (Model.Topics.Count == 0)
+    {
+        <p class="text-sm subtle">@L.T("В курсе нет вопросов с темами.", "Курста тақырыбы бар сұрақтар жоқ.", "The course has no questions with topics.")</p>
+    }
+    else
+    {
+        <form method="post" action="/Teacher/Teach/Bank" class="grid cols-3 mb-3" style="gap:10px;align-items:end">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="courseId" value="@Model.CourseId" />
+            <label class="field"><span class="label">@L.T("Тема", "Тақырып", "Topic")</span><select class="select" name="topic">@foreach (var tp in Model.Topics) { <option value="@tp">@Content.X(tp, L.Current)</option> }</select></label>
+            <label class="field"><span class="label">@L.T("Язык", "Тіл", "Language")</span><select class="select" name="lang">@foreach (var (v, code, flag, name) in LangService.Languages) { <option value="@v" selected="@(v == L.Current)">@flag @name</option> }</select></label>
+            <div class="flex gap-2">
+                <button class="btn btn-ghost" type="submit" formaction="/Teacher/Teach/Suggest">@Html.Icon("sparkles", "icon-sm") @L.T("Предложит ИИ", "ЖИ ұсынады", "Ask AI")</button>
+            </div>
+            <label class="field" style="grid-column:1/-1"><span class="label">@L.T("Реплика котёнка с заблуждением", "Қате түсінігі бар мысық сөзі", "The kitten's line with a misconception")</span><input class="input" name="text" maxlength="500" placeholder="@L.T("Я думаю, WHERE и HAVING — это одно и то же…", "Менің ойымша, WHERE мен HAVING — бір нәрсе…", "I think WHERE and HAVING are the same…")" /></label>
+            <div><button class="btn btn-primary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</button></div>
+        </form>
+        @if (Model.Bank.Count == 0) { <p class="text-sm subtle">@L.T("Банк пуст — котёнок начнёт с простого «не понимаю».", "Банк бос — мысық қарапайым «түсінбеймін» деп бастайды.", "The bank is empty — the kitten opens with a plain “I don't get it”.")</p> }
+        <ul class="col gap-2" style="list-style:none;margin:0;padding:0">
+            @foreach (var m in Model.Bank)
+            {
+                <li class="tree-row"><span class="badge badge-outline">@Content.X(m.Topic, L.Current)</span><span class="badge">@m.Lang.ToUpperInvariant()</span>@if (m.Source == "ai") { <span class="badge badge-primary">AI</span> }@if (m.Source == "game") { <span class="badge badge-primary">@Html.Icon("gamepad-2", "icon-sm") @L.T("из игры", "ойыннан", "from a game")</span> }
+                    <span class="grow text-sm @(m.Approved ? "" : "subtle")">@m.Text</span>
+                    @if (!m.Approved) { <form method="post" action="/Teacher/Teach/Bank/@m.Id/Approve">@Html.AntiForgeryToken()<button class="btn btn-outline btn-sm" type="submit">@Html.Icon("check", "icon-sm") @L.T("Одобрить", "Мақұлдау", "Approve")</button></form> }
+                    <form method="post" action="/Teacher/Teach/Bank/@m.Id/Delete">@Html.AntiForgeryToken()<button class="icon-btn" type="submit" aria-label="@L.T("Удалить", "Жою", "Delete")">@Html.Icon("trash-2")</button></form></li>
+            }
+        </ul>
+    }
+</section>
+}

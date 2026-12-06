@@ -1,0 +1,125 @@
+@model Game1.Models.PartyMatch
+@inject ContentText Content
+@using System.Text.Json
+@{
+    var li = L.Current == "kk" ? 1 : L.Current == "en" ? 2 : 0;
+    var info = PartyCatalog.Find(Model.GameId);
+    ViewData["Title"] = (info?.Title[li] ?? Model.GameId) + " · " + L.T("разбор", "талдау", "review");
+    ViewData["Nav"] = User.IsInRole("student") ? "party" : "t-party";
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    var me = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var res = PartyResults.Parse(Model.Results);
+    var names = res.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => g.First().Name);
+    var mistakes = ViewData["Mistakes"] as List<Game1.Models.PartyMistake> ?? [];
+    var staff = !User.IsInRole("student");
+    // a student sees only their own mistakes; the teacher sees the whole group's
+    var shown = staff ? mistakes : mistakes.Where(m => m.UserId == me).ToList();
+    var byTopic = shown.GroupBy(m => m.Topic).OrderByDescending(g => g.Count()).ToList();
+    var duration = Model.FinishedAt - Model.StartedAt;
+    if (duration < TimeSpan.Zero) { duration = TimeSpan.Zero; }
+    var replay = new List<(int T, string Kind, JsonElement Data)>();
+    try
+    {
+        using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(Model.Replay) ? "[]" : Model.Replay);
+        foreach (var e in doc.RootElement.EnumerateArray())
+        {
+            replay.Add((e.TryGetProperty("t", out var t) && t.TryGetInt32(out var ti) ? ti : 0,
+                e.TryGetProperty("kind", out var k) ? k.GetString() ?? "" : "",
+                e.TryGetProperty("data", out var d) ? d.Clone() : default));
+        }
+    }
+    catch (JsonException) { }
+    string Who(JsonElement d, string prop) => d.ValueKind == JsonValueKind.Object && d.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) ? names.GetValueOrDefault(id, "#" + id) : "";
+    string Str(JsonElement d, string prop) => d.ValueKind == JsonValueKind.Object && d.TryGetProperty(prop, out var v) ? v.ToString() : "";
+    string Line((int T, string Kind, JsonElement Data) e) => e.Kind switch
+    {
+        "join" => L.T("в комнату вошёл(ла) ", "бөлмеге кірді: ", "joined: ") + Who(e.Data, "uid"),
+        "phase" => L.T("фаза: ", "кезең: ", "phase: ") + Str(e.Data, "phase"),
+        "question" => L.T("вопрос по теме «", "тақырып бойынша сұрақ «", "question on “") + Content.X(Str(e.Data, "Topic"), Model.Lang) + L.T("»", "»", "”"),
+        "buzz" => Who(e.Data, "UserId") + L.T(" нажал(а) кнопку", " батырманы басты", " buzzed"),
+        "clue" => Who(e.Data, "UserId") + ": «" + Str(e.Data, "clue") + "»",
+        "chat" => Who(e.Data, "UserId") + ": " + (Str(e.Data, "t") is { Length: > 0 } c ? c : "(" + Str(e.Data, "ph") + ")"),
+        "guessed" => Who(e.Data, "UserId") + L.T(" угадал(а) понятие", " ұғымды тапты", " guessed the concept"),
+        "vote" => L.T("голосование завершено", "дауыс беру аяқталды", "vote counted"),
+        "reveal" => L.T("ответы раскрыты", "жауаптар ашылды", "answers revealed"),
+        "roles" => L.T("роли розданы", "рөлдер таратылды", "roles dealt"),
+        "moderate" => L.T("модерация: ", "модерация: ", "moderation: ") + Str(e.Data, "action"),
+        "final" => L.T("игра окончена", "ойын аяқталды", "game over"),
+        _ => e.Kind,
+    };
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+<nav class="breadcrumbs">
+    <a href="/Party">@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a> @Html.Icon("chevron-right") <a href="/Party/History">@L.T("Матчи", "Матчтар", "Matches")</a> @Html.Icon("chevron-right") <span>@Model.Code</span>
+</nav>
+<div class="page-head">
+    <div>
+        <h1>@(info?.Title[li] ?? Model.GameId)</h1>
+        <p>@(Model.Course != null ? Content.X(Model.Course.Title, Model.Lang) + " · " : "")@Model.FinishedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @((int)duration.TotalMinutes):@duration.Seconds.ToString("00") @L.T("мин", "мин", "min")</p>
+    </div>
+    <a class="btn btn-primary" href="/Party">@Html.Icon("rotate-ccw", "icon-sm") @L.T("Сыграть ещё", "Тағы ойнау", "Play again")</a>
+</div>
+
+<div class="grid cols-main-side gap-6">
+    <div class="col gap-6">
+        <section class="card">
+            <div class="card-title mb-3">@L.T("Итоги", "Қорытынды", "Results")</div>
+            <ol class="pg-podium" style="width:100%">
+                @foreach (var (r, i) in res.Select((r, i) => (r, i)))
+                {
+                    <li class="@(r.UserId == me ? "is-me" : "")" style="--i:@i"><span>@(r.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => r.Rank.ToString() })</span><b>@r.Name</b>@if (Model.GameId == "taboo") { <span class="badge">@(r.Team == 0 ? "A" : "Б")</span> }<b class="tabular">@r.Score</b></li>
+                }
+            </ol>
+        </section>
+        <section class="card">
+            <div class="card-head"><div><div class="card-title">@(staff ? L.T("Ошибки группы по темам", "Топтың тақырыптар бойынша қателері", "Group mistakes by topic") : L.T("Мои ошибки", "Менің қателерім", "My mistakes"))</div>
+                <div class="card-sub">@L.T("Неверные ответы и ложные варианты, которым поверили.", "Қате жауаптар және сенген жалған нұсқалар.", "Wrong answers and fakes people believed.")</div></div></div>
+            @if (byTopic.Count == 0)
+            {
+                <p class="text-sm subtle">@L.T("Ошибок нет — отличная игра!", "Қате жоқ — керемет ойын!", "No mistakes — great game!")</p>
+            }
+            else
+            {
+                <div class="col gap-3">
+                    @foreach (var g in byTopic)
+                    {
+                        <div>
+                            <div class="flex items-center gap-2 mb-1"><span class="badge badge-outline">@Content.X(g.Key, Model.Lang)</span><span class="text-xs subtle">× @g.Count()</span></div>
+                            <ul class="col gap-1" style="list-style:none;margin:0;padding:0">
+                                @foreach (var m in g.Take(8))
+                                {
+                                    <li class="text-sm">@if (staff) { <b>@names.GetValueOrDefault(m.UserId, "—"):</b> } «@m.Text»</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+                @if (staff && Model.CourseId is int cid)
+                {
+                    <a class="btn btn-outline btn-sm mt-4" href="/Teacher/Teach?course=@cid#bank">@Html.Icon("brain", "icon-sm") @L.T("Банк заблуждений курса", "Курстың қате түсініктер банкі", "Course misconception bank")</a>
+                }
+                else if (!staff && Model.CourseId is int scid)
+                {
+                    <a class="btn btn-outline btn-sm mt-4" href="/Teach?course=@scid">@Html.Icon("graduation-cap", "icon-sm") @L.T("Разобрать с Мысықай", "Мысықаймен талдау", "Go over it with Mysykai")</a>
+                }
+            }
+        </section>
+    </div>
+    <aside>
+        <section class="card">
+            <div class="card-title mb-2">@Html.Icon("film", "icon-sm") @L.T("Ход игры", "Ойын барысы", "Replay")</div>
+            @if (replay.Count == 0)
+            {
+                <p class="text-sm subtle">—</p>
+            }
+            <ol class="replay-list">
+                @foreach (var e in replay.Where(e => e.Kind != "phase"))
+                {
+                    <li><time>@(e.T / 60000):@((e.T / 1000 % 60).ToString("00"))</time><span>@Line(e)</span></li>
+                }
+            </ol>
+        </section>
+    </aside>
+</div>

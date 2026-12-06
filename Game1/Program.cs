@@ -47,11 +47,27 @@ builder.Services.AddScoped<LangService>();
 // Content language of each course, kept apart from the UI language (Services/CourseLang).
 builder.Services.AddScoped<CourseLang>();
 
-// Users / profile from SQL Server; course content is still mock data (see SqlEduDataService).
+// All platform data comes from SQL Server (Services/SqlEduDataService).
 builder.Services.AddScoped<IEduDataService, SqlEduDataService>();
 
 // Student actions on courses: enrol, complete lessons, rate, bookmark.
 builder.Services.AddScoped<CourseStore>();
+// Who may see / do what: teaching scope, curators, class leaders, deans, the Admin → Roles matrix (Services/AccessService).
+builder.Services.AddScoped<AccessService>();
+// Course invitations (links, codes, email, whole groups) and their background mailer (Services/InviteService).
+builder.Services.AddScoped<InviteService>();
+// Learning figures for faculties, curated groups and class leaders (Services/CohortStats).
+builder.Services.AddScoped<CohortStats>();
+// "Teach Mysykai": the kitten's own model (BKT + ML.NET classifier, App_Data/ml) and the game around it.
+builder.Services.AddSingleton<ExplanationClassifier>();
+builder.Services.AddScoped<TeachService>();
+// Real-time party games: SignalR hub, rooms in memory with a phase ticker, tournaments (Hubs/GameHub, Services/Party*).
+builder.Services.AddSignalR(o => { o.MaximumReceiveMessageSize = 64 * 1024; o.EnableDetailedErrors = builder.Environment.IsDevelopment(); });
+builder.Services.AddSingleton<PartyRooms>();
+builder.Services.AddHostedService<PartyTicker>();
+builder.Services.AddScoped<TournamentService>();
+builder.Services.AddSingleton<InviteMailer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<InviteMailer>());
 builder.Services.AddScoped<CourseStudio>();
 builder.Services.AddSingleton<AiTutor>();
 builder.Services.AddSingleton<ContentText>();
@@ -74,6 +90,8 @@ builder.Services.AddScoped<AuditLog>();
 builder.Services.AddSingleton<CalendarFeedTokens>();
 // Teacher reports and exports (Teacher → Reports).
 builder.Services.AddScoped<ReportBuilder>();
+// /health and the admin "System status" card (Services/SystemHealth).
+builder.Services.AddEduHealthChecks();
 
 // SQL Server: users / accounts.
 builder.Services.AddDbContext<AppDbContext>(o =>
@@ -207,6 +225,18 @@ if (!app.Environment.IsDevelopment())
 
 app.UseResponseCompression();
 
+// Basic hardening headers: no MIME sniffing, no framing by other sites (clickjacking), no full URLs leaking to other
+// sites, and the microphone only for this site (voice chat of party games); camera / geolocation are never used.
+app.Use((ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "SAMEORIGIN";
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    h["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=(), payment=()";
+    return next();
+});
+
 // Friendly 404 / 403 pages (Views/Shared/Error.cshtml).
 app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 
@@ -224,5 +254,20 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+app.MapHub<Game1.Hubs.GameHub>("/hubs/game");
+
+// Health for load balancers / uptime monitors: overall status for everyone, each check only for an admin.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResultStatusCodes =
+    {
+        [Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Healthy] = StatusCodes.Status200OK,
+        [Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded] = StatusCodes.Status200OK,
+        [Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
+    },
+    ResponseWriter = (ctx, r) => ctx.User.IsInRole("admin")
+        ? SystemHealth.WriteJson(ctx, r)
+        : ctx.Response.WriteAsJsonAsync(new { status = r.Status.ToString() }),
+});
 
 app.Run();
