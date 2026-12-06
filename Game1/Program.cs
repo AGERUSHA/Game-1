@@ -83,6 +83,7 @@ builder.Services.AddScoped<AssignmentStore>();
 builder.Services.AddScoped<GameCatalog>();
 // Game rounds, server-side game XP and game statistics (Services/GameService).
 builder.Services.AddScoped<GameService>();
+builder.Services.AddScoped<IslandService>();
 
 // Admin audit log (Admin → Audit). Platform settings live in the static PlatformSettings, loaded below.
 builder.Services.AddScoped<AuditLog>();

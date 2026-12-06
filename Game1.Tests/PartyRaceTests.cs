@@ -136,4 +136,66 @@ public class PartyRaceTests
         Assert.All(View(g, null).GetProperty("cards").EnumerateArray(), c => Assert.True(c.GetProperty("done").GetBoolean()));
         Assert.True(room.Players.Sum(p => p.Score) >= MemoryDuelGame.Pairs * 100);
     }
+
+    // ---------------------------------------------------------------- Secret word
+
+    [Fact]
+    public void Secret_word_reaches_only_the_leader_and_a_guess_scores()
+    {
+        var (room, g) = Start<SecretWordGame>("secret", 3);
+        var leaderId = View(g, null).GetProperty("leader").GetInt32();
+        var leader = room.Player(leaderId)!;
+        var word = View(g, leader).GetProperty("word").GetString()!;
+        foreach (var p in room.Players.Where(p => p.UserId != leaderId)) Assert.Equal(JsonValueKind.Null, View(g, p).GetProperty("word").ValueKind);
+        Assert.Equal(JsonValueKind.Null, View(g, null).GetProperty("word").ValueKind);
+
+        Assert.Equal("named", g.Intent(leader, "hint", J(new { text = "it is " + word.ToLowerInvariant() })));
+        Assert.Null(g.Intent(leader, "hint", J(new { text = "about tables" })));
+        var guesser = room.Players.First(p => p.UserId != leaderId);
+        Assert.Null(g.Intent(guesser, "guess", J(new { text = "nope" })));
+        Assert.Null(g.Intent(guesser, "guess", J(new { text = " " + word.ToUpperInvariant() + "!" })));
+        Assert.True(guesser.Score >= 100);
+        Assert.Equal(50, leader.Score);
+        Assert.Equal("done", g.Intent(guesser, "guess", J(new { text = word })));
+        var last = room.Players.Single(p => p.UserId != leaderId && p != guesser);
+        g.Intent(last, "guess", J(new { text = word }));
+        Assert.Equal("reveal", g.Phase);   // everyone got it
+    }
+
+    // ---------------------------------------------------------------- Who am I?
+
+    [Fact]
+    public void Who_am_I_hides_the_word_from_the_hero_only()
+    {
+        var (room, g) = Start<WhoAmIGame>("whoami", 3);
+        var heroId = View(g, null).GetProperty("hero").GetInt32();
+        var hero = room.Player(heroId)!;
+        Assert.Equal(JsonValueKind.Null, View(g, hero).GetProperty("word").ValueKind);
+        var helper = room.Players.First(p => p.UserId != heroId);
+        var word = View(g, helper).GetProperty("word").GetString()!;
+
+        Assert.Equal("phase", g.Intent(helper, "ask", J(new { text = "Am I a table?" })));
+        Assert.Equal("phase", g.Intent(helper, "reply", J(new { value = "yes" })));   // no question yet
+        Assert.Null(g.Intent(hero, "ask", J(new { text = "Am I about SQL?" })));
+        Assert.Null(g.Intent(helper, "reply", J(new { value = "yes" })));
+        Assert.Equal("bad", g.Intent(helper, "reply", J(new { value = "42" })));
+        Assert.Equal(1, View(g, hero).GetProperty("questions")[0].GetProperty("yes").GetInt32());
+
+        Assert.Null(g.Intent(hero, "guess", J(new { text = "wrong one" })));
+        Assert.Equal("play", g.Phase);
+        Assert.Null(g.Intent(hero, "guess", J(new { text = word })));
+        Assert.Equal("reveal", g.Phase);
+        Assert.True(hero.Score > 100);
+        Assert.Equal(30, helper.Score);
+    }
+
+    [Fact]
+    public void Who_am_I_ends_the_round_after_three_wrong_tries()
+    {
+        var (room, g) = Start<WhoAmIGame>("whoami", 2);
+        var hero = room.Player(View(g, null).GetProperty("hero").GetInt32())!;
+        for (var i = 0; i < WhoAmIGame.Tries; i++) g.Intent(hero, "guess", J(new { text = "zzz" + i }));
+        Assert.Equal("reveal", g.Phase);
+        Assert.Equal(0, hero.Score);
+    }
 }

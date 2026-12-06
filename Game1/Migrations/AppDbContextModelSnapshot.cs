@@ -890,6 +890,39 @@ namespace Game1.Migrations
                     b.ToTable("GameStats");
                 });
 
+            modelBuilder.Entity("Game1.Models.IslandStep", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("DoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LocationId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LocationId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("IslandSteps");
+                });
+
             modelBuilder.Entity("Game1.Models.KittenKnowledge", b =>
                 {
                     b.Property<int>("Id")
@@ -2570,6 +2603,17 @@ namespace Game1.Migrations
                 });
 
             modelBuilder.Entity("Game1.Models.GameStat", b =>
+                {
+                    b.HasOne("Game1.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Game1.Models.IslandStep", b =>
                 {
                     b.HasOne("Game1.Models.User", "User")
                         .WithMany()

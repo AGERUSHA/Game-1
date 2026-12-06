@@ -1,0 +1,112 @@
+@model IslandService.State
+@{
+    ViewData["Title"] = L.T("Остров", "Арал", "Island");
+    ViewData["Nav"] = "island";
+    var spots = new Dictionary<string, (int X, int Y)>
+    {
+        ["house"] = (50, 34), ["garden"] = (27, 52), ["pool"] = (72, 54), ["cafe"] = (46, 72), ["lab"] = (76, 28), ["harbor"] = (16, 74),
+    };
+    string Name(IslandService.Location l) => L.T(l.Ru, l.Kk, l.En);
+    string StepName(IslandService.Step s) => L.T(s.Ru, s.Kk, s.En);
+}
+<link rel="stylesheet" href="~/css/island.css" asp-append-version="true" />
+
+<section class="isl-hero">
+    <div class="isl-head">
+        <div>
+            <span class="badge isl-badge">@Html.Icon("palmtree", "icon-sm") @L.T("Жизнь на острове", "Арал өмірі", "Island life")</span>
+            <h1>@L.T("Мой остров", "Менің аралым", "My island")</h1>
+            <p>@L.T("Проходите уровни «Самоцветов кода», получайте звёзды и восстанавливайте остров шаг за шагом.", "«Код асыл тастары» деңгейлерінен өтіп, жұлдыз жинап, аралды біртіндеп қалпына келтіріңіз.", "Beat “Code gems” levels, earn stars and restore the island step by step.")</p>
+        </div>
+        <div class="isl-wallet">
+            <div class="isl-stars"><span>⭐</span><b data-isl-balance>@Model.Balance</b><small>@L.T("звёзд", "жұлдыз", "stars")</small></div>
+            <div class="isl-progress"><div class="isl-ring" style="--v:@Model.Percent%"><b data-isl-percent>@Model.Percent%</b></div><small>@L.T("остров восстановлен", "арал қалпына келді", "island restored")</small></div>
+        </div>
+    </div>
+
+    <div class="isl-map" role="img" aria-label="@L.T("Карта острова", "Арал картасы", "Island map")">
+        <svg class="isl-sea" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <radialGradient id="islSand" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#FDE68A" /><stop offset=".75" stop-color="#FCD34D" /><stop offset="1" stop-color="#F59E0B" /></radialGradient>
+                <radialGradient id="islGrass" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#86EFAC" /><stop offset="1" stop-color="#22C55E" /></radialGradient>
+            </defs>
+            <path d="M120 300 C 110 150, 330 60, 520 70 C 760 80, 920 170, 900 320 C 885 450, 700 520, 480 505 C 260 495, 130 430, 120 300 Z" fill="url(#islSand)" />
+            <path d="M190 295 C 190 175, 360 110, 520 118 C 720 128, 840 200, 828 312 C 818 410, 670 460, 490 452 C 300 446, 192 390, 190 295 Z" fill="url(#islGrass)" opacity="@(0.35 + Model.Percent / 160.0)" />
+            <g class="isl-waves" stroke="#fff" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round">
+                <path d="M40 80 q 20 -12 40 0 t 40 0" /><path d="M880 470 q 20 -12 40 0 t 40 0" /><path d="M60 500 q 20 -12 40 0 t 40 0" /><path d="M900 90 q 20 -12 40 0 t 40 0" />
+            </g>
+        </svg>
+        @foreach (var p in Model.Places)
+        {
+            var (x, y) = spots[p.Info.Id];
+            <button type="button" class="isl-spot @(p.Unlocked ? "" : "is-locked") @(p.Next == null ? "is-done" : "")" style="--x:@x%;--y:@y%" data-isl-spot="@p.Info.Id" aria-label="@Name(p.Info)">
+                <span class="isl-art" data-isl-art="@p.Info.Id">@(p.Unlocked ? p.Info.Art[p.Stage] : "☁️")</span>
+                <small>@Name(p.Info)</small>
+            </button>
+        }
+    </div>
+</section>
+
+<div class="isl-earn card">
+    <div>
+        <b>@L.T("Как получить звёзды", "Жұлдызды қалай алуға болады", "How to earn stars")</b>
+        <p class="text-sm muted">@L.T($"Каждая победа в «Самоцветах кода» даёт 1–3 звезды (не больше {IslandService.DailyStars} в день). Сегодня: {Model.EarnedToday} / {IslandService.DailyStars}.", $"«Код асыл тастарындағы» әр жеңіс 1–3 жұлдыз береді (күніне {IslandService.DailyStars}-тен аспайды). Бүгін: {Model.EarnedToday} / {IslandService.DailyStars}.", $"Every “Code gems” win gives 1–3 stars (up to {IslandService.DailyStars} a day). Today: {Model.EarnedToday} / {IslandService.DailyStars}.")</p>
+    </div>
+    <a class="btn btn-primary" href="/Games/Play/match3">@Html.Icon("gem") @L.T("Играть", "Ойнау", "Play")</a>
+</div>
+
+<div class="isl-places">
+    @foreach (var p in Model.Places)
+    {
+        <article class="isl-place card @(p.Unlocked ? "" : "is-locked")" id="place-@p.Info.Id" data-isl-place="@p.Info.Id">
+            <div class="isl-place-head">
+                <span class="isl-place-art" data-isl-art="@p.Info.Id">@(p.Unlocked ? p.Info.Art[p.Stage] : "☁️")</span>
+                <div class="grow">
+                    <h3>@Name(p.Info)</h3>
+                    <div class="isl-dots" data-isl-dots>@for (var i = 0; i < p.Info.Steps.Length; i++) { <i class="@(i < p.Stage ? "on" : "")"></i> }</div>
+                </div>
+            </div>
+            <ol class="isl-steps">
+                @for (var i = 0; i < p.Info.Steps.Length; i++)
+                {
+                    var s = p.Info.Steps[i];
+                    <li class="@(i < p.Stage ? "done" : i == p.Stage ? "next" : "")" data-isl-step="@i"><span>@StepName(s)</span><b>@s.Cost ⭐</b></li>
+                }
+            </ol>
+            @if (!p.Unlocked)
+            {
+                <p class="isl-lock">@Html.Icon("lock", "icon-sm") @L.T("Откроется, когда предыдущее место дойдёт до 2-го этапа", "Алдыңғы орын 2-кезеңге жеткенде ашылады", "Opens when the previous place reaches stage 2")</p>
+            }
+            else if (p.Next is { } next)
+            {
+                <form method="post" action="/Island/Restore" data-isl-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="location" value="@p.Info.Id" />
+                    <button class="btn @(Model.Balance >= next.Cost ? "btn-primary" : "btn-secondary") btn-block" type="submit" data-isl-buy data-cost="@next.Cost" @(Model.Balance >= next.Cost ? "" : "disabled")>
+                        @Html.Icon("hammer", "icon-sm") <span data-isl-next>@StepName(next)</span> · <span data-isl-cost>@next.Cost</span> ⭐
+                    </button>
+                </form>
+            }
+            else
+            {
+                <p class="isl-done">✨ @L.T("Полностью восстановлено!", "Толық қалпына келді!", "Fully restored!")</p>
+            }
+        </article>
+    }
+</div>
+
+<script>
+    window.ISL = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        places = IslandService.Locations.Select(l => new { l.Id, l.Art, steps = l.Steps.Select(s => new { name = StepName(s), s.Cost }) }),
+        total = IslandService.TotalCost,
+        t = new {
+            stars = L.T("Не хватает звёзд — сыграйте в «Самоцветы кода».", "Жұлдыз жетпейді — «Код асыл тастарын» ойнаңыз.", "Not enough stars — play “Code gems”."),
+            locked = L.T("Это место пока закрыто.", "Бұл орын әзірге жабық.", "This place is still locked."),
+            done = L.T("Этот шаг уже сделан.", "Бұл қадам жасалды.", "This step is already done."),
+            restored = L.T("Восстановлено!", "Қалпына келді!", "Restored!"),
+            full = L.T("Полностью восстановлено!", "Толық қалпына келді!", "Fully restored!"),
+            opened = L.T("Открылось новое место на острове!", "Аралда жаңа орын ашылды!", "A new place opened on the island!"),
+        },
+    }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+</script>
+<script src="~/js/island.js" asp-append-version="true"></script>

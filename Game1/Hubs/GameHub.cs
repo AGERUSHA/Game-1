@@ -157,7 +157,7 @@ public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
             var count = room.Players.Count(x => x.Connected && (!x.IsTeacher || room.GameId == "buzz"));
             if (count < info.MinPlayers) return new { ok = false, error = "few", min = info.MinPlayers };
             if (count > info.MaxPlayers) return new { ok = false, error = "many", max = info.MaxPlayers };
-            if (room.GameId is "traitor" or "spy" && room.Questions.Select(q => q.Topic).Distinct().Count() < 2) return new { ok = false, error = "topics" };
+            if (room.GameId is "traitor" or "spy" or "secret" or "whoami" && room.Questions.Select(q => q.Topic).Distinct().Count() < 2) return new { ok = false, error = "topics" };
             room.Players.RemoveAll(x => !x.Connected);
             room.Status = "playing";
             room.StartedAt = DateTime.UtcNow;

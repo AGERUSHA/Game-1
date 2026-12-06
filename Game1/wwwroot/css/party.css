@@ -306,3 +306,24 @@
   .bt-team > b { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .run-car, .md-back, .md-face { transition: none; } }
+
+/* ===== Secret word ===== */
+.sw-word { text-align: center; } .sw-word b { font-size: 28px; letter-spacing: .5px; }
+.sw-word.is-rev { animation: bzIn .4s ease; border-color: #62D6B0; }
+.sw-blanks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 10px 0 16px; }
+.sw-blanks i { width: 22px; height: 30px; border-radius: 6px; background: linear-gradient(180deg, #8B75ED, #55B7E8); box-shadow: 0 3px 0 #5B4BC4; }
+.sw-blanks small { width: 100%; text-align: center; color: var(--text-2); font-size: 12px; }
+.sw-feed { max-height: 320px; overflow: auto; }
+
+/* ===== Who am I? ===== */
+.wa-hero { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(150deg, #EDE9FE, #E0F2FE); margin-bottom: 10px; }
+[data-theme="dark"] .wa-hero { background: linear-gradient(150deg, #2E1065, #0C4A6E); }
+.wa-hero small { display: block; font-size: 11px; color: var(--text-2); } .wa-hero > div { flex: 1; min-width: 0; }
+.wa-sticker { padding: 8px 14px; border-radius: 12px; background: #F5C45B; color: #11182D; font-weight: 800; transform: rotate(-4deg); box-shadow: var(--sh-sm); max-width: 50%; overflow-wrap: anywhere; }
+.wa-sticker.is-hidden { background: #11182D; color: #F5C45B; font-size: 22px; }
+.wa-qs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wa-qs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.wa-qs li.is-last { border-color: #8B75ED; box-shadow: 0 0 0 3px #8B75ED22; }
+.wa-q { flex: 1 1 220px; font-weight: 600; }
+.wa-tally { display: flex; gap: 8px; font-size: 13px; } .wa-tally b { font-weight: 700; }
+.wa-reply { display: flex; gap: 6px; width: 100%; } .wa-reply .btn { flex: 1; }

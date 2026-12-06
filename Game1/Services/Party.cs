@@ -65,6 +65,14 @@ public static class PartyCatalog
             ["Двое по очереди открывают по две карточки: вопрос курса и ответ на него — пара. Нашёл пару — ходи ещё раз, серия даёт бонус. Промах — карточки закрываются, ход переходит.",
              "Екеуі кезекпен екі карточкадан ашады: курс сұрағы мен оның жауабы — жұп. Жұп тапсаң — тағы жүр, серия бонус береді. Қате — карточкалар жабылып, жүріс ауысады.",
              "Two players take turns turning two cards: a course question and its answer make a pair. Find one and go again — streaks earn a bonus. A miss closes them and passes the turn."], 2, 2, false),
+        new("secret", "key-round", ["Секретное слово", "Құпия сөз", "Secret word"],
+            ["Ведущий видит понятие курса и пишет подсказки, не называя его. Остальные угадывают: чем быстрее, тем больше очков. Ведущий получает очки за каждого, кто угадал. Ведущие меняются каждый раунд.",
+             "Жүргізуші курс ұғымын көріп, оны атамай кеңес жазады. Қалғандары табады: неғұрлым тез болса, соғұрлым көп ұпай. Жүргізуші тапқан әр адам үшін ұпай алады. Жүргізушілер әр раундта ауысады.",
+             "The leader sees a course concept and writes clues without naming it. The others guess: the faster, the more points. The leader scores for everyone who gets it. Leaders change every round."], 3, 10, false),
+        new("whoami", "user-round-search", ["Кто я?", "Мен кіммін?", "Who am I?"],
+            ["Все, кроме героя раунда, видят понятие курса. Герой задаёт вопросы «да / нет», остальные отвечают кнопками. У героя три попытки назвать понятие — чем быстрее, тем больше очков; помощники тоже получают бонус.",
+             "Раунд кейіпкерінен басқаның бәрі курс ұғымын көреді. Кейіпкер «иә / жоқ» сұрақтарын қояды, қалғандары батырмамен жауап береді. Кейіпкерде ұғымды атауға үш әрекет бар — неғұрлым тез болса, соғұрлым көп ұпай; көмектескендер де бонус алады.",
+             "Everyone except the round's hero sees a course concept. The hero asks yes / no questions and the others answer with buttons. The hero has three tries to name it — faster means more points, and the helpers get a bonus too."], 2, 10, false),
         new("taboo", "message-circle-off", ["Объясни без слов", "Сөзсіз түсіндір", "Explain without words"],
             ["Две команды. Объясняющий описывает понятие, не используя запрещённые слова, команда угадывает. 60 секунд на ход.",
              "Екі команда. Түсіндіруші ұғымды тыйым салынған сөздерсіз сипаттайды, команда табады. Әр жүріске 60 секунд.",
@@ -189,6 +197,8 @@ public abstract class PartyGame(PartyRoom room)
         "run" => new CodeRunGame(room),
         "battle" => new CodeBattleGame(room),
         "memory" => new MemoryDuelGame(room),
+        "secret" => new SecretWordGame(room),
+        "whoami" => new WhoAmIGame(room),
         _ => throw new ArgumentException(room.GameId),
     };
 }

@@ -53,3 +53,21 @@ public class GameStat
     public int TotalSeconds { get; set; }
     public DateTime LastPlayedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// One restoration step of a player's island ("Island life"), bought with Stars. Stars are not stored: they are
+/// earned from match-3 rounds the server replayed and won (Services/IslandService.cs), and this table is what was
+/// spent. (UserId, LocationId, Stage) is unique, so a step can't be bought twice.
+/// </summary>
+public class IslandStep
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    [MaxLength(20)] public string LocationId { get; set; } = "";
+    /// <summary>1-based stage reached by this step.</summary>
+    public int Stage { get; set; }
+    /// <summary>Stars paid (a copy of the price at the time, so a later price change doesn't rewrite history).</summary>
+    public int Cost { get; set; }
+    public DateTime DoneAt { get; set; } = DateTime.UtcNow;
+}

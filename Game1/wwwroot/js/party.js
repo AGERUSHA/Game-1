@@ -60,7 +60,7 @@
     renderPlayers(); renderChat();
     $("#pVoiceBtn").hidden = WATCH || s.voiceOff === true;
     if (s.voiceOff) Voice.stop(T.voiceOff);
-    const html = s.status === "lobby" ? lobby() : s.phase === "final" || s.status === "finished" ? final() : ({ fake, buzz, traitor, taboo, spy, dark, run, battle, memory }[GAME] || (() => ""))();
+    const html = s.status === "lobby" ? lobby() : s.phase === "final" || s.status === "finished" ? final() : ({ fake, buzz, traitor, taboo, spy, dark, run, battle, memory, secret, whoami }[GAME] || (() => ""))();
     stage.innerHTML = html;
     stage.classList.toggle("is-enter", phaseChanged && !reduce);
     stage.querySelectorAll("[data-draft]").forEach(i => { if (drafts[i.dataset.draft]) i.value = drafts[i.dataset.draft]; });
@@ -351,6 +351,44 @@
         <span class="md-back">?</span><span class="md-face ${c.kind || ""}">${c.up ? `<small>${c.kind === "a" ? T.cardA : T.cardQ}</small>${esc(c.text)}` : ""}</span></button>`).join("")}</div>`;
   }
 
+  // ---- Secret word
+  function secret() {
+    const g = S.game; if (!g) return "";
+    const lead = g.leader === ME, done = g.solved.includes(ME), rev = S.phase === "reveal";
+    let top = head(`<span class="text-xs subtle">${T.leader}: <b>${esc(nameOf(g.leader))}</b></span>`);
+    top += g.word ? `<div class="pg-card sw-word ${rev ? "is-rev" : ""}"><small>${lead && !rev ? T.yourWord : T.concept}</small><b>${esc(g.word)}</b></div>`
+      : `<div class="sw-blanks" aria-label="${g.letters} ${T.letters}">${Array.from({ length: Math.min(g.letters, 24) }, () => "<i></i>").join("")}<small>${g.letters} ${T.letters}</small></div>`;
+    const feed = `<ul class="pg-feed sw-feed">${g.feed.map(f => `<li class="${f.clue ? "is-hint" : f.ok ? "is-ok" : ""}"><b>${esc(nameOf(f.userId))}:</b> ${f.ok ? "✓ " + T.gotIt : esc(f.text)}</li>`).join("")}</ul>`;
+    let form = "";
+    if (S.phase === "clue" && !WATCH) {
+      if (lead) form = `<form class="pg-form" data-form="hint"><input class="input input-lg" data-draft="hint" maxlength="80" required autofocus autocomplete="off" placeholder="${T.clueHere}"><button class="btn btn-primary" type="submit">${T.send}</button></form>`;
+      else if (done) form = `<p class="pg-done">✓ ${T.solvedYou}</p>`;
+      else form = `<form class="pg-form" data-form="guess"><input class="input input-lg" data-draft="guess" maxlength="80" required autofocus autocomplete="off" placeholder="${T.guessHere}"><button class="btn btn-primary" type="submit">${T.send}</button></form>`;
+    }
+    return top + form + feed;
+  }
+
+  // ---- Who am I?
+  function whoami() {
+    const g = S.game; if (!g) return "";
+    const hero = g.hero === ME, rev = S.phase === "reveal";
+    let top = head(`<span class="text-xs subtle">${T.tries}: <b>${g.triesLeft}</b></span>`);
+    top += `<div class="wa-hero ${hero ? "is-me" : ""}"><span class="avatar av-${g.hero % 6 + 1}">${esc(initials(nameOf(g.hero)))}</span><div><small>${T.hero}</small><b>${esc(nameOf(g.hero))}</b></div>
+      <span class="wa-sticker ${g.word ? "" : "is-hidden"}">${g.word ? esc(g.word) : "?"}</span></div>`;
+    if (hero && !rev) top += `<p class="muted text-center">${T.youHero}</p>`;
+    else if (!rev && g.word) top += `<p class="muted text-center">${T.heroIs} <b>${esc(g.word)}</b></p>`;
+    const qs = [...g.questions].reverse();
+    const list = `<ul class="wa-qs">${qs.map((q, n) => `<li class="${n === 0 && !rev ? "is-last" : ""}"><span class="wa-q">❓ ${esc(q.q)}</span>
+      <span class="wa-tally"><b class="y">👍 ${q.yes}</b><b class="n">👎 ${q.no}</b><b class="m">🤔 ${q.maybe}</b></span>
+      ${n === 0 && !hero && !rev && !WATCH ? `<span class="wa-reply">${["yes", "no", "maybe"].map(v => `<button type="button" class="btn btn-sm ${q.mine === v ? "btn-primary" : "btn-secondary"}" data-reply="${v}">${T[v]}</button>`).join("")}</span>` : ""}</li>`).join("")}</ul>`;
+    let form = "";
+    if (S.phase === "play" && hero && !WATCH) form = `<form class="pg-form" data-form="ask"><input class="input input-lg" data-draft="ask" maxlength="120" required autofocus autocomplete="off" placeholder="${T.askHere}"><button class="btn btn-primary" type="submit">${T.ask}</button></form>
+      <form class="pg-form" data-form="guess"><input class="input" data-draft="guessw" maxlength="60" required autocomplete="off" placeholder="${T.guessWho}"><button class="btn btn-secondary" type="submit">${T.send}</button></form>
+      ${g.guesses.length ? `<p class="text-xs subtle">✗ ${g.guesses.map(esc).join(", ")}</p>` : ""}`;
+    if (S.phase === "play" && !hero && !g.questions.length) form = `<p class="subtle text-center">${T.waitQ}</p>`;
+    return top + form + list;
+  }
+
   // ------------------------------------------------------------------ events
   stage.addEventListener("submit", async e => {
     const f = e.target.closest("[data-form]"); if (!f) return;
@@ -376,6 +414,7 @@
     else if (b.dataset.dkcheck !== undefined) act("check", { target: +b.dataset.dkcheck });
     else if (b.dataset.dktests !== undefined) act("tests");
     else if (b.dataset.flip !== undefined) act("flip", { index: +b.dataset.flip });
+    else if (b.dataset.reply !== undefined) act("reply", { value: b.dataset.reply });
     else if (b.dataset.spyopen !== undefined) { const box = stage.querySelector("[data-spyguess]"); if (box) box.hidden = !box.hidden; }
   });
   // space bar = buzzer (projector mode)

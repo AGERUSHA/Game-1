@@ -43,6 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Game zone history (Models/GameEntities.cs)
     public DbSet<GameSession> GameSessions => Set<GameSession>();
     public DbSet<GameStat> GameStats => Set<GameStat>();
+    public DbSet<IslandStep> IslandSteps => Set<IslandStep>();
 
     // Admin: audit log and platform settings (Models/AdminEntities.cs)
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -203,6 +204,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<GameSession>().HasIndex(x => new { x.GameId, x.FinishedAt });
         b.Entity<GameStat>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<GameStat>().HasIndex(x => new { x.UserId, x.GameId }).IsUnique();
+        b.Entity<IslandStep>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<IslandStep>().HasIndex(x => new { x.UserId, x.LocationId, x.Stage }).IsUnique();
         b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
 
 

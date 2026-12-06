@@ -720,3 +720,6 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
 @media (prefers-reduced-motion: reduce) {
   .m3-gem, .m3-gem span, .m3-lvl, .m3-beam { transition: none !important; animation: none !important; }
 }
+.gz-today-text { min-width: 0; }
+.gz-today-text small { white-space: normal; }
+.gz-today-text a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
