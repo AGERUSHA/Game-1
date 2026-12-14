@@ -98,10 +98,10 @@ public class WorldService(AppDbContext db, WalletService wallet, LangService L)
         var to = Progression.DayStartUtc(day.AddDays(1));
         var rounds = await db.GameSessions.AsNoTracking()
             .Where(x => x.GameId == Match3.GameId && x.StartedAt >= from && x.StartedAt < to && x.Mode.EndsWith("," + CupTag))
-            .Where(x => !closedOnly || (x.FinishedAt != null && x.FinishedAt < to))
             .Select(x => new { x.Id, x.UserId, x.Score, x.Stars, x.Flag, x.FinishedAt, x.StartedAt }).ToListAsync();
         var best = rounds.GroupBy(x => x.UserId)
-            .Select(g => g.OrderBy(x => x.StartedAt).Take(CupTries).Where(x => x.Flag == null && x.FinishedAt != null)
+            .Select(g => g.OrderBy(x => x.StartedAt).Take(CupTries)   // the first tries of the day, whatever became of them
+                .Where(x => x.Flag == null && x.FinishedAt != null && (!closedOnly || x.FinishedAt < to))
                 .OrderByDescending(x => x.Score).ThenBy(x => x.FinishedAt).FirstOrDefault())
             .Where(x => x != null && x.Score > 0)
             .OrderByDescending(x => x!.Score).ThenBy(x => x!.FinishedAt).Take(take).ToList();

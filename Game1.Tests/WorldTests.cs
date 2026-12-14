@@ -134,4 +134,25 @@ public class WorldTests
         Assert.Equal(1200, table[1].Score);
         Assert.Equal(4, await world.CupTriesUsedAsync(a.Id));
     }
+
+    [Fact]
+    public async Task A_cup_try_left_open_at_midnight_still_uses_up_a_try()
+    {
+        using var t = new TestDb();
+        var (_, world) = Services(t);
+        var day = Progression.Today.AddDays(-1);
+        var start = Progression.DayStartUtc(day);
+        var end = Progression.DayStartUtc(day.AddDays(1));
+        var mode = Match3.ModeString("normal", WorldService.CupLevel(day), WorldService.CupSeed(day)) + "," + WorldService.CupTag;
+        var u = t.AddUser("cupmid@test.kz");
+        void Round(int minute, int score, DateTime? finished) => t.Db.GameSessions.Add(new GameSession
+        { UserId = u.Id, GameId = "match3", Mode = mode, Score = score, Win = true, Stars = 1, StartedAt = start.AddMinutes(minute), FinishedAt = finished });
+        Round(1, 500, start.AddMinutes(2));
+        Round(3, 0, null);                      // left open
+        Round(5, 0, end.AddMinutes(5));         // finished after midnight
+        Round(7, 9000, start.AddMinutes(8));    // a fourth try: must not count
+        t.Db.SaveChanges();
+        var table = await world.CupTableAsync(day, 3, closedOnly: true);
+        Assert.Equal(500, Assert.Single(table).Score);
+    }
 }
