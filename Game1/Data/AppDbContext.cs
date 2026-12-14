@@ -48,6 +48,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Digital world: Coins journal and cosmetic inventory (Models/WorldEntities.cs)
     public DbSet<CoinTx> CoinTxs => Set<CoinTx>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<IslandLike> IslandLikes => Set<IslandLike>();
 
     // Admin: audit log and platform settings (Models/AdminEntities.cs)
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
@@ -216,6 +218,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<CoinTx>().HasIndex(x => new { x.Kind, x.CreatedAt });
         b.Entity<InventoryItem>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<InventoryItem>().HasIndex(x => new { x.UserId, x.ItemKey }).IsUnique();
+        // friends: one row per pair and direction; both ends cascade-free on the second key (SQL Server forbids two cascade paths)
+        b.Entity<Friendship>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Friendship>().HasOne(x => x.Friend).WithMany().HasForeignKey(x => x.FriendId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<Friendship>().HasIndex(x => new { x.UserId, x.FriendId }).IsUnique();
+        b.Entity<Friendship>().HasIndex(x => new { x.FriendId, x.Status });
+        b.Entity<IslandLike>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<IslandLike>().HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<IslandLike>().HasIndex(x => new { x.UserId, x.OwnerId }).IsUnique();
 
 
         b.Entity<AuditEvent>().HasIndex(x => x.CreatedAt);

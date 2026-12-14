@@ -12,7 +12,9 @@ namespace Game1.Services;
 /// The AI of the platform: the students' tutor chat, explanations of test mistakes, mistake analysis,
 /// quiz generation and draft reviews of submitted work for teachers.
 ///
-/// Two providers, picked by which key is set (user-secrets or environment):
+/// Three providers, picked by what is configured (user-secrets or environment), in this order:
+/// - any OpenAI-compatible server ("Ai:BaseUrl", "Ai:Model", optional "Ai:ApiKey") — free and local with Ollama
+///   (BaseUrl http://localhost:11434/v1, Model qwen2.5:7b) or a free hosted API;
 /// - Google Gemini ("Gemini:ApiKey" / GEMINI_API_KEY) — has a free tier, used first when present;
 /// - Claude ("Anthropic:ApiKey" / ANTHROPIC_API_KEY) — paid.
 /// Without any key every call returns a "not configured" result and the pages say so.
@@ -29,12 +31,17 @@ public class AiTutor(IConfiguration config, ILogger<AiTutor> log)
     private AnthropicClient? client;
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
-    private bool UseGemini => !string.IsNullOrWhiteSpace(geminiKey);
+    private readonly string? openBase = (config["Ai:BaseUrl"] ?? Environment.GetEnvironmentVariable("AI_BASE_URL"))?.TrimEnd('/');
+    private readonly string openModel = config["Ai:Model"] is { Length: > 0 } om ? om : "qwen2.5:7b";
+    private readonly string? openKey = config["Ai:ApiKey"] ?? Environment.GetEnvironmentVariable("AI_API_KEY");
 
-    public bool IsConfigured => UseGemini || !string.IsNullOrWhiteSpace(key);
+    private bool UseOpen => !string.IsNullOrWhiteSpace(openBase);
+    private bool UseGemini => !UseOpen && !string.IsNullOrWhiteSpace(geminiKey);
 
-    /// <summary>"Gemini" or "Claude" — shown on the tutor page.</summary>
-    public string Provider => UseGemini ? "Gemini" : "Claude";
+    public bool IsConfigured => UseOpen || UseGemini || !string.IsNullOrWhiteSpace(key);
+
+    /// <summary>"Ollama" / the model name, "Gemini" or "Claude" — shown on the tutor page.</summary>
+    public string Provider => UseOpen ? (openBase!.Contains(":11434") ? "Ollama · " + openModel : openModel) : UseGemini ? "Gemini" : "Claude";
 
     private AnthropicClient Client => client ??= new AnthropicClient { ApiKey = key };
 
@@ -47,6 +54,11 @@ public class AiTutor(IConfiguration config, ILogger<AiTutor> log)
     public async Task<Reply> AskAsync(string system, IReadOnlyList<Turn> turns, string effort = "low", int maxTokens = 2000, CancellationToken ct = default)
     {
         if (!IsConfigured) return new(null, "off");
+        if (UseOpen)
+        {
+            var (t, e) = await OpenAsync(system, turns, maxTokens, null, ct);
+            return new(t, e);
+        }
         if (UseGemini)
         {
             var (text, error) = await GeminiAsync(system, turns, effort, maxTokens, null, ct);
@@ -81,6 +93,13 @@ public class AiTutor(IConfiguration config, ILogger<AiTutor> log)
     public async Task<(T? Value, string? Error)> JsonAsync<T>(string system, string prompt, object schema, int maxTokens = 8000, CancellationToken ct = default)
     {
         if (!IsConfigured) return (default, "off");
+        if (UseOpen)
+        {
+            var (json, error) = await OpenAsync(system, [new(true, prompt)], maxTokens, schema, ct);
+            if (json == null) return (default, error);
+            try { return (JsonSerializer.Deserialize<T>(StripFence(json), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }), null); }
+            catch (JsonException e) { log.LogWarning(e, "The AI server returned invalid JSON"); return (default, "failed"); }
+        }
         if (UseGemini)
         {
             var (json, error) = await GeminiAsync(system, [new(true, prompt)], "medium", maxTokens, schema, ct);
@@ -114,6 +133,49 @@ public class AiTutor(IConfiguration config, ILogger<AiTutor> log)
         {
             log.LogWarning(e, "Claude structured request failed");
             return (default, "failed");
+        }
+    }
+
+    // ------------------------------------------------------------------ OpenAI-compatible (Ollama, hosted APIs)
+
+    private static string StripFence(string s)
+    {
+        s = s.Trim();
+        if (!s.StartsWith("```")) return s;
+        var start = s.IndexOf('\n'); var end = s.LastIndexOf("```", StringComparison.Ordinal);
+        return start > 0 && end > start ? s[(start + 1)..end].Trim() : s;
+    }
+
+    /// <summary>POST {BaseUrl}/chat/completions. A schema is put into the prompt and JSON mode is asked for.</summary>
+    private async Task<(string? Text, string? Error)> OpenAsync(string system, IReadOnlyList<Turn> turns, int maxTokens, object? schema, CancellationToken ct)
+    {
+        var sys = schema == null ? system : system + "\n\nОтвечай только JSON по этой схеме, без пояснений:\n" +JsonSerializer.Serialize(schema);
+        var messages = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = sys });
+        foreach (var t in turns) messages.Add(new JsonObject { ["role"] = t.FromUser ? "user" : "assistant", ["content"] = t.Text });
+        var body = new JsonObject { ["model"] = openModel, ["messages"] = messages, ["max_tokens"] = maxTokens, ["temperature"] = schema != null ? 0.3 : 0.7 };
+        if (schema != null) body["response_format"] = new JsonObject { ["type"] = "json_object" };
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(schema != null ? 90 : 30));
+            using var req = new HttpRequestMessage(HttpMethod.Post, openBase + "/chat/completions")
+            { Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json") };
+            if (!string.IsNullOrWhiteSpace(openKey)) req.Headers.Authorization = new("Bearer", openKey);
+            using var res = await http.SendAsync(req, cts.Token);
+            var raw = await res.Content.ReadAsStringAsync(cts.Token);
+            if (res.StatusCode is HttpStatusCode.TooManyRequests) return (null, "busy");
+            if (!res.IsSuccessStatusCode)
+            {
+                log.LogWarning("AI server {Status}: {Body}", (int)res.StatusCode, raw.Length > 500 ? raw[..500] : raw);
+                return (null, "failed");
+            }
+            var text = JsonNode.Parse(raw)?["choices"]?[0]?["message"]?["content"]?.GetValue<string>();
+            return string.IsNullOrWhiteSpace(text) ? (null, "failed") : (text.Trim(), null);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        {
+            log.LogWarning(e, "AI server request failed");
+            return (null, "failed");
         }
     }
 
@@ -213,7 +275,7 @@ public class AiTutor(IConfiguration config, ILogger<AiTutor> log)
     /// <summary>User-facing text for an error code.</summary>
     public static string ErrorText(string? error, LangService L) => error switch
     {
-        "off" => L.T("AI ещё не подключён: администратор должен добавить ключ Gemini (бесплатно) или Anthropic API.", "AI әлі қосылмаған: әкімші Gemini (тегін) немесе Anthropic API кілтін қосуы керек.", "AI is not connected yet: an admin must add a Gemini (free) or Anthropic API key."),
+        "off" => L.T("AI не подключён: администратор может включить бесплатную локальную Ollama, ключ Gemini (бесплатно) или Anthropic API.", "AI қосылмаған: әкімші тегін жергілікті Ollama, Gemini кілтін (тегін) немесе Anthropic API қоса алады.", "AI is not connected: an admin can turn on a free local Ollama, a Gemini key (free) or the Anthropic API."),
         "busy" => L.T("AI сейчас перегружен. Попробуйте через минуту.", "AI қазір бос емес. Бір минуттан кейін көріңіз.", "AI is busy. Try again in a minute."),
         "refusal" => L.T("AI не может ответить на этот запрос. Попробуйте переформулировать.", "AI бұл сұраққа жауап бере алмайды.", "AI can't answer this request. Try rephrasing."),
         _ => L.T("Не удалось получить ответ AI. Попробуйте ещё раз.", "AI жауабын алу мүмкін болмады.", "Couldn't get an AI answer. Try again."),

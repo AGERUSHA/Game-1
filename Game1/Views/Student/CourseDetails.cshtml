@@ -106,7 +106,7 @@
 
         @if (flat.Count == 0)
         {
-            <partial name="_EmptyState" model='new EmptyState("book-dashed", L.T("Программа скоро появится", "Бағдарлама жақында шығады", "Curriculum coming soon"), L.T("Преподаватель ещё добавляет уроки.", "Оқытушы әлі сабақтарды қосып жатыр.", "The teacher is still adding lessons."))' />
+            <partial name="_EmptyState" model='new EmptyState("book-dashed", L.T("Уроков пока нет", "Әзірге сабақ жоқ", "No lessons yet"), L.T("Преподаватель ещё добавляет уроки.", "Оқытушы әлі сабақтарды қосып жатыр.", "The teacher is still adding lessons."))' />
         }
         <div class="cur-panel active" data-tab-panel="list">
             <div class="flex gap-3 text-xs muted wrap hide-sm mb-4">

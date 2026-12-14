@@ -86,6 +86,7 @@ builder.Services.AddScoped<GameService>();
 builder.Services.AddScoped<IslandService>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<WorldService>();
+builder.Services.AddScoped<FriendService>();
 
 // Admin audit log (Admin → Audit). Platform settings live in the static PlatformSettings, loaded below.
 builder.Services.AddScoped<AuditLog>();
@@ -151,6 +152,7 @@ auth.AddCookie(o =>
                 ctx.RejectPrincipal();
                 await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
+            else Presence.Touch(user.Id);   // "online" for friends lists
         };
     });
 

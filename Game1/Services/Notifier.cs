@@ -113,6 +113,15 @@ public static class NotificationTexts
                 },
                 S("text") == "match" ? L.T("Зайдите в комнату матча, иначе через несколько минут засчитается техническое поражение.", "Матч бөлмесіне кіріңіз, әйтпесе бірнеше минуттан кейін техникалық жеңіліс есептеледі.", "Enter the match room, or a technical loss is counted in a few minutes.") : "",
                 L.T("Открыть сетку", "Торды ашу", "Open the bracket")),
+            "friend" => new("system", S("text") == "invite" ? "gamepad-2" : "user-plus", S("text") == "accepted" ? "success" : "primary", L.T("Друзья", "Достар", "Friends"),
+                S("text") switch
+                {
+                    "accepted" => L.T($"{S("from")} теперь ваш друг", $"{S("from")} енді сіздің досыңыз", $"{S("from")} is now your friend"),
+                    "invite" => L.T($"{S("from")} зовёт вас в комнату {S("code")}", $"{S("from")} сізді {S("code")} бөлмесіне шақырады", $"{S("from")} invites you to room {S("code")}"),
+                    _ => L.T($"{S("from")} хочет добавить вас в друзья", $"{S("from")} сізді досқа қосқысы келеді", $"{S("from")} wants to be your friend"),
+                },
+                S("text") == "invite" ? L.T("Заходите, пока комната открыта.", "Бөлме ашық тұрғанда кіріңіз.", "Join while the room is open.") : "",
+                S("text") == "invite" ? L.T("Войти в комнату", "Бөлмеге кіру", "Join the room") : L.T("Открыть друзей", "Достарды ашу", "Open friends")),
             "league" => LeagueText(S("rank"), int.TryParse(S("tier"), out var t) ? t : 0, int.TryParse(S("after"), out var t2) ? t2 : 0, L),
             _ => new("system", "bell", "primary", L.T("Уведомление", "Хабарландыру", "Notification"), S("title"), S("text"), null),
         };

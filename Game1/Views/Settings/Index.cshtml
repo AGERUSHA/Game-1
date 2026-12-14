@@ -123,7 +123,7 @@
         <!-- Security -->
         <section class="card card-lg settings-panel @Active("security")" data-tab-panel="security">
             <h2>@L.T("Безопасность", "Қауіпсіздік", "Security")</h2>
-            <p class="muted text-sm mt-1">@L.T("Пароль, двухфакторная защита и активные сессии.", "Құпиясөз, екі факторлы қорғаныс және белсенді сессиялар.", "Password, two-factor protection and active sessions.")</p>
+            <p class="muted text-sm mt-1">@L.T("Пароль, вход через Google / Microsoft и текущая сессия.", "Құпиясөз, Google / Microsoft арқылы кіру және ағымдағы сессия.", "Password, Google / Microsoft sign-in and the current session.")</p>
             <hr />
             <form method="post" asp-action="ChangePassword" class="col gap-4" style="max-width:440px">
                 <div class="card-title">@(hasPassword ? L.T("Смена пароля", "Құпиясөзді өзгерту", "Change password") : L.T("Создать пароль", "Құпиясөз жасау", "Create a password"))</div>
@@ -156,7 +156,6 @@
                     <div class="list-item"><span class="ibox ibox-sm">@Html.Icon(p == "Google" ? "chrome" : "grid-2x2")</span><div class="grow"><div class="list-title">@p</div><div class="list-meta">@(on ? L.T("Привязан", "Байланыстырылған", "Linked") : L.T("Войдите через него один раз, чтобы привязать", "Байланыстыру үшін ол арқылы бір рет кіріңіз", "Sign in with it once to link"))</div></div><span class="badge @(on ? "badge-success" : "")">@(on ? L.T("Привязан", "Байланыстырылған", "Linked") : "—")</span></div>
                 }
             </div>
-            <div class="setting-row mt-4"><div><b>@L.T("Двухфакторная аутентификация", "Екі факторлы аутентификация", "Two-factor authentication")</b><small>@L.T("Код из приложения при входе", "Кіру кезінде қосымшадан код", "A code from your app at sign-in")</small></div><span class="badge">@L.T("Скоро", "Жақында", "Coming soon")</span></div>
             <div class="card-title mt-6 mb-2">@L.T("Текущая сессия", "Ағымдағы сессия", "Current session")</div>
             <div class="list">
                 <div class="list-item"><span class="ibox ibox-sm">@Html.Icon(mobile ? "smartphone" : "monitor")</span><div class="grow"><div class="list-title">@(os.Length > 0 ? os + " · " : "")@browser</div><div class="list-meta">@L.T("Это устройство", "Осы құрылғы", "This device")</div></div><span class="badge badge-success badge-dot">@L.T("Сейчас", "Қазір", "Now")</span></div>

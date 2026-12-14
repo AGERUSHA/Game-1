@@ -112,6 +112,9 @@ public class AccessService(AppDbContext db, IHttpContextAccessor http)
         // party-game rows that keep only the user id (no foreign key, so no cascade)
         await db.PartyMistakes.Where(m => m.UserId == userId).ExecuteDeleteAsync();
         await db.PlayerReports.Where(r => r.ReporterId == userId).ExecuteDeleteAsync();
+        // friends and island likes pointing at the user (the second key has no cascade)
+        await db.Friendships.Where(f => f.FriendId == userId).ExecuteDeleteAsync();
+        await db.IslandLikes.Where(l => l.OwnerId == userId).ExecuteDeleteAsync();
     }
 }
 

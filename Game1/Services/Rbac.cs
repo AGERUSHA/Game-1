@@ -36,7 +36,7 @@ public static class Rbac
             new() { ["dean"] = ["Шаблоны", "Үлгілер", "Templates"] }),
         new("export", "file-down", ["Экспорт ведомостей", "Ведомость экспорты", "Export grade sheets"], D("n", "l", "y", "y", "y"),
             new() { ["leader"] = ["Сводка", "Жиынтық", "Summary"] }),
-        new("accounts", "users", ["Учётные записи, группы, 2FA", "Аккаунттар, топтар, 2FA", "Accounts, groups, 2FA"], D("n", "n", "n", "l", "y"),
+        new("accounts", "users", ["Учётные записи и группы", "Аккаунттар мен топтар", "Accounts and groups"], D("n", "n", "n", "l", "y"),
             new() { ["curator"] = ["Поток", "Ағын", "Cohort"] }),
         new("security", "shield-alert", ["Журнал безопасности", "Қауіпсіздік журналы", "Security log"], D("n", "n", "l", "l", "y"),
             new() { ["teacher"] = ["Курс", "Курс", "Course"], ["curator"] = ["Кафедра", "Кафедра", "Department"] }),

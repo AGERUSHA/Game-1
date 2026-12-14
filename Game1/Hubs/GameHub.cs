@@ -53,6 +53,12 @@ public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
         var banned = await db.PlayerSanctions.AnyAsync(s => s.UserId == uid && s.Kind == "ban" && s.Until > now);
         if (banned) return new { ok = false, error = "banned" };
         var muted = await db.PlayerSanctions.AnyAsync(s => s.UserId == uid && s.Kind == "mute" && s.Until > now);
+        // a block between two students keeps them out of one room (FriendService.BlockAsync)
+        List<int> others; bool seated;
+        lock (room.Gate) { seated = room.Player(uid) != null; others = room.Players.Select(x => x.UserId).Where(x => x != uid).ToList(); }
+        if (!seated && others.Count > 0 && await db.Friendships.AnyAsync(f => f.Status == "blocked"
+                && ((f.UserId == uid && others.Contains(f.FriendId)) || (f.FriendId == uid && others.Contains(f.UserId)))))
+            return new { ok = false, error = "blocked" };
 
         // one room at a time: leaving the previous one
         if (rooms.RoomOf(uid) is { } old && old != room.Code && rooms.Get(old) is { } prev)
