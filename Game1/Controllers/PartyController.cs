@@ -14,7 +14,7 @@ namespace Game1.Controllers;
 /// match history with replays and the rating table. Tournaments live in TournamentsController.
 /// </summary>
 [Authorize(Roles = "student,teacher,admin")]
-public class PartyController(AppDbContext db, PartyRooms rooms, AccessService access, CourseLang courseLang, ContentText content, LangService L) : Controller
+public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker matchmaker, AccessService access, CourseLang courseLang, ContentText content, LangService L) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsStaff => User.IsInRole("teacher") || User.IsInRole("admin");
@@ -64,6 +64,40 @@ public class PartyController(AppDbContext db, PartyRooms rooms, AccessService ac
         var room = rooms.Create(info.Id, MyId, courseId, courses.First(c => c.Id == courseId).Title, lang, questions);
         return Redirect($"/Party/Room/{room.Code}");
     }
+
+    // ------------------------------------------------------------------ quick match (1-on-1 by rating)
+
+    /// <summary>Joins the queue for a duel on a course; pairs at once if a close-rated opponent is waiting.</summary>
+    [HttpPost("/Party/Quick"), ValidateAntiForgeryToken, EnableRateLimiting("games")]
+    public async Task<IActionResult> Quick(string? game, int courseId)
+    {
+        var courses = await MyCoursesAsync();
+        if (!Matchmaker.Games.Contains(game) || !courses.Any(c => c.Id == courseId)) return BadRequest(new { error = "pick" });
+        var lang = courseLang.For(courseId);
+        var questions = await rooms.QuestionsAsync(courseId, lang);
+        if (questions.Count < 3) return BadRequest(new { error = "questions" });
+        var rating = await db.PlayerRatings.Where(r => r.UserId == MyId && r.Mode == "party").Select(r => (double?)r.Rating).FirstOrDefaultAsync() ?? 1500;
+        var title = courses.First(c => c.Id == courseId).Title;
+        var me = new Matchmaker.Ticket(MyId, game!, courseId, rating, DateTime.UtcNow);
+        // two students who blocked each other are never paired: the one who would match is simply left waiting
+        var blocked = (await db.Friendships.Where(f => f.Status == "blocked" && (f.UserId == MyId || f.FriendId == MyId))
+            .Select(f => f.UserId == MyId ? f.FriendId : f.UserId).ToListAsync()).ToHashSet();
+        var status = matchmaker.Enqueue(me, (host, guest) =>
+            rooms.Create(game!, host.UserId, courseId, title, lang, questions, allowed: [host.UserId, guest.UserId], autoStart: true).Code,
+            DateTime.UtcNow, other => !blocked.Contains(other));
+        return Json(status);
+    }
+
+    [HttpGet("/Party/Quick/Status")]
+    public IActionResult QuickStatus()
+    {
+        var s = matchmaker.Poll(MyId, DateTime.UtcNow);
+        if (s.State == "matched") matchmaker.Arrived(MyId);
+        return Json(s);
+    }
+
+    [HttpPost("/Party/Quick/Cancel"), ValidateAntiForgeryToken]
+    public IActionResult QuickCancel() { matchmaker.Cancel(MyId); return Json(new { ok = true }); }
 
     [HttpPost("/Party/Join"), ValidateAntiForgeryToken]
     public IActionResult Join(string? code)

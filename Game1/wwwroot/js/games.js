@@ -80,18 +80,21 @@
 
   /* ---------- Sound (Web Audio, off by default) ---------- */
   const SOUND_KEY = "edu_games_sound";
-  let soundOn = (() => { try { return localStorage.getItem(SOUND_KEY) === "1"; } catch { return false; } })();
+  // effects go through EduAudio (js/audio.js): one mixer with its own volume; the old key still works without it
+  let soundOn = window.EduAudio ? EduAudio.settings.sfx : (() => { try { return localStorage.getItem(SOUND_KEY) === "1"; } catch { return false; } })();
   let actx;
+  window.EduAudio?.onChange(c => { soundOn = c.sfx; renderSound(); });
   function tone(freqs, dur = .12, type = "sine", vol = .07) {
     if (!soundOn) return;
     try {
-      actx ??= new (window.AudioContext || window.webkitAudioContext)();
+      const out = window.EduAudio ? EduAudio.sfxOut() : null;
+      actx = out ? out.context : (actx ?? new (window.AudioContext || window.webkitAudioContext)());
       let t = actx.currentTime;
       freqs.forEach(f => {
         const o = actx.createOscillator(), g = actx.createGain();
         o.type = type; o.frequency.value = f;
         g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur); t += dur * .75;
+        o.connect(g).connect(out || actx.destination); o.start(t); o.stop(t + dur); t += dur * .75;
       });
     } catch { }
   }
@@ -104,11 +107,26 @@
       b.innerHTML = `<i data-lucide="${soundOn ? "volume-2" : "volume-x"}" class="icon"></i>`;
       b.setAttribute("aria-pressed", soundOn);
     });
+    const music = window.EduAudio?.settings, game = document.querySelector("[data-game]")?.dataset.game;
+    $$("[data-game-music]").forEach(b => {
+      const on = !!music && music.music && !(game && music.off[game]);
+      b.innerHTML = `<i data-lucide="${on ? "music" : "music-2"}" class="icon"></i>`;
+      b.classList.toggle("is-off", !on);
+      b.setAttribute("aria-pressed", on);
+    });
     window.eduIcons?.();
   }
   document.addEventListener("click", e => {
+    if (e.target.closest("[data-game-music]") && window.EduAudio) {
+      const game = document.querySelector("[data-game]")?.dataset.game, s = EduAudio.settings;
+      if (!s.music) { EduAudio.set({ music: true }); if (game && s.off[game]) EduAudio.toggleGame(game); }
+      else if (game) EduAudio.toggleGame(game);   // music stays on elsewhere, off for this game
+      else EduAudio.toggleMusic();
+      renderSound(); return;
+    }
     if (!e.target.closest("[data-game-sound]")) return;
-    soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? "1" : "0"); } catch { }
+    if (window.EduAudio) { EduAudio.toggleSfx(); soundOn = EduAudio.settings.sfx; }
+    else { soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? "1" : "0"); } catch { } }
     renderSound(); sfx.ok();
   });
 

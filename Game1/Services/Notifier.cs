@@ -11,12 +11,26 @@ public class Notifier(AppDbContext db)
     public async Task NotifyAsync(int userId, string kind, object args, string? href = null, string? refKey = null, int xp = 0)
     {
         if (refKey != null && await db.Notifications.AnyAsync(n => n.UserId == userId && n.RefKey == refKey)) return;
+        if (Category(kind) is { } cat && await db.Users.Where(u => u.Id == userId).Select(u => u.NotifyOff).FirstOrDefaultAsync() is { Length: > 0 } off
+            && off.Split(',').Contains(cat)) return;
         db.Notifications.Add(new NotificationEntity
         {
             UserId = userId, Kind = kind, Args = JsonSerializer.Serialize(args), Href = href, RefKey = refKey, Xp = xp,
         });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Categories a user can turn off in Settings; account and course messages always arrive.</summary>
+    public static readonly string[] Categories = ["deadlines", "grades", "achievements", "friends"];
+
+    public static string? Category(string kind) => kind switch
+    {
+        "due" or "reminder" or "material" => "deadlines",
+        "graded" or "returned" or "submission" => "grades",
+        "level" or "achievement" or "league" or "tournament" => "achievements",
+        "friend" => "friends",
+        _ => null,
+    };
 
     public Task ReadAllAsync(int userId) =>
         db.Notifications.Where(n => n.UserId == userId && n.ReadAt == null)

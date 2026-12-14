@@ -3,7 +3,7 @@
     ViewData["Title"] = L.T("Настройки", "Баптаулар", "Settings");
     ViewData["Nav"] = "settings";
     ViewData["Role"] = Model.Role;
-    var tab = TempData["Tab"] as string ?? "profile";
+    var tab = TempData["Tab"] as string ?? (new[] { "language", "notifications", "sound", "appearance", "security" }.FirstOrDefault(x => x == Context.Request.Query["tab"].ToString()) ?? "profile");
     var hasPassword = ViewData["HasPassword"] as bool? ?? true;
     var providers = ViewData["Providers"] as List<string> ?? [];
     string Active(string t) => t == tab ? "active" : "";
@@ -29,6 +29,7 @@
         <button class="@Active("profile")" data-tab="profile">@Html.Icon("user-round") @L.T("Профиль", "Профиль", "Profile")</button>
         <button class="@Active("language")" data-tab="language">@Html.Icon("languages") @L.T("Язык", "Тіл", "Language")</button>
         <button class="@Active("notifications")" data-tab="notifications">@Html.Icon("bell") @L.T("Уведомления", "Хабарландырулар", "Notifications")</button>
+        <button class="@Active("sound")" data-tab="sound">@Html.Icon("music") @L.T("Звук", "Дыбыс", "Sound")</button>
         <button class="@Active("appearance")" data-tab="appearance">@Html.Icon("palette") @L.T("Оформление", "Безендіру", "Appearance")</button>
         <button class="@Active("security")" data-tab="security">@Html.Icon("shield-check") @L.T("Безопасность", "Қауіпсіздік", "Security")</button>
     </nav>
@@ -86,7 +87,7 @@
             </div>
             <div class="setting-row mt-4">
                 <div><b>@L.T("Язык AI-ассистента", "AI-ассистент тілі", "AI assistant language")</b><small>@L.T("Совпадает с языком интерфейса", "Интерфейс тілімен сәйкес келеді", "Matches the interface language")</small></div>
-                <label class="switch"><input type="checkbox" checked /><span></span></label>
+                @Html.Icon("check-circle-2", "c-success")
             </div>
         </section>
 
@@ -95,15 +96,36 @@
             <h2>@L.T("Уведомления", "Хабарландырулар", "Notifications")</h2>
             <p class="muted text-sm mt-1">@L.T("Выберите, о чём вам сообщать.", "Сізге не туралы хабарлау керегін таңдаңыз.", "Choose what you want to hear about.")</p>
             <hr />
-            @foreach (var (title, desc, on) in new[] {
-                (L.T("Дедлайны заданий", "Тапсырма мерзімдері", "Assignment deadlines"), L.T("За 2 дня и в день сдачи", "2 күн бұрын және тапсыру күні", "2 days before and on the due date"), true),
-                (L.T("Оценки и комментарии", "Бағалар мен пікірлер", "Grades & comments"), L.T("Когда преподаватель проверил работу", "Оқытушы жұмысты тексергенде", "When a teacher grades your work"), true),
-                (L.T("AI-рекомендации", "AI-ұсыныстар", "AI recommendations"), L.T("Персональные советы по обучению", "Оқу бойынша жеке кеңестер", "Personal learning tips"), true),
-                (L.T("Достижения и XP", "Жетістіктер және XP", "Achievements & XP"), L.T("Новые награды и уровни", "Жаңа марапаттар мен деңгейлер", "New badges and levels"), true),
-                (L.T("Email-рассылка", "Email-тарату", "Email newsletter"), L.T("Новости платформы раз в неделю", "Аптасына бір рет платформа жаңалықтары", "Weekly platform news"), false) })
-            {
-                <div class="setting-row"><div><b>@title</b><small>@desc</small></div><label class="switch"><input type="checkbox" @(on ? "checked" : "") /><span></span></label></div>
-            }
+            @{ var notifyOff = ((string)ViewData["NotifyOff"]!).Split(',', StringSplitOptions.RemoveEmptyEntries); }
+            <form method="post" action="/Settings/SaveNotifications" data-notify-form>
+                @Html.AntiForgeryToken()
+                @foreach (var (key, title, desc) in new[] {
+                    ("deadlines", L.T("Дедлайны и материалы", "Мерзімдер мен материалдар", "Deadlines & materials"), L.T("Скоро сдавать, напоминания, новые материалы курса", "Тапсыру мерзімі, еске салу, курстың жаңа материалдары", "Due soon, reminders, new course materials")),
+                    ("grades", L.T("Оценки и работы", "Бағалар мен жұмыстар", "Grades & submissions"), L.T("Работа проверена или возвращена на доработку", "Жұмыс тексерілді не пысықтауға қайтарылды", "Work graded or returned for rework")),
+                    ("achievements", L.T("Достижения, лига и турниры", "Жетістіктер, лига және турнирлер", "Achievements, league & tournaments"), L.T("Новые уровни, награды, итоги недели, матчи", "Жаңа деңгейлер, марапаттар, апта қорытындысы, матчтар", "New levels, badges, weekly results, matches")),
+                    ("friends", L.T("Друзья", "Достар", "Friends"), L.T("Заявки в друзья и приглашения в игру", "Достық өтінімдері мен ойынға шақырулар", "Friend requests and game invites")) })
+                {
+                    <div class="setting-row"><div><b>@title</b><small>@desc</small></div><label class="switch"><input type="checkbox" name="on" value="@key" @(notifyOff.Contains(key) ? "" : "checked") /><span></span></label></div>
+                }
+                <p class="text-xs subtle mt-3">@L.T("Сообщения об аккаунте и записи на курс приходят всегда. Изменения сохраняются сразу.", "Аккаунт пен курсқа жазылу туралы хабарлар әрқашан келеді. Өзгерістер бірден сақталады.", "Account and enrolment messages always arrive. Changes save instantly.")</p>
+                <noscript><button class="btn btn-primary mt-3">@L.T("Сохранить", "Сақтау", "Save")</button></noscript>
+            </form>
+        </section>
+
+        <!-- Sound -->
+        <section class="card card-lg settings-panel @Active("sound")" data-tab-panel="sound" data-audio-settings>
+            <h2>@L.T("Звук и музыка", "Дыбыс және музыка", "Sound & music")</h2>
+            <p class="muted text-sm mt-1">@L.T("Музыка и эффекты в играх создаются прямо в браузере. Настройки хранятся на этом устройстве.", "Ойындардағы музыка мен әсерлер браузерде жасалады. Баптаулар осы құрылғыда сақталады.", "Game music and effects are generated in the browser. Settings are kept on this device.")</p>
+            <hr />
+            <div class="setting-row"><div><b>@L.T("Музыка в играх", "Ойындардағы музыка", "Game music")</b><small>@L.T("Своя мелодия для каждого настроения игры", "Әр ойын көңіл-күйіне өз әуені", "A tune for each game's mood")</small></div><label class="switch"><input type="checkbox" data-audio="music" /><span></span></label></div>
+            <div class="setting-row"><div><b>@L.T("Громкость музыки", "Музыка қаттылығы", "Music volume")</b></div><input type="range" min="0" max="100" step="5" data-audio="musicVol" aria-label="@L.T("Громкость музыки", "Музыка қаттылығы", "Music volume")" /></div>
+            <div class="setting-row"><div><b>@L.T("Звуковые эффекты", "Дыбыс әсерлері", "Sound effects")</b><small>@L.T("Верный ответ, ошибка, победа", "Дұрыс жауап, қате, жеңіс", "Right answer, mistake, win")</small></div><label class="switch"><input type="checkbox" data-audio="sfx" /><span></span></label></div>
+            <div class="setting-row"><div><b>@L.T("Громкость эффектов", "Әсерлер қаттылығы", "Effects volume")</b></div><input type="range" min="0" max="100" step="5" data-audio="sfxVol" aria-label="@L.T("Громкость эффектов", "Әсерлер қаттылығы", "Effects volume")" /></div>
+            <div class="flex gap-2 wrap mt-3">
+                <button class="btn btn-secondary btn-sm" type="button" data-audio-test>@Html.Icon("play", "icon-sm") @L.T("Послушать", "Тыңдау", "Preview")</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-audio-reset>@L.T("Включить музыку во всех играх", "Барлық ойында музыканы қосу", "Turn music on in every game")</button>
+            </div>
+            <p class="text-xs subtle mt-3">@L.T("В игре кнопка ♪ выключает музыку только для неё. Когда вкладка скрыта, музыка на паузе.", "Ойында ♪ батырмасы музыканы тек сол ойын үшін өшіреді. Бет жасырын болса, музыка тоқтайды.", "In a game the ♪ button mutes music for that game only. Music pauses while the tab is hidden.")</p>
         </section>
 
         <!-- Appearance -->
@@ -116,8 +138,8 @@
                 <button class="option-card" data-theme-set="dark"><span class="tick">@Html.Icon("check")</span><span class="theme-preview dark"><i></i><i></i></span><b>@L.T("Тёмная", "Қараңғы", "Dark")</b></button>
                 <button class="option-card" data-theme-set="system"><span class="tick">@Html.Icon("check")</span><span class="theme-preview system"><i></i><i></i></span><b>@L.T("Системная", "Жүйелік", "System")</b></button>
             </div>
-            <div class="setting-row mt-4"><div><b>@L.T("Анимации", "Анимациялар", "Animations")</b><small>@L.T("Плавные переходы и эффекты", "Тегіс ауысулар мен әсерлер", "Smooth transitions and effects")</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
-            <div class="setting-row"><div><b>@L.T("Компактный режим", "Ықшам режим", "Compact mode")</b><small>@L.T("Меньше отступов в списках", "Тізімдерде шегіністер азырақ", "Tighter spacing in lists")</small></div><label class="switch"><input type="checkbox" /><span></span></label></div>
+            <div class="setting-row mt-4"><div><b>@L.T("Анимации", "Анимациялар", "Animations")</b><small>@L.T("Плавные переходы и эффекты", "Тегіс ауысулар мен әсерлер", "Smooth transitions and effects")</small></div><label class="switch"><input type="checkbox" data-ui-pref="motion" checked /><span></span></label></div>
+            <div class="setting-row"><div><b>@L.T("Компактный режим", "Ықшам режим", "Compact mode")</b><small>@L.T("Меньше отступов в списках", "Тізімдерде шегіністер азырақ", "Tighter spacing in lists")</small></div><label class="switch"><input type="checkbox" data-ui-pref="compact" /><span></span></label></div>
         </section>
 
         <!-- Security -->
@@ -186,3 +208,48 @@
         </form>
     </div>
 </div>
+
+<script src="~/js/audio.js" asp-append-version="true"></script>
+<script>
+(() => {
+  // notifications: save on every change
+  const nf = document.querySelector("[data-notify-form]");
+  nf?.addEventListener("change", () => fetch(nf.action, { method: "POST", body: new FormData(nf), headers: { Accept: "application/json" } })
+    .then(r => r.ok && window.eduToast?.(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Сохранено", "Сақталды", "Saved"))), "check-circle-2")));
+  // look: animations and compact mode, kept in the browser and applied in _Head before paint
+  const ui = (() => { try { return JSON.parse(localStorage.getItem("edu_ui") || "{}"); } catch { return {}; } })();
+  document.querySelectorAll("[data-ui-pref]").forEach(i => {
+    const k = i.dataset.uiPref;
+    i.checked = k === "motion" ? !ui.reduceMotion : !!ui.compact;
+    i.addEventListener("change", () => {
+      if (k === "motion") ui.reduceMotion = !i.checked; else ui.compact = i.checked;
+      try { localStorage.setItem("edu_ui", JSON.stringify(ui)); } catch { }
+      document.documentElement.classList.toggle("reduce-motion", !!ui.reduceMotion);
+      document.documentElement.classList.toggle("compact", !!ui.compact);
+    });
+  });
+  // sound
+  const A = window.EduAudio, box = document.querySelector("[data-audio-settings]");
+  if (!A || !box) return;
+  const fill = () => {
+    const c = A.settings;
+    box.querySelectorAll("[data-audio]").forEach(i => {
+      const k = i.dataset.audio;
+      if (i.type === "checkbox") i.checked = !!c[k]; else i.value = Math.round(c[k] * 100);
+    });
+  };
+  fill(); A.onChange(fill);
+  box.addEventListener("input", e => {
+    const i = e.target.closest("[data-audio]"); if (!i) return;
+    A.set({ [i.dataset.audio]: i.type === "checkbox" ? i.checked : i.value / 100 });
+  });
+  box.querySelector("[data-audio-test]")?.addEventListener("click", () => {
+    if (A.musicPlaying()) { A.setScene(null); return; }
+    if (!A.settings.music) A.set({ music: true });
+    A.setScene("upbeat");
+    const out = A.sfxOut();
+    if (out) { const ctx = out.context, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.1, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .2); o.connect(g).connect(out); o.start(); o.stop(ctx.currentTime + .25); }
+  });
+  box.querySelector("[data-audio-reset]")?.addEventListener("click", () => A.set({ music: true, off: {} }));
+})();
+</script>

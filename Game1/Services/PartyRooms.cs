@@ -38,11 +38,11 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
         }).Where(q => q.Options.Length >= 2).ToList();
     }
 
-    public PartyRoom Create(string gameId, int hostId, int? courseId, string courseTitle, string lang, List<PartyQuestion> questions, int? tournamentMatchId = null, HashSet<int>? allowed = null)
+    public PartyRoom Create(string gameId, int hostId, int? courseId, string courseTitle, string lang, List<PartyQuestion> questions, int? tournamentMatchId = null, HashSet<int>? allowed = null, bool autoStart = false)
     {
         string code;
         do code = InviteService.RandomCode(); while (rooms.ContainsKey(code));
-        var room = new PartyRoom { Code = code, GameId = gameId, HostId = hostId, CourseId = courseId, CourseTitle = courseTitle, Lang = lang, Questions = questions, TournamentMatchId = tournamentMatchId, AllowedUsers = allowed };
+        var room = new PartyRoom { Code = code, GameId = gameId, HostId = hostId, CourseId = courseId, CourseTitle = courseTitle, Lang = lang, Questions = questions, TournamentMatchId = tournamentMatchId, AllowedUsers = allowed, AutoStart = autoStart };
         rooms[code] = room;
         return room;
     }
@@ -207,7 +207,17 @@ public class PartyTicker(PartyRooms rooms, ILogger<PartyTicker> log) : Backgroun
                     bool changed = false, finished = false;
                     lock (room.Gate)
                     {
-                        if (room.Status == "playing" && room.Game != null)
+                        if (room.AutoStart && room.Status == "lobby" && room.AllowedUsers is { } need
+                            && need.All(u => room.Player(u) is { Connected: true }))
+                        {
+                            room.Status = "playing";
+                            room.StartedAt = DateTime.UtcNow;
+                            room.Game = PartyGame.Create(room);
+                            room.Game.Start();
+                            room.Changed();
+                            changed = true;
+                        }
+                        else if (room.Status == "playing" && room.Game != null)
                         {
                             changed = room.Game.Tick(DateTime.UtcNow);
                             if (room.Game.Finished) { room.Status = "finished"; finished = true; changed = true; }

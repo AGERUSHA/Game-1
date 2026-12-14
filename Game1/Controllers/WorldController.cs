@@ -42,6 +42,24 @@ public class WorldController(AppDbContext db, WorldService world, WalletService 
             catalog.GameOfDay()));
     }
 
+    /// <summary>The daily chest (WalletService.OpenChestAsync): Coins decided on the server, once a day.</summary>
+    [HttpPost("/World/Chest"), ValidateAntiForgeryToken, EnableRateLimiting("games")]
+    public async Task<IActionResult> Chest()
+    {
+        var (error, rarity, coins) = await wallet.OpenChestAsync(MyId);
+        if (error == null) TempData["Success"] = L.T($"Сундук открыт: {ChestName(rarity)} · +{coins} Coins", $"Сандық ашылды: {ChestName(rarity)} · +{coins} Coins", $"Chest opened: {ChestName(rarity)} · +{coins} Coins");
+        else TempData["Error"] = error == "play"
+            ? L.T("Сначала сыграйте сегодня хотя бы одну игру.", "Алдымен бүгін кемінде бір ойын ойнаңыз.", "Play at least one game today first.")
+            : L.T("Сегодняшний сундук уже открыт. Новый — завтра.", "Бүгінгі сандық ашылған. Жаңасы — ертең.", "Today's chest is already open. A new one tomorrow.");
+        return Redirect("/World#chest");
+    }
+
+    public string ChestName(string rarity) => rarity switch
+    {
+        "rare" => L.T("редкий", "сирек", "rare"), "epic" => L.T("эпический", "эпикалық", "epic"),
+        "legendary" => L.T("легендарный", "аңыздық", "legendary"), _ => L.T("обычный", "қарапайым", "common"),
+    };
+
     [HttpPost("/World/Claim"), ValidateAntiForgeryToken, EnableRateLimiting("games")]
     public async Task<IActionResult> Claim(string key)
     {

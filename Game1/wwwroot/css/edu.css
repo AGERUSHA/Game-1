@@ -1556,3 +1556,13 @@ button.perm:disabled { cursor: default; opacity: 1; }
 .gh-res.win { background: var(--success-bg); color: var(--success-ink); }
 .gh-res.lose { background: var(--surface-3); color: var(--text-3); }
 .gh-res.flag { background: var(--error-bg, #FEE2E2); color: var(--error-ink); }
+
+
+/* Settings → Appearance: "Animations" off and "Compact mode" (classes set in _Head from localStorage) */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+.compact .card { padding: 14px; }
+.compact .card-lg { padding: 18px; }
+.compact .setting-row { padding-block: 8px; }
+.compact .page-head, .compact .wd-hero { margin-bottom: 12px; }
+.compact .table td, .compact .table th { padding-block: 6px; }
+[data-quick] .spinner { border-color: var(--primary-200); border-top-color: var(--primary); }

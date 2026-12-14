@@ -64,7 +64,9 @@ builder.Services.AddScoped<TeachService>();
 // Real-time party games: SignalR hub, rooms in memory with a phase ticker, tournaments (Hubs/GameHub, Services/Party*).
 builder.Services.AddSignalR(o => { o.MaximumReceiveMessageSize = 64 * 1024; o.EnableDetailedErrors = builder.Environment.IsDevelopment(); });
 builder.Services.AddSingleton<PartyRooms>();
+builder.Services.AddSingleton<Matchmaker>();
 builder.Services.AddHostedService<PartyTicker>();
+builder.Services.AddHostedService<Housekeeping>();
 builder.Services.AddScoped<TournamentService>();
 builder.Services.AddSingleton<InviteMailer>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<InviteMailer>());

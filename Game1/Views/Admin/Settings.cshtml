@@ -1,3 +1,4 @@
+@inject Game1.Data.AppDbContext Db
 @inject IConfiguration Config
 @inject EmailSender Mail
 @inject AiTutor Ai
@@ -53,7 +54,7 @@
         <div class="card-title mb-2">@Html.Icon("plug", "c-primary") @L.T("Интеграции", "Интеграциялар", "Integrations")</div>
         @foreach (var (icon, name, desc, ok) in new[] {
             ("database", "SQL Server", L.T("Хранение данных платформы", "Платформа деректерін сақтау", "Platform data storage"), true),
-            ("sparkles", "AI API", L.T("Рекомендации и чат-ассистент", "Ұсыныстар және чат-ассистент", "Recommendations and chat assistant"), Ai.IsConfigured),
+            ("sparkles", Ai.IsConfigured ? "AI · " + Ai.Provider : "AI API", L.T("Рекомендации и чат-ассистент", "Ұсыныстар және чат-ассистент", "Recommendations and chat assistant"), Ai.IsConfigured),
             ("mail", "SMTP", L.T("Email-уведомления", "Email-хабарландырулар", "Email notifications"), Mail.IsConfigured) })
         {
             <div class="setting-row">
@@ -66,3 +67,13 @@
     </section>
 </div>
 </form>
+
+@{ var demo = await Game1.Services.DemoSeed.CountAsync(Db); }
+<section class="card card-lg mt-4">
+    <div class="card-title mb-2">@Html.Icon("users", "c-primary") @L.T("Демо-данные", "Демо-деректер", "Demo data")</div>
+    <p class="text-sm muted mb-3">@L.T($"{Game1.Services.DemoSeed.Count} демо-студентов с прогрессом за 4 недели — чтобы рейтинги и дашборды не были пустыми на показе. Войти под ними нельзя. Сейчас: {demo}.", $"Көрсетілімде рейтинг пен дашбордтар бос болмауы үшін 4 апталық прогресі бар {Game1.Services.DemoSeed.Count} демо-студент. Олармен кіруге болмайды. Қазір: {demo}.", $"{Game1.Services.DemoSeed.Count} demo students with 4 weeks of progress, so leaderboards and dashboards aren't empty in a demo. They can't sign in. Now: {demo}.")</p>
+    <div class="flex gap-2 wrap">
+        <form method="post" action="/Admin/DemoCreate">@Html.AntiForgeryToken()<button class="btn btn-primary" @(demo > 0 ? "disabled" : "")>@Html.Icon("user-plus", "icon-sm") @L.T("Создать демо", "Демо құру", "Create demo")</button></form>
+        <form method="post" action="/Admin/DemoDelete" onsubmit="return confirm('@L.T("Удалить всех демо-студентов и их данные?", "Барлық демо-студенттер мен деректерін жою керек пе?", "Delete all demo students and their data?")')">@Html.AntiForgeryToken()<button class="btn btn-danger" @(demo == 0 ? "disabled" : "")>@Html.Icon("trash-2", "icon-sm") @L.T("Удалить демо", "Демоны жою", "Delete demo")</button></form>
+    </div>
+</section>

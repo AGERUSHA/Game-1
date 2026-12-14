@@ -2,7 +2,7 @@ namespace Game1.Models;
 
 // ------------------------------------------------------------------
 // Domain models for the UI prototype.
-// They intentionally mirror future SQL Server tables, so the mock data
+// They intentionally mirror future SQL Server tables, so the data
 // service can later be replaced with a real repository without touching views.
 // ------------------------------------------------------------------
 

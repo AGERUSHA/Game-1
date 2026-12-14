@@ -23,9 +23,24 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
     {
         var user = await CurrentUserAsync();
         ViewData["HasPassword"] = !string.IsNullOrEmpty(user?.PasswordHash);
+        ViewData["NotifyOff"] = user?.NotifyOff ?? "";
         ViewData["Providers"] = user == null ? new List<string>()
             : await db.ExternalLogins.Where(l => l.UserId == user.Id).Select(l => l.Provider).ToListAsync();
         return View(data.GetStudent());
+    }
+
+    /// <summary>Which notification categories arrive (unchecked = off).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveNotifications(string[]? on)
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        var keep = (on ?? []).ToHashSet();
+        var off = Notifier.Categories.Where(c => !keep.Contains(c)).ToArray();
+        user.NotifyOff = off.Length == 0 ? null : string.Join(',', off);
+        await db.SaveChangesAsync();
+        if (Request.Headers.Accept.ToString().Contains("application/json")) return Json(new { ok = true });
+        return Redirect("/Settings?tab=notifications");
     }
 
     [HttpPost, ValidateAntiForgeryToken]

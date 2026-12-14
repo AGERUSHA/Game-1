@@ -35,6 +35,7 @@
         </div>
         <button class="btn btn-ghost btn-sm game-hint" type="button" data-game-hint hidden
                 aria-label="@L.T("Подсказка", "Кеңес", "Hint")">@Html.Icon("lightbulb", "icon-sm") <span class="hide-sm">@L.T("Подсказка", "Кеңес", "Hint")</span> <b>0</b></button>
+        <button class="icon-btn" type="button" data-game-music title="@L.T("Музыка в этой игре", "Осы ойындағы музыка", "Music in this game")" aria-label="@L.T("Музыка", "Музыка", "Music")"></button>
         <button class="icon-btn" type="button" data-game-sound title="@L.T("Звук", "Дыбыс", "Sound")" aria-label="@L.T("Звук", "Дыбыс", "Sound")"></button>
     </header>
 
@@ -153,6 +154,8 @@
     }));
 </script>
 <script type="module" src="~/js/games/edu3d.js" asp-append-version="true"></script>
+<script src="~/js/audio.js" asp-append-version="true"></script>
+<script>window.EduAudio?.setScene("@Model.Id");</script>
 <script src="~/js/games.js" asp-append-version="true"></script>
 <script src="~/js/games/terms.js" asp-append-version="true"></script>
 <script src="~/js/games/@(Model.Id).js" asp-append-version="true"></script>

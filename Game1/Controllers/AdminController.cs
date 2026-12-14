@@ -310,6 +310,22 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
 
     public IActionResult Settings() => View();
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DemoCreate()
+    {
+        var n = await DemoSeed.CreateAsync(db);
+        await audit.LogAsync("security", "demo_created", n.ToString());
+        return Flash(L.T($"Создано демо-студентов: {n}.", $"Құрылған демо-студенттер: {n}.", $"Demo students created: {n}."), to: nameof(Settings));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DemoDelete()
+    {
+        var n = await DemoSeed.DeleteAsync(db);
+        await audit.LogAsync("security", "demo_deleted", n.ToString());
+        return Flash(L.T($"Удалено демо-студентов: {n}.", $"Жойылған демо-студенттер: {n}.", $"Demo students deleted: {n}."), to: nameof(Settings));
+    }
+
     // ------------------------------------------------------------------ audit log & security policy
 
     public async Task<IActionResult> Audit()

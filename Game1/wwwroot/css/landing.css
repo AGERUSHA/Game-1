@@ -158,12 +158,12 @@
 .check-list .ibox .icon { width: 16px; height: 16px; }
 
 /* AI mock */
-.ai-mock { position: relative; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--sh-lg); overflow: hidden; }
-.ai-mock-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; background: radial-gradient(circle at 100% 0, var(--primary-light), transparent 45%); }
-.ai-mock .msg { max-width: 90%; }
-.ai-mock .msg-bubble { font-size: 14px; }
-.ai-mock-reco { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--primary-200); box-shadow: var(--sh-sm); margin-left: 46px; }
-.ai-mock-input { display: flex; align-items: center; gap: 10px; margin: 0 18px 18px; padding: 8px 8px 8px 16px; border-radius: 14px; border: 1px solid var(--border-strong); color: var(--text-3); font-size: 14px; }
+.ai-demo { position: relative; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--sh-lg); overflow: hidden; }
+.ai-demo-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; background: radial-gradient(circle at 100% 0, var(--primary-light), transparent 45%); }
+.ai-demo .msg { max-width: 90%; }
+.ai-demo .msg-bubble { font-size: 14px; }
+.ai-demo-reco { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--primary-200); box-shadow: var(--sh-sm); margin-left: 46px; }
+.ai-demo-input { display: flex; align-items: center; gap: 10px; margin: 0 18px 18px; padding: 8px 8px 8px 16px; border-radius: 14px; border: 1px solid var(--border-strong); color: var(--text-3); font-size: 14px; }
 .ai-section-bg { background: radial-gradient(ellipse 60% 70% at 85% 50%, var(--primary-light), transparent 70%); }
 
 /* Gamification */

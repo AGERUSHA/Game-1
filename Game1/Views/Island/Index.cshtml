@@ -1,7 +1,8 @@
 @model IslandService.State
 @inject WalletService Wallet
 @{
-    var look = await Wallet.LookAsync(int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
+    var guestOf = ViewData["OwnerId"] as int?;   // a friend's island, read-only (FriendsController.Visit)
+    var look = await Wallet.LookAsync(guestOf ?? int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
     ViewData["Title"] = L.T("Остров", "Арал", "Island");
     ViewData["Nav"] = "island";
     var spots = new Dictionary<string, (int X, int Y)>
@@ -17,8 +18,20 @@
     <div class="isl-head">
         <div>
             <span class="badge isl-badge">@Html.Icon("palmtree", "icon-sm") @L.T("Жизнь на острове", "Арал өмірі", "Island life")</span>
+            @if (guestOf is { } owner)
+            {
+                <h1>@L.T($"Остров: {ViewData["OwnerName"]}", $"Арал: {ViewData["OwnerName"]}", $"{ViewData["OwnerName"]}'s island")</h1>
+                <form method="post" action="/Island/Like/@owner" class="flex gap-2 wrap mt-2">
+                    @Html.AntiForgeryToken()
+                    <button class="btn @((bool)ViewData["Liked"]! ? "btn-primary" : "btn-secondary") btn-sm" type="submit">❤️ @ViewData["Likes"]</button>
+                    <a class="btn btn-ghost btn-sm" href="/Friends">@Html.Icon("arrow-left", "icon-sm") @L.T("К друзьям", "Достарға", "Back to friends")</a>
+                </form>
+            }
+            else
+            {
             <h1>@L.T("Мой остров", "Менің аралым", "My island")</h1>
             <p>@L.T("Проходите уровни «Самоцветов кода», получайте звёзды и восстанавливайте остров шаг за шагом.", "«Код асыл тастары» деңгейлерінен өтіп, жұлдыз жинап, аралды біртіндеп қалпына келтіріңіз.", "Beat “Code gems” levels, earn stars and restore the island step by step.")</p>
+            }
         </div>
         <div class="isl-wallet">
             <div class="isl-stars"><span>⭐</span><b data-isl-balance>@Model.Balance</b><small>@L.T("звёзд", "жұлдыз", "stars")</small></div>
@@ -49,7 +62,8 @@
     </div>
 </section>
 
-@if (look.Decor.Count > 0 || look.Pet != null)
+@if (guestOf != null) { if (look.Decor.Count > 0 || look.Pet != null) { <div class="card flex items-center gap-3 wrap mb-4"><span style="font-size:26px;display:flex;gap:8px;flex-wrap:wrap">@if (look.Pet is { } gp) { <span>@gp.Emoji</span> }@foreach (var d in look.Decor) { <span>@d.Emoji</span> }</span></div> } }
+else if (look.Decor.Count > 0 || look.Pet != null)
 {
     <div class="card flex items-center gap-3 wrap mb-4">
         <b>@L.T("На острове", "Аралда", "On the island"):</b>
@@ -62,6 +76,8 @@ else
     <a class="card flex items-center gap-3 mb-4" href="/Rewards#shop">🌴 <span class="grow text-sm">@L.T("Украсьте остров: декор и питомцы — в магазине за Coins.", "Аралды безендіріңіз: декор мен жануарлар — Coins дүкенінде.", "Decorate the island: decor and pets are in the Coins shop.")</span> @Html.Icon("arrow-right", "icon-sm")</a>
 }
 
+@if (guestOf == null)
+{
 <div class="isl-earn card">
     <div>
         <b>@L.T("Как получить звёзды", "Жұлдызды қалай алуға болады", "How to earn stars")</b>
@@ -69,6 +85,7 @@ else
     </div>
     <a class="btn btn-primary" href="/Games/Play/match3">@Html.Icon("gem") @L.T("Играть", "Ойнау", "Play")</a>
 </div>
+}
 
 <div class="isl-places">
     @foreach (var p in Model.Places)
@@ -92,7 +109,7 @@ else
             {
                 <p class="isl-lock">@Html.Icon("lock", "icon-sm") @L.T("Откроется, когда предыдущее место дойдёт до 2-го этапа", "Алдыңғы орын 2-кезеңге жеткенде ашылады", "Opens when the previous place reaches stage 2")</p>
             }
-            else if (p.Next is { } next)
+            else if (guestOf == null && p.Next is { } next)
             {
                 <form method="post" action="/Island/Restore" data-isl-form>
                     @Html.AntiForgeryToken()
@@ -102,7 +119,7 @@ else
                     </button>
                 </form>
             }
-            else
+            else if (p.Next == null)
             {
                 <p class="isl-done">✨ @L.T("Полностью восстановлено!", "Толық қалпына келді!", "Fully restored!")</p>
             }

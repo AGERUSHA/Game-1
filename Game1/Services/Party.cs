@@ -98,6 +98,8 @@ public class PartyRoom
     public int? TournamentMatchId { get; init; }
     /// <summary>Tournament rooms: only these players may take a seat (others can watch).</summary>
     public HashSet<int>? AllowedUsers { get; init; }
+    /// <summary>A quick-match duel: starts by itself as soon as every allowed player is connected.</summary>
+    public bool AutoStart { get; init; }
     /// <summary>lobby | playing | finished</summary>
     public string Status { get; set; } = "lobby";
     public List<PartyPlayer> Players { get; } = [];

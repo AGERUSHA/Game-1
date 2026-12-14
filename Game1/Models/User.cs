@@ -44,6 +44,9 @@ public class User
     /// <summary>Settings → "Less animation": celebrations and motion are cut to a minimum on every device.</summary>
     public bool ReduceMotion { get; set; }
 
+    /// <summary>Notification categories the user turned off, comma-separated (see Notifier.Category).</summary>
+    [MaxLength(100)] public string? NotifyOff { get; set; }
+
     /// <summary>House for the semester score: burkit | barys | tulpar | uki (null = not chosen yet).</summary>
     [MaxLength(20)] public string? House { get; set; }
 

@@ -13,7 +13,7 @@ public class CoinTx
     public int UserId { get; set; }
     public User User { get; set; } = null!;
     public int Amount { get; set; }
-    /// <summary>game | island | mission | cup | weekly | shop | admin</summary>
+    /// <summary>game | island | mission | cup | weekly | chest | shop | admin</summary>
     [MaxLength(20)] public string Kind { get; set; } = "";
     [MaxLength(200)] public string Title { get; set; } = "";
     [MaxLength(120)] public string RefKey { get; set; } = "";

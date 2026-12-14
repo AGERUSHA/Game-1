@@ -60,6 +60,56 @@ public class WalletService(AppDbContext db, LangService L)
     public Task<List<CoinTx>> HistoryAsync(int userId, int take = 50) =>
         db.CoinTxs.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.Id).Take(take).ToListAsync();
 
+    // ------------------------------------------------------------------ daily chest
+
+    public record Chest(string Rarity, int Min, int Max, int Weight);
+    /// <summary>Rarities of the daily chest: chance (out of 100) and Coins range.</summary>
+    public static readonly Chest[] Chests =
+    [
+        new("common", 10, 20, 70), new("rare", 25, 40, 22), new("epic", 50, 80, 7), new("legendary", 120, 120, 1),
+    ];
+
+    /// <summary>Picks a chest for a roll 0..99 and the Coins in it for a second roll 0..1.</summary>
+    public static (string Rarity, int Coins) RollChest(int roll, double amount)
+    {
+        var acc = 0;
+        foreach (var c in Chests)
+        {
+            acc += c.Weight;
+            if (roll < acc) return (c.Rarity, Math.Min(c.Max, c.Min + (int)Math.Floor(amount * (c.Max - c.Min + 1))));
+        }
+        return ("common", Chests[0].Min);
+    }
+
+    public static string ChestKey(DateOnly day) => $"chest:{day:yyyy-MM-dd}";
+
+    /// <summary>
+    /// The daily chest: opens once a day after at least one finished game round today. Errors: play, opened.
+    /// The Coins are decided here, on the server; the RefKey makes a second opening (even in parallel) pay nothing.
+    /// </summary>
+    public async Task<(string? Error, string Rarity, int Coins)> OpenChestAsync(int userId)
+    {
+        var today = Progression.Today;
+        var from = Progression.DayStartUtc(today);
+        if (!await db.GameSessions.AnyAsync(s => s.UserId == userId && s.FinishedAt != null && s.FinishedAt >= from && s.Flag == null))
+            return ("play", "", 0);
+        if (await db.CoinTxs.AnyAsync(x => x.UserId == userId && x.RefKey == ChestKey(today))) return ("opened", "", 0);
+        var (rarity, coins) = RollChest(Random.Shared.Next(100), Random.Shared.NextDouble());
+        var paid = await EarnAsync(userId, coins, "chest", rarity, ChestKey(today));
+        return paid == 0 ? ("opened", "", 0) : (null, rarity, paid);
+    }
+
+    /// <summary>Daily chest state for the world page: ready, play (no round yet today) or opened (with what was inside).</summary>
+    public async Task<(string State, string? Rarity, int Coins)> ChestStateAsync(int userId)
+    {
+        var today = Progression.Today;
+        var tx = await db.CoinTxs.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.RefKey == ChestKey(today));
+        if (tx != null) return ("opened", tx.Title, tx.Amount);
+        var from = Progression.DayStartUtc(today);
+        var played = await db.GameSessions.AnyAsync(s => s.UserId == userId && s.FinishedAt != null && s.FinishedAt >= from && s.Flag == null);
+        return (played ? "ready" : "play", null, 0);
+    }
+
     /// <summary>Pays Coins once per <paramref name="refKey"/>. Returns the Coins actually added (0 if already paid).</summary>
     public async Task<int> EarnAsync(int userId, int amount, string kind, string title, string refKey)
     {

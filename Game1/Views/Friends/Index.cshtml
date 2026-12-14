@@ -1,0 +1,130 @@
+@model Game1.Controllers.FriendsController.PageModel
+@{
+    ViewData["Title"] = L.T("Друзья", "Достар", "Friends");
+    ViewData["Nav"] = "friends";
+    var o = Model.Overview;
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+@functions {
+    string Initials(string n) => string.Concat(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
+}
+
+<section class="wd-hero">
+    <span class="badge wd-badge">@Html.Icon("users", "icon-sm") @L.T("Друзья", "Достар", "Friends")</span>
+    <h1>@L.T("Играйте и учитесь вместе", "Бірге ойнап, бірге оқыңыз", "Play and learn together")</h1>
+    <p>@L.T("Добавляйте одногруппников, зовите их в комнату Алтыбақана и заходите в гости на их остров.", "Топтастарыңызды қосып, Алтыбақан бөлмесіне шақырып, аралына қонаққа барыңыз.", "Add classmates, invite them to an Altybakan room and visit their islands.")</p>
+</section>
+
+<form class="card flex gap-2 mt-4 mb-4" method="get" action="/Friends" role="search">
+    <input class="input grow" name="q" value="@Model.Query" minlength="2" maxlength="60" placeholder="@L.T("Имя, e-mail или группа", "Аты, e-mail не топ", "Name, e-mail or group")" aria-label="@L.T("Поиск студентов", "Студент іздеу", "Search students")" />
+    <button class="btn btn-primary" type="submit">@Html.Icon("search", "icon-sm") @L.T("Найти", "Іздеу", "Search")</button>
+</form>
+
+@if (Model.Query != null)
+{
+    <section class="card card-lg mb-4">
+        <h2 class="h3 mb-3">@L.T("Результаты поиска", "Іздеу нәтижесі", "Search results")</h2>
+        @if (Model.Found.Count == 0)
+        {
+            <p class="muted">@L.T("Никого не нашли. Введите минимум 2 буквы.", "Ешкім табылмады. Кемінде 2 әріп енгізіңіз.", "Nobody found. Type at least 2 letters.")</p>
+        }
+        <ul class="fr-list">
+            @foreach (var r in Model.Found)
+            {
+                <li class="fr-row">
+                    <span class="fr-ava">@Initials(r.Person.Name)<i class="@(r.Person.Online ? "on" : "")"></i></span>
+                    <div class="grow"><b>@r.Person.Name</b><small class="muted"> @r.Person.Group</small></div>
+                    @switch (r.Status)
+                    {
+                        case "accepted": <span class="badge">@L.T("Друг", "Дос", "Friend")</span> break;
+                        case "pending" when !r.Incoming: <span class="badge">@L.T("Заявка отправлена", "Өтінім жіберілді", "Request sent")</span> break;
+                        case "blocked": <span class="badge">@L.T("Заблокирован", "Бұғатталған", "Blocked")</span> break;
+                        default:
+                            <form method="post" action="/Friends/SendRequest">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.Person.Id" /><input type="hidden" name="q" value="@Model.Query" />
+                                <button class="btn btn-primary btn-sm">@Html.Icon("user-plus", "icon-sm") @(r.Incoming ? L.T("Принять", "Қабылдау", "Accept") : L.T("Добавить", "Қосу", "Add"))</button></form>
+                            break;
+                    }
+                    @if (r.Status != "blocked")
+                    {
+                        <form method="post" action="/Friends/Block" onsubmit="return confirm('@L.T("Заблокировать? Вы не сможете оказаться в одной комнате.", "Бұғаттау керек пе? Бір бөлмеде бола алмайсыздар.", "Block? You won't be able to share a room.")')">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.Person.Id" /><input type="hidden" name="q" value="@Model.Query" />
+                            <button class="btn btn-ghost btn-sm" aria-label="@L.T("Заблокировать", "Бұғаттау", "Block")">@Html.Icon("ban", "icon-sm")</button></form>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (o.Incoming.Count > 0)
+{
+    <section class="card card-lg mb-4">
+        <h2 class="h3 mb-3">@L.T("Заявки в друзья", "Достық өтінімдері", "Friend requests") <span class="badge">@o.Incoming.Count</span></h2>
+        <ul class="fr-list">
+            @foreach (var r in o.Incoming)
+            {
+                <li class="fr-row">
+                    <span class="fr-ava">@Initials(r.Person.Name)<i class="@(r.Person.Online ? "on" : "")"></i></span>
+                    <div class="grow"><b>@r.Person.Name</b><small class="muted"> @r.Person.Group</small></div>
+                    <form method="post" action="/Friends/Accept">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.RowId" /><button class="btn btn-primary btn-sm">@Html.Icon("check", "icon-sm") @L.T("Принять", "Қабылдау", "Accept")</button></form>
+                    <form method="post" action="/Friends/Decline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.RowId" /><button class="btn btn-ghost btn-sm">@L.T("Отклонить", "Бас тарту", "Decline")</button></form>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<section class="card card-lg mb-4">
+    <h2 class="h3 mb-3">@L.T("Мои друзья", "Менің достарым", "My friends") <span class="badge">@o.Friends.Count</span></h2>
+    @if (Model.RoomCode != null)
+    {
+        <p class="text-sm muted mb-3">@Html.Icon("door-open", "icon-sm") @L.T($"Вы в комнате {Model.RoomCode} — друзей можно позвать.", $"Сіз {Model.RoomCode} бөлмесіндесіз — достарды шақыруға болады.", $"You're in room {Model.RoomCode} — you can invite friends.")</p>
+    }
+    @if (o.Friends.Count == 0)
+    {
+        <p class="muted">@L.T("Пока никого. Найдите одногруппников через поиск выше.", "Әзірге ешкім жоқ. Жоғарыдағы іздеу арқылы топтастарыңызды табыңыз.", "Nobody yet. Find classmates with the search above.")</p>
+    }
+    <ul class="fr-list">
+        @foreach (var f in o.Friends)
+        {
+            <li class="fr-row">
+                <span class="fr-ava">@Initials(f.Name)<i class="@(f.Online ? "on" : "")"></i></span>
+                <div class="grow"><b>@f.Name</b><small class="muted"> @(f.Online ? L.T("в сети", "желіде", "online") : f.Group)</small></div>
+                <a class="btn btn-secondary btn-sm" href="/Island/Visit/@f.Id">@Html.Icon("palmtree", "icon-sm") @L.T("Остров", "Арал", "Island")</a>
+                @if (Model.RoomCode != null)
+                {
+                    <form method="post" action="/Friends/Invite">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@f.Id" /><button class="btn btn-primary btn-sm">@Html.Icon("gamepad-2", "icon-sm") @L.T("Позвать", "Шақыру", "Invite")</button></form>
+                }
+                <form method="post" action="/Friends/Remove" onsubmit="return confirm('@L.T("Удалить из друзей?", "Достардан өшіру керек пе?", "Remove from friends?")')">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@f.Id" /><button class="btn btn-ghost btn-sm" aria-label="@L.T("Удалить", "Өшіру", "Remove")">@Html.Icon("user-minus", "icon-sm")</button></form>
+            </li>
+        }
+    </ul>
+</section>
+
+@if (o.Outgoing.Count > 0 || o.Blocked.Count > 0)
+{
+    <section class="card card-lg mb-4">
+        @if (o.Outgoing.Count > 0)
+        {
+            <h2 class="h3 mb-3">@L.T("Мои заявки", "Менің өтінімдерім", "My requests")</h2>
+            <ul class="fr-list mb-4">
+                @foreach (var r in o.Outgoing)
+                {
+                    <li class="fr-row"><span class="fr-ava">@Initials(r.Person.Name)</span><div class="grow"><b>@r.Person.Name</b></div>
+                        <form method="post" action="/Friends/Decline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.RowId" /><button class="btn btn-ghost btn-sm">@L.T("Отменить", "Болдырмау", "Cancel")</button></form></li>
+                }
+            </ul>
+        }
+        @if (o.Blocked.Count > 0)
+        {
+            <h2 class="h3 mb-3">@L.T("Заблокированные", "Бұғатталғандар", "Blocked")</h2>
+            <ul class="fr-list">
+                @foreach (var b in o.Blocked)
+                {
+                    <li class="fr-row"><span class="fr-ava">@Initials(b.Name)</span><div class="grow"><b>@b.Name</b></div>
+                        <form method="post" action="/Friends/Unblock">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@b.Id" /><button class="btn btn-ghost btn-sm">@L.T("Разблокировать", "Бұғаттан шығару", "Unblock")</button></form></li>
+                }
+            </ul>
+        }
+    </section>
+}

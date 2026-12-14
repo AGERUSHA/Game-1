@@ -52,6 +52,23 @@
                     <button class="btn btn-primary btn-lg" type="submit">@Html.Icon("plus") @L.T("Создать комнату", "Бөлме құру", "Create a room")</button>
                 </div>
             </form>
+
+            <section class="card" data-quick>
+                <div class="card-head"><div class="card-title">@Html.Icon("zap", "c-primary") @L.T("Быстрая дуэль", "Жылдам дуэль", "Quick duel")</div></div>
+                <p class="text-sm muted">@L.T("Сервер подберёт соперника с близким рейтингом на выбранном выше курсе. Игра начнётся сама, как только вы оба войдёте.", "Сервер жоғарыда таңдалған курс бойынша рейтингі жақын қарсылас табады. Екеуіңіз кірген соң ойын өзі басталады.", "The server finds an opponent with a close rating on the course picked above. The game starts by itself once you're both in.")</p>
+                <div class="flex gap-2 wrap mt-3" data-quick-buttons>
+                    @foreach (var id in Matchmaker.Games)
+                    {
+                        var g = PartyCatalog.Find(id)!;
+                        <button class="btn btn-secondary" type="button" data-quick-game="@id">@Html.Icon(g.Icon, "icon-sm") @g.Title[li]</button>
+                    }
+                </div>
+                <div class="flex items-center gap-3 mt-3" data-quick-wait hidden>
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span class="grow" role="status" data-quick-text></span>
+                    <button class="btn btn-ghost btn-sm" type="button" data-quick-cancel>@L.T("Отмена", "Болдырмау", "Cancel")</button>
+                </div>
+            </section>
         }
 
         <section class="card">
@@ -92,3 +109,44 @@
         </div>
     </aside>
 </div>
+
+<script>
+(() => {
+  const box = document.querySelector("[data-quick]"); if (!box) return;
+  const T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+      wait = L.T("Ищем соперника… {s} с", "Қарсылас іздеп жатырмыз… {s} с", "Looking for an opponent… {s} s"),
+      found = L.T("Соперник найден! Переходим в комнату…", "Қарсылас табылды! Бөлмеге өтеміз…", "Opponent found! Going to the room…"),
+      timeout = L.T("Сейчас никого нет. Создайте комнату и позовите друзей — или попробуйте позже.", "Қазір ешкім жоқ. Бөлме құрып, достарыңызды шақырыңыз — не кейінірек көріңіз.", "Nobody is around. Create a room and invite friends, or try later."),
+      error = L.T("Не получилось начать поиск: в курсе мало вопросов?", "Іздеуді бастау мүмкін болмады: курста сұрақ аз ба?", "Couldn't start: too few questions in the course?"),
+  }));
+  const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
+  const wait = box.querySelector("[data-quick-wait]"), text = box.querySelector("[data-quick-text]"), btns = box.querySelector("[data-quick-buttons]");
+  let timer = 0;
+  const stop = msg => { clearInterval(timer); timer = 0; wait.hidden = !msg; btns.hidden = false; box.querySelector(".spinner").hidden = true; if (msg) text.textContent = msg; };
+  const go = code => { stop(T.found); location.href = "/Party/Room/" + code; };
+  const poll = async () => {
+    const r = await fetch("/Party/Quick/Status").then(r => r.json()).catch(() => null);
+    if (!r) return;
+    if (r.state === "matched") go(r.code);
+    else if (r.state === "waiting") text.textContent = T.wait.replace("{s}", r.waited);
+    else stop(T.timeout);
+  };
+  box.addEventListener("click", async e => {
+    const b = e.target.closest("[data-quick-game]");
+    if (b) {
+      const courseId = document.querySelector('select[name="courseId"]')?.value;
+      const body = new URLSearchParams({ game: b.dataset.quickGame, courseId, __RequestVerificationToken: token });
+      const r = await fetch("/Party/Quick", { method: "POST", body }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!r) { stop(T.error); return; }
+      if (r.state === "matched") { go(r.code); return; }
+      btns.hidden = true; wait.hidden = false; box.querySelector(".spinner").hidden = false; text.textContent = T.wait.replace("{s}", 0);
+      clearInterval(timer); timer = setInterval(poll, 2000);
+    }
+    if (e.target.closest("[data-quick-cancel]")) {
+      fetch("/Party/Quick/Cancel", { method: "POST", body: new URLSearchParams({ __RequestVerificationToken: token }) });
+      stop(null);
+    }
+  });
+  addEventListener("pagehide", () => { if (timer) navigator.sendBeacon?.("/Party/Quick/Cancel", new URLSearchParams({ __RequestVerificationToken: token })); });
+})();
+</script>
