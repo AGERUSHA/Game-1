@@ -75,19 +75,30 @@ public class WorldService(AppDbContext db, WalletService wallet, LangService L)
 
     /// <summary>Today's cup board: the same level and seed for everybody (levels 3–7, changing daily).</summary>
     public static int CupLevel(DateOnly d) => 3 + d.DayNumber % 5;
-    public static uint CupSeed(DateOnly d) => unchecked((uint)d.DayNumber * 2654435761u) | 1u;
+    /// <summary>Server secret for the daily board (set at startup from config or App_Data/cup.key), so nobody can work out
+    /// tomorrow's board in advance and prepare a perfect game offline.</summary>
+    public static byte[]? CupKey { get; set; }
+    public static uint CupSeed(DateOnly d)
+    {
+        if (CupKey is not { Length: > 0 } key) return unchecked((uint)d.DayNumber * 2654435761u) | 1u;   // tests only
+        var h = System.Security.Cryptography.HMACSHA256.HashData(key, System.Text.Encoding.UTF8.GetBytes($"cup:{d:yyyy-MM-dd}"));
+        return BitConverter.ToUInt32(h, 0) | 1u;
+    }
     /// <summary>Marker the server adds to the Mode of a cup round ("lvl-normal,m3:5:123,c").</summary>
     public const string CupTag = "c";
     public static bool IsCupMode(string? mode) => (mode ?? "").Split(',').Any(x => x == CupTag);
 
     public record Row(int Rank, int UserId, string Name, string? Avatar, int Score, int Stars);
 
-    public async Task<List<Row>> CupTableAsync(DateOnly day, int take = 10)
+    /// <param name="closedOnly">Prizes: only rounds finished within the day, so the table of a past day can no longer change
+    /// (a round still open at midnight would otherwise shift the places after prizes were paid).</param>
+    public async Task<List<Row>> CupTableAsync(DateOnly day, int take = 10, bool closedOnly = false)
     {
         var from = Progression.DayStartUtc(day);
         var to = Progression.DayStartUtc(day.AddDays(1));
         var rounds = await db.GameSessions.AsNoTracking()
             .Where(x => x.GameId == Match3.GameId && x.StartedAt >= from && x.StartedAt < to && x.Mode.EndsWith("," + CupTag))
+            .Where(x => !closedOnly || (x.FinishedAt != null && x.FinishedAt < to))
             .Select(x => new { x.Id, x.UserId, x.Score, x.Stars, x.Flag, x.FinishedAt, x.StartedAt }).ToListAsync();
         var best = rounds.GroupBy(x => x.UserId)
             .Select(g => g.OrderBy(x => x.StartedAt).Take(CupTries).Where(x => x.Flag == null && x.FinishedAt != null)
@@ -146,7 +157,7 @@ public class WorldService(AppDbContext db, WalletService wallet, LangService L)
             if (settledOn == Progression.Today) return;
             for (var d = Progression.Today.AddDays(-7); d < Progression.Today; d = d.AddDays(1))
             {
-                var table = await CupTableAsync(d, CupPrizes.Length);
+                var table = await CupTableAsync(d, CupPrizes.Length, closedOnly: true);
                 foreach (var r in table)
                     await wallet.EarnAsync(r.UserId, CupPrizes[r.Rank - 1], "cup",
                         L.T($"Daily Cup {d:dd.MM}: место {r.Rank}", $"Daily Cup {d:dd.MM}: {r.Rank}-орын", $"Daily Cup {d:dd.MM}: place {r.Rank}"), $"cup:{d:yyyy-MM-dd}");

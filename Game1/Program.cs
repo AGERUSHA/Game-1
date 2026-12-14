@@ -183,6 +183,18 @@ if (builder.Configuration["Authentication:Microsoft:ClientId"] is { Length: > 0 
 
 var app = builder.Build();
 
+// Daily Cup board secret (WorldService.CupSeed): from config, or a random key kept in App_Data (not in git)
+{
+    var secret = builder.Configuration["World:CupSecret"];
+    if (!string.IsNullOrEmpty(secret)) WorldService.CupKey = System.Text.Encoding.UTF8.GetBytes(secret);
+    else
+    {
+        var file = Path.Combine(app.Environment.ContentRootPath, "App_Data", "cup.key");
+        if (!File.Exists(file)) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllBytes(file, System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)); }
+        WorldService.CupKey = File.ReadAllBytes(file);
+    }
+}
+
 // The provider redirects back with a top-level GET, so a Lax cookie is sent; the default
 // (SameSite=None + Secure) is dropped by browsers on plain http://localhost → "Correlation failed".
 static void UseHttpFriendlyCorrelationCookie(Microsoft.AspNetCore.Authentication.RemoteAuthenticationOptions o)

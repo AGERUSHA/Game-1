@@ -77,9 +77,19 @@ public class WalletService(AppDbContext db, LangService L)
         var want = RoundCoins(win, stars);
         if (want <= 0) return 0;
         var dayStart = Progression.DayStartUtc(Progression.Today);
-        var today = await db.CoinTxs.Where(x => x.UserId == userId && x.Kind == "game" && x.CreatedAt >= dayStart).SumAsync(x => (int?)x.Amount) ?? 0;
-        var pay = Math.Min(want, GameDailyCap - today);
-        return pay <= 0 ? 0 : await EarnAsync(userId, pay, "game", gameId, $"game:{sessionId}");
+        // the cap is read and the payment written in one serializable transaction: two rounds finished at the same
+        // moment can't both see room under the cap
+        try
+        {
+            await using var t = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var today = await db.CoinTxs.Where(x => x.UserId == userId && x.Kind == "game" && x.CreatedAt >= dayStart).SumAsync(x => (int?)x.Amount) ?? 0;
+            var pay = Math.Min(want, GameDailyCap - today);
+            var paid = pay <= 0 ? 0 : await EarnAsync(userId, pay, "game", gameId, $"game:{sessionId}");
+            await t.CommitAsync();
+            return paid;
+        }
+        catch (DbUpdateException) { return 0; }
+        catch (InvalidOperationException) { return 0; }   // the transaction lost a conflict with a parallel payment
     }
 
     // ------------------------------------------------------------------ shop and inventory

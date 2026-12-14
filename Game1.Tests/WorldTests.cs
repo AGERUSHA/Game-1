@@ -121,7 +121,8 @@ public class WorldTests
         void Round(int user, int score, int minutesAgo) => t.Db.GameSessions.Add(new GameSession
         {
             UserId = user, GameId = "match3", Mode = mode, Score = score, Win = true, Stars = 1,
-            StartedAt = DateTime.UtcNow.AddMinutes(-minutesAgo - 2), FinishedAt = DateTime.UtcNow.AddMinutes(-minutesAgo),
+            // inside today whatever the clock says (just after midnight "50 minutes ago" would be yesterday)
+            StartedAt = Progression.DayStartUtc(today).AddSeconds(60 - minutesAgo), FinishedAt = Progression.DayStartUtc(today).AddSeconds(61 - minutesAgo),
         });
         Round(a.Id, 1000, 50); Round(a.Id, 1200, 40); Round(a.Id, 900, 30);
         Round(a.Id, 9999, 10);            // a fourth try doesn't count

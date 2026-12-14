@@ -106,7 +106,8 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
         if (total > 0)
             s.XpAwarded = await progression.AwardAsync(userId, total, "game", s.GameId, $"game:{s.Id}");
         // Coins of the digital world: only for a fair win, once per round, within the daily cap
-        var coins = flag == null ? await wallet.RewardRoundAsync(userId, s.Id, s.GameId, s.Win, s.Stars) : 0;
+        // Coins only for a round the server accepted and paid XP for (its checks of the steps passed)
+        var coins = flag == null && s.XpAwarded > 0 ? await wallet.RewardRoundAsync(userId, s.Id, s.GameId, s.Win, s.Stars) : 0;
 
         // ---- totals
         var stat = await db.GameStats.FirstOrDefaultAsync(x => x.UserId == userId && x.GameId == s.GameId);
@@ -157,7 +158,8 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
     /// <summary>Best stars per won match-3 level of a user (from the server's own replays).</summary>
     public async Task<Dictionary<int, int>> Match3BestAsync(int userId)
     {
-        var rows = await db.GameSessions.Where(x => x.UserId == userId && x.GameId == Match3.GameId && x.Win && x.Flag == null && x.FinishedAt != null)
+        // Daily Cup rounds don't count: winning today's cup level must not open that level on the map
+        var rows = await db.GameSessions.Where(x => x.UserId == userId && x.GameId == Match3.GameId && x.Win && x.Flag == null && x.FinishedAt != null && !x.Mode.EndsWith("," + WorldService.CupTag))
             .Select(x => new { x.Mode, x.Stars }).ToListAsync();
         return rows.Select(x => (L: Match3.ParseMode(x.Mode)?.Level ?? 0, x.Stars)).Where(x => x.L > 0)
             .GroupBy(x => x.L).ToDictionary(g => g.Key, g => g.Max(x => x.Stars));
