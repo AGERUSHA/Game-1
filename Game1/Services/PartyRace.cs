@@ -233,6 +233,9 @@ public class CodeBattleGame(PartyRoom room) : PartyGame(room)
 public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
 {
     public const int Pairs = 6, TurnSec = 20, PeekSec = 2;
+    /// <summary>Turns in a row that ran out with no card turned: the duel ends there (players left or went idle).</summary>
+    public const int MaxIdleTurns = 4;
+    private int idleTurns;
     private sealed record Card(int Pair, bool IsAnswer, string Text, string Topic);
     private List<Card> cards = [];
     private readonly HashSet<int> matched = [];
@@ -270,7 +273,13 @@ public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
     {
         if (Finished || now < PhaseEnds) return false;
         if (Phase == "peek") PassTurn();
-        else if (Phase == "turn") PassTurn();   // too slow — the turn goes over
+        else if (Phase == "turn")   // too slow — the turn goes over; a duel nobody plays any more ends with the score so far
+        {
+            if (++idleTurns >= MaxIdleTurns || !duelists.Any(id => Room.Player(id)?.Connected == true)) { End(); return true; }
+            PassTurn();
+        }
+        // a duelist who left doesn't hold the turn for 20 seconds
+        if (!Finished && Phase == "turn" && Room.Player(Current)?.Connected != true && duelists.Any(id => Room.Player(id)?.Connected == true)) PassTurn();
         return true;
     }
 
@@ -281,6 +290,7 @@ public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
         if (p.UserId != Current) return "turn";
         if (!TryInt(data, "index", out var i) || i < 0 || i >= cards.Count || matched.Contains(i) || open.Contains(i)) return "bad";
         open.Add(i);
+        idleTurns = 0;
         if (open.Count < 2) { Room.Changed(); return null; }
 
         var (a, b) = (cards[open[0]], cards[open[1]]);

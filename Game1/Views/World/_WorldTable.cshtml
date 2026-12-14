@@ -1,0 +1,22 @@
+@model (List<WorldService.Row> Rows, int MeId, string ScoreLabel)
+@* Leaderboard of the Daily Cup / Weekly Championship (WorldService.Row). *@
+@if (Model.Rows.Count == 0)
+{
+    <p class="text-sm muted mt-3">@L.T("Пока никто не сыграл — станьте первым!", "Әзірге ешкім ойнаған жоқ — бірінші болыңыз!", "Nobody has played yet — be the first!")</p>
+}
+else
+{
+    <table class="wd-table mt-3">
+        <thead><tr><th>#</th><th>@L.T("Игрок", "Ойыншы", "Player")</th><th class="wd-num">@Model.ScoreLabel</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr class="@(r.UserId == Model.MeId ? "me" : "")">
+                    <td class="wd-rank">@(r.Rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => r.Rank.ToString() })</td>
+                    <td class="truncate">@r.Name</td>
+                    <td class="wd-num">@UiHelpers.Num(r.Score)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

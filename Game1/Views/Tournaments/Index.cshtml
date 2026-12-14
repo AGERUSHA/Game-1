@@ -29,6 +29,22 @@
     </div>
 </div>
 
+@* Daily events of the digital world (WorldService): a Match-3 cup for everybody and the weekly game-XP championship *@
+<div class="grid cols-2 gap-4 mb-6">
+    <a class="card flex items-center gap-3" href="/Arena#cup">
+        <span style="font-size:32px" aria-hidden="true">🏆</span>
+        <div class="grow"><b>Daily Cup · Puzzle Masters</b>
+            <div class="text-sm muted">@L.T("Один уровень Match-3 для всех, 3 попытки в день. Призы 100 / 60 / 40 Coins.", "Бәріне бір Match-3 деңгейі, күніне 3 әрекет. Жүлде 100 / 60 / 40 Coins.", "One Match-3 level for everyone, 3 tries a day. Prizes 100 / 60 / 40 Coins.")</div></div>
+        @Html.Icon("arrow-right")
+    </a>
+    <a class="card flex items-center gap-3" href="/World">
+        <span style="font-size:32px" aria-hidden="true">🥇</span>
+        <div class="grow"><b>Weekly Championship</b>
+            <div class="text-sm muted">@L.T("Рейтинг по XP из игр за неделю. Топ-3 получают 300 / 200 / 100 Coins.", "Апталық ойын XP рейтингі. Топ-3 300 / 200 / 100 Coins алады.", "A ranking by game XP for the week. The top 3 get 300 / 200 / 100 Coins.")</div></div>
+        @Html.Icon("arrow-right")
+    </a>
+</div>
+
 <div class="grid @(staff ? "cols-main-side" : "") gap-6">
     <section class="card">
         @if (Model.Items.Count == 0)

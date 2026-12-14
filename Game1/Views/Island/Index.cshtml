@@ -1,5 +1,7 @@
 @model IslandService.State
+@inject WalletService Wallet
 @{
+    var look = await Wallet.LookAsync(int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
     ViewData["Title"] = L.T("Остров", "Арал", "Island");
     ViewData["Nav"] = "island";
     var spots = new Dictionary<string, (int X, int Y)>
@@ -46,6 +48,19 @@
         }
     </div>
 </section>
+
+@if (look.Decor.Count > 0 || look.Pet != null)
+{
+    <div class="card flex items-center gap-3 wrap mb-4">
+        <b>@L.T("На острове", "Аралда", "On the island"):</b>
+        <span style="font-size:26px;display:flex;gap:8px;flex-wrap:wrap">@if (look.Pet is { } pet) { <span title="@pet.En">@pet.Emoji</span> }@foreach (var d in look.Decor) { <span title="@d.En">@d.Emoji</span> }</span>
+        <a class="btn btn-ghost btn-sm" href="/Rewards#shop" style="margin-left:auto">@Html.Icon("store", "icon-sm") @L.T("Ещё декор", "Тағы декор", "More decor")</a>
+    </div>
+}
+else
+{
+    <a class="card flex items-center gap-3 mb-4" href="/Rewards#shop">🌴 <span class="grow text-sm">@L.T("Украсьте остров: декор и питомцы — в магазине за Coins.", "Аралды безендіріңіз: декор мен жануарлар — Coins дүкенінде.", "Decorate the island: decor and pets are in the Coins shop.")</span> @Html.Icon("arrow-right", "icon-sm")</a>
+}
 
 <div class="isl-earn card">
     <div>

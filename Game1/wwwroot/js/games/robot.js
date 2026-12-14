@@ -28,6 +28,7 @@
   const unlocked = (i) => { const st = G.getStars("robot"); return i === 0 || !!st[i - 1] || !!st[i]; };
 
   function load() {
+    if (lvl == null || !LEVELS[lvl]) lvl = 0;   // e.g. "again" after the tutorial, before a level was picked
     L = LEVELS[lvl]; prog = { main: [], f1: [] }; active = "main"; running = false; tries = TRIES;
     G.hud.lives(tries, TRIES);
     G.hints.setup({ max: 2, perStep: 0, provider: hint });
@@ -88,7 +89,7 @@
    * out: the player still has to turn, step and decide when to call ƒ1.
    */
   function hint(level) {
-    if (running) return null;
+    if (running || !L) return null;
     const stars = L.map.join("").split("*").length - 1;
     if (level === 1) {
       const slots = L.main + L.f1;
@@ -165,7 +166,7 @@
   }
 
   document.addEventListener("click", e => {
-    if (running) return;
+    if (running || !L) return;
     const c = e.target.closest("[data-cmd]");
     if (c) { const max = active === "main" ? L.main : L.f1; if (prog[active].length < max) { prog[active].push(c.dataset.cmd); G.sfx.click(); renderCode(); } else G.shake(document.querySelector(`[data-prog="${active}"]`)); return; }
     const s = e.target.closest("[data-slot]");

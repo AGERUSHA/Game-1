@@ -55,6 +55,10 @@
         <a class="@A("focus")" aria-current="@Cur("focus")" href="/Student/Focus">@Html.Icon("timer") @L.T("Фокус-режим", "Фокус-режим", "Focus mode")</a>
 
         <div class="nav-section">@L.T("Мотивация", "Мотивация", "Motivation")</div>
+        <a class="@A("world")" aria-current="@Cur("world")" href="/World">@Html.Icon("globe") @L.T("Мой мир", "Менің әлемім", "My world")</a>
+        <a class="@A("arena")" aria-current="@Cur("arena")" href="/Arena">@Html.Icon("dice-5") Game Arena</a>
+        <a class="@A("code")" aria-current="@Cur("code")" href="/Code">@Html.Icon("code-2") @L.T("Программирование", "Бағдарламалау", "Programming")</a>
+        <a class="@A("rewards")" aria-current="@Cur("rewards")" href="/Rewards">@Html.Icon("gift") @L.T("Награды и Coins", "Марапаттар мен Coins", "Rewards & Coins")</a>
         <a class="@A("games") nav-games" aria-current="@Cur("games")" href="/Games">@Html.Icon("gamepad-2") @L.T("Игровая зона", "Ойын аймағы", "Game zone") <span class="nav-badge">New</span></a>
         <a class="@A("island")" aria-current="@Cur("island")" href="/Island">@Html.Icon("palmtree") @L.T("Мой остров", "Менің аралым", "My island")</a>
         <a class="@A("party")" aria-current="@Cur("party")" href="/Party">@Html.Icon("moon-star") @L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a>
@@ -109,6 +113,7 @@
         <a class="@A("a-courses")" aria-current="@Cur("a-courses")" href="/Admin/Courses">@Html.Icon("layers") @L.T("Курсы", "Курстар", "Courses")</a>
         <a class="@A("a-mascot")" aria-current="@Cur("a-mascot")" href="/Admin/Mascot">@Html.Icon("cpu") @L.T("Модель Мысықай", "Мысықай моделі", "Mysykai's model")</a>
         <a class="@A("a-games")" aria-current="@Cur("a-games")" href="/Admin/Games">@Html.Icon("gamepad-2") @L.T("Игры", "Ойындар", "Games")</a>
+        <a class="@A("a-economy")" aria-current="@Cur("a-economy")" href="/Admin/Economy">@Html.Icon("coins") @L.T("Экономика", "Экономика", "Economy")</a>
         <a class="@A("a-moderation")" aria-current="@Cur("a-moderation")" href="/Admin/Moderation">@Html.Icon("flag") @L.T("Модерация", "Модерация", "Moderation") @if (me == "admin" && Db.PlayerReports.Any(r => r.Status == "open")) { <span class="nav-badge">@Db.PlayerReports.Count(r => r.Status == "open")</span> }</a>
         <a class="@A("a-audit")" aria-current="@Cur("a-audit")" href="/Admin/Audit">@Html.Icon("scroll-text") @L.T("Журнал и безопасность", "Журнал және қауіпсіздік", "Audit & security")</a>
         <a class="@A("a-center")" aria-current="@Cur("a-center")" href="/Admin/Center">@Html.Icon("server-cog") @L.T("Центр управления", "Басқару орталығы", "Control center")</a>

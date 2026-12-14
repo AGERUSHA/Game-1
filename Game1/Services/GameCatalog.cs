@@ -67,8 +67,14 @@ public class GameCatalog(LangService l)
             T("Буквы термина перепутались. Прочитай определение и расставь их по местам.", "Термин әріптері араласып кетті. Анықтаманы оқып, орнына қой.", "The letters got mixed up. Read the definition and put them back in order."),
             "code", "shuffle", 3, 2, T("Термины курсов", "Курс терминдері", "Course terms"), T("Словарь разработчика", "Әзірлеуші сөздігі", "Dev vocabulary"), 80),
         new("match3", T("Самоцветы кода", "Код асыл тастары", "Code gems"),
-            T("Меняй соседние кристаллы, собирай ряды по три и проходи 8 уровней с целями.", "Көрші кристалдарды ауыстыр, үштен қатар жина және мақсаты бар 8 деңгейден өт.", "Swap neighbouring gems, line up three and beat 8 levels with goals."),
+            T("Меняй соседние кристаллы, собирай ряды по три и проходи 40 уровней в 5 главах: лёд, двойной лёд, особые кристаллы.", "Көрші кристалдарды ауыстыр, үштен қатар жина және 5 тараудағы 40 деңгейден өт: мұз, қос мұз, ерекше кристалдар.", "Swap neighbouring gems, line up three and beat 40 levels in 5 chapters: ice, double ice, special gems."),
             "algo", "gem", 4, 2, T("Логика и планирование", "Логика және жоспарлау", "Logic & planning"), T("Планирование ходов", "Жүрістерді жоспарлау", "Planning moves"), 80),
+
+        // ---- Programming zone (WorldService.CodeGames)
+        new("cyberlock", "Cyber Lock", T("Подбери положение переключателей, чтобы условие замка стало true. Меньше включённых — больше очков.", "Құлып шарты true болатындай ауыстырғыштарды қой. Азырақ қосылса — көбірек ұпай.", "Set the switches so the lock's condition becomes true. Fewer switches on means more points."),
+            "algo", "lock-keyhole", 4, 2, "&& · || · ! · ^", T("Булева логика", "Буль логикасы", "Boolean logic"), 90),
+        new("algorace", "Algorithm Race", T("Гонка с соперником: считай циклы, бинарный поиск и сложность алгоритмов быстрее него.", "Қарсыласпен жарыс: циклдерді, бинарлы іздеуді және алгоритм күрделілігін одан жылдам есепте.", "Race a rival: work out loops, binary search and algorithm complexity faster than them."),
+            "algo", "flag", 5, 3, T("Циклы · поиск · O(n)", "Циклдер · іздеу · O(n)", "Loops · search · O(n)"), T("Алгоритмическое мышление", "Алгоритмдік ойлау", "Algorithmic thinking"), 110),
     ];
 
     public GameInfo? Find(string id) => All().FirstOrDefault(g => g.Id == id);
@@ -114,6 +120,14 @@ public class GameCatalog(LangService l)
             null, [T("Ряд из 4 даёт полосатый кристалл — он очищает строку или столбец.", "4 қатар жолақты кристалл береді — ол жолды не бағанды тазалайды.", "A line of 4 makes a striped gem — it clears a row or a column."),
                 T("Ряд из 5 — радужный кристалл: поменяй его с любым, и исчезнет весь этот цвет.", "5 қатар — кемпірқосақ кристалы: оны кез келгенмен ауыстырсаң, сол түстің бәрі жоғалады.", "A line of 5 makes a rainbow gem: swap it with any gem to clear that whole color."),
                 T("Оставшиеся ходы превращаются в очки — заканчивайте уровень быстрее ради трёх звёзд.", "Қалған жүрістер ұпайға айналады — үш жұлдыз үшін деңгейді тезірек аяқтаңыз.", "Moves left turn into points — finish early for three stars.")]),
+        "cyberlock" => new(T("Булева логика: И, ИЛИ, НЕ и исключающее ИЛИ — как условия в if.", "Буль логикасы: ЖӘНЕ, НЕМЕСЕ, ЕМЕС және XOR — if ішіндегі шарттар сияқты.", "Boolean logic: AND, OR, NOT and XOR — just like the conditions in an if."),
+            null, [T("Начните с части после ||: часто достаточно сделать true одну половину.", "|| кейінгі бөліктен бастаңыз: көбінесе бір жартысын true ету жеткілікті.", "Start with the part after ||: often making one half true is enough."),
+                T("!A значит «A выключен». A ^ B — ровно один из двух включён.", "!A — «A өшірулі» дегенді білдіреді. A ^ B — екеуінің дәл біреуі қосулы.", "!A means “A is off”. A ^ B means exactly one of the two is on."),
+                T("Ошибка «Открыть» стоит жизни — проверьте условие в уме перед нажатием.", "Қате «Ашу» өмір алады — басар алдында шартты ойша тексеріңіз.", "A wrong “Open” costs a life — check the condition in your head first.")]),
+        "algorace" => new(T("Алгоритмы в уме: сколько раз выполнится цикл, шаги бинарного поиска, сложность O(n), стек и очередь.", "Алгоритмдер ойша: цикл неше рет орындалады, бинарлы іздеу қадамдары, O(n) күрделілігі, стек пен кезек.", "Algorithms in your head: how many times a loop runs, binary search steps, O(n) complexity, stacks and queues."),
+            6, [T("Вложенный цикл n × m выполняется n·m раз.", "n × m кірістірілген цикл n·m рет орындалады.", "A nested n × m loop runs n·m times."),
+                T("Бинарный поиск каждый раз делит массив пополам: для 1000 элементов хватит 10 шагов.", "Бинарлы іздеу массивті әр жолы екіге бөледі: 1000 элемент үшін 10 қадам жетеді.", "Binary search halves the array each time: 10 steps are enough for 1000 items."),
+                T("Ошибка замораживает вас на 3 секунды — соперник в это время бежит.", "Қате сізді 3 секундқа тоқтатады — қарсылас сол кезде жүгіреді.", "A mistake freezes you for 3 seconds — the rival keeps running.")]),
         _ => null,
     };
 

@@ -350,6 +350,9 @@
         m.querySelector("[data-r-lines]").insertAdjacentHTML("beforeend", `<li><span>🃏 ${esc((T.cardsAuto || "").replace("{n}", res.cards))}</span><b></b></li>`);
         window.eduIcons?.();
       }
+      if (res.coins > 0) {   // Coins of the digital world (WalletService), granted by the server for a fair win
+        m.querySelector("[data-r-lines]").insertAdjacentHTML("beforeend", `<li class="r-coins"><span>🪙 Coins</span><b>+${Number(res.coins) | 0}</b></li>`);
+      }
       if (o.win !== false && res.total > 0) setTimeout(() => window.eduCelebrate?.({ xp: res.total }), 250);
       return res;
     }).catch(() => {
@@ -371,7 +374,7 @@
           <div class="rv-q"><span class="rv-mark">${x.ok ? "✓" : "✗"}</span><span>${esc(x.q)}</span></div>
           ${x.ok ? "" : `<div class="rv-a"><small>${esc(T.yourAnswer || "")}</small> <s>${esc(x.answer || "—")}</s> · <small>${esc(T.rightAnswer || "")}</small> <b>${esc(x.right)}</b></div>`}
           ${x.explain ? `<div class="rv-why">${esc(x.explain)}</div>` : ""}
-          ${x.ok ? "" : `<div class="rv-actions"><button type="button" class="btn btn-ghost btn-sm" data-rv-ai="${i}"><i data-lucide="sparkles" class="icon icon-sm"></i> ${esc(T.askAi || "AI")}</button><button type="button" class="btn btn-ghost btn-sm" data-rv-card="${i}"><i data-lucide="layers" class="icon icon-sm"></i> ${esc(T.toCards || "")}</button></div><div class="rv-ai" hidden></div>`}
+          ${x.ok ? "" : `<div class="rv-actions"><button type="button" class="btn btn-ghost btn-sm" data-rv-ai="${i}"><i data-lucide="sparkles" class="icon icon-sm"></i> ${esc(T.askAi || "AI")}</button>${String(x.q || "").trim() && String(x.right || "").trim() ? `<button type="button" class="btn btn-ghost btn-sm" data-rv-card="${i}"><i data-lucide="layers" class="icon icon-sm"></i> ${esc(T.toCards || "")}</button>` : ""}</div><div class="rv-ai" hidden></div>`}
         </li>` : "").filter(Boolean)
       : (o.review || []).map(r => `<li>${r}</li>`);
     review.hidden = !items.length;

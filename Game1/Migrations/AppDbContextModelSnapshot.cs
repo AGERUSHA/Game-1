@@ -187,6 +187,55 @@ namespace Game1.Migrations
                     b.ToTable("CardReviews");
                 });
 
+            modelBuilder.Entity("Game1.Models.CoinTx", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("RefKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "CreatedAt");
+
+                    b.HasIndex("UserId", "RefKey")
+                        .IsUnique();
+
+                    b.ToTable("CoinTxs");
+                });
+
             modelBuilder.Entity("Game1.Models.CourseEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -888,6 +937,36 @@ namespace Game1.Migrations
                         .IsUnique();
 
                     b.ToTable("GameStats");
+                });
+
+            modelBuilder.Entity("Game1.Models.InventoryItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Equipped")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ItemKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ItemKey")
+                        .IsUnique();
+
+                    b.ToTable("InventoryItems");
                 });
 
             modelBuilder.Entity("Game1.Models.IslandStep", b =>
@@ -2388,6 +2467,17 @@ namespace Game1.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Game1.Models.CoinTx", b =>
+                {
+                    b.HasOne("Game1.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Game1.Models.CourseEntity", b =>
                 {
                     b.HasOne("Game1.Models.User", "Teacher")
@@ -2603,6 +2693,17 @@ namespace Game1.Migrations
                 });
 
             modelBuilder.Entity("Game1.Models.GameStat", b =>
+                {
+                    b.HasOne("Game1.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Game1.Models.InventoryItem", b =>
                 {
                     b.HasOne("Game1.Models.User", "User")
                         .WithMany()

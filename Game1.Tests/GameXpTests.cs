@@ -169,7 +169,7 @@ internal static class Rounds
         var notifier = new Notifier(db);
         var progression = new Progression(db, notifier);
         var L = new LangService(TestDb.As(null));
-        return new GameService(db, progression, new GameCatalog(L), L, new StudyStore(db, progression), NullLogger<GameService>.Instance);
+        return new GameService(db, progression, new GameCatalog(L), L, new StudyStore(db, progression), NullLogger<GameService>.Instance, new WalletService(db, L));
     }
 
     public static async Task<GameService.FinishResult> PlayAsync(AppDbContext db, GameService svc, int userId, string game, int @base, bool win, string mode = "")

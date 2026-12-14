@@ -14,7 +14,7 @@ namespace Game1.Services;
 /// can't buy the same step twice or spend below zero. Each step pays a little XP, a finished location more —
 /// with idempotency keys, so a retry never pays twice.
 /// </summary>
-public class IslandService(AppDbContext db, Progression progression, LangService L)
+public class IslandService(AppDbContext db, Progression progression, LangService L, WalletService wallet)
 {
     public const int DailyStars = 15, StepXp = 10, LocationXp = 100;
 
@@ -127,6 +127,7 @@ public class IslandService(AppDbContext db, Progression progression, LangService
         var xp = await progression.AwardAsync(userId, StepXp, "island", L.T(loc.Ru, loc.Kk, loc.En), $"island:{loc.Id}:{stage}");
         var finished = stage == loc.Steps.Length;
         if (finished) xp += await progression.AwardAsync(userId, LocationXp, "island", L.T(loc.Ru, loc.Kk, loc.En), $"island:{loc.Id}:done");
+        await wallet.EarnAsync(userId, WalletService.IslandStepCoins, "island", L.T(loc.Ru, loc.Kk, loc.En), $"island:{loc.Id}:{stage}");
         return new(true, null, stage, state.Balance - next.Cost, xp, finished);
     }
 }

@@ -56,7 +56,7 @@
     $("[data-pz-task]").textContent = G.tr(p.task);
     $("[data-pz-lang]").textContent = p.lang.toUpperCase();
     $("[data-pz-msg]").hidden = true; $("[data-pz-check]").hidden = false; $("[data-pz-next]").hidden = true;
-    $("[data-pz-hint]").disabled = false; $("[data-pz-reset]").disabled = false;
+    $("[data-pz-hint]") && ($("[data-pz-hint]").disabled = false); $("[data-pz-reset]").disabled = false;
     render();
   }
 
@@ -85,7 +85,7 @@
       if (checks > 1 || hints) perfectAll = false;
       msg.innerHTML = `<b>${T.solved.replace("{p}", pts)}</b>`;
       G.sfx.win(); G.owl.good();
-      $("[data-pz-check]").hidden = true; $("[data-pz-next]").hidden = false; $("[data-pz-hint]").disabled = true; $("[data-pz-reset]").disabled = true;
+      $("[data-pz-check]").hidden = true; $("[data-pz-next]").hidden = false; $("[data-pz-hint]") && ($("[data-pz-hint]").disabled = true); $("[data-pz-reset]").disabled = true;
       $("[data-pz-pool]").innerHTML = "";
     } else {
       lives--; G.hud.lives(lives, LIVES);
@@ -144,8 +144,8 @@
   }
 
   document.addEventListener("click", e => {
-    const a = e.target.closest("[data-pool]"); if (a) { prog.push(pool.splice(+a.dataset.pool, 1)[0]); G.sfx.click(); render(); return; }
-    const b = e.target.closest("[data-back]"); if (b && !$("[data-pz-check]").hidden) { pool.push(prog.splice(+b.dataset.back, 1)[0]); render(); return; }
+    const a = e.target.closest("[data-pool]"); if (a) { const it = pool.splice(+a.dataset.pool, 1)[0]; if (it) { prog.push(it); G.sfx.click(); } render(); return; }
+    const b = e.target.closest("[data-back]"); if (b && !$("[data-pz-check]").hidden) { const it = prog.splice(+b.dataset.back, 1)[0]; if (it) pool.push(it); render(); return; }
     const up = e.target.closest("[data-up]"); if (up) { const i = +up.dataset.up; if (i > 0) { [prog[i - 1], prog[i]] = [prog[i], prog[i - 1]]; render(); } return; }
     const dn = e.target.closest("[data-down]"); if (dn) { const i = +dn.dataset.down; if (i < prog.length - 1) { [prog[i + 1], prog[i]] = [prog[i], prog[i + 1]]; render(); } return; }
     if (e.target.closest("[data-pz-check]")) check();

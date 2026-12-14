@@ -23,6 +23,8 @@ namespace Game1.Services;
 public class DarkGame(PartyRoom room) : PartyGame(room)
 {
     public const int NightSec = 45, MorningSec = 10, DiscussSec = 90, VoteSec = 30, LastWordSec = 15, RoleSec = 7, RevealSec = 20;
+    /// <summary>The exam comes after this many nights: hackers still at large then win (an idle room can't run forever).</summary>
+    public const int MaxNights = 7;
     public const string Hacker = "hacker", Admin = "admin", Auditor = "auditor", Tester = "tester", Student = "student";
 
     private readonly Dictionary<int, string> roles = [];
@@ -78,6 +80,7 @@ public class DarkGame(PartyRoom room) : PartyGame(room)
 
     private void StartNight()
     {
+        if (night >= MaxNights) { ExamCame(); return; }
         night++;
         answers.Clear(); hackPicks.Clear(); swap = null; protect = null; check = null; votes.Clear(); expelled = null; lastWord = null;
         // a question with 2–4 options, a different one each night while the course has them
@@ -171,6 +174,16 @@ public class DarkGame(PartyRoom room) : PartyGame(room)
             : Room.T($"{Room.Player(e)?.Name} не был хакером…", $"{Room.Player(e)?.Name} хакер емес еді…", $"{Room.Player(e)?.Name} was not a hacker…");
         if (CheckWin()) return;
         Go("role", RoleSec);
+    }
+
+    private void ExamCame()
+    {
+        winner = "hackers";
+        foreach (var (id, role) in roles)
+            if (role == Hacker && Room.Player(id) is { } p) p.Score += 200;
+        Host = Room.T("Наступило утро экзамена, а хакеры так и не пойманы… Победа Түлкі и её команды.", "Емтихан таңы атты, ал хакерлер ұсталмады… Түлкі мен оның командасы жеңді.", "The exam morning came and the hackers were never caught… Tulki's crew wins.");
+        Room.Log("winner", new { winner, exam = true });
+        Go("reveal", RevealSec);
     }
 
     private bool CheckWin()

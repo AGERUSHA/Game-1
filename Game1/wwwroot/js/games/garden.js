@@ -82,6 +82,7 @@
   }).join("");
 
   function load() {
+    if (lvl == null || !LEVELS[lvl]) lvl = 0;   // e.g. "again" after the tutorial, before a level was picked
     const L = LEVELS[lvl];
     solvedNow = false; givenUp = false; hinted = false;
     G.hints.setup({ max: 2, perStep: 0, provider: hint });
@@ -123,6 +124,7 @@
 
   /** Applies what the player typed, then compares every pot with its footprint. */
   function apply() {
+    if (lvl == null || !LEVELS[lvl]) return;
     const L = LEVELS[lvl], css = clean($("[data-grd-input]").value);
     const garden = $("[data-grd-garden]"), pots = Array.from(garden.children);
     garden.style.cssText = L.base + (L.scope === "item" ? "" : ";" + css);
@@ -171,7 +173,7 @@
    * and never its value. Typing the rule stays the player's job; "Сдаться" is what shows the answer.
    */
   function hint(level) {
-    const L = LEVELS[lvl];
+    const L = LEVELS[lvl]; if (!L) return null;
     if (solvedNow || givenUp) return null;
     hinted = true;
     if (level === 1) {
@@ -196,6 +198,7 @@
   }
 
   function giveUp() {
+    if (!LEVELS[lvl]) return;
     givenUp = true;
     const L = LEVELS[lvl];
     $("[data-grd-input]").value = L.sol.split(";").join(";\n");

@@ -1,0 +1,45 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("lock-keyhole", L.T("У замка есть условие, как в if. Включите переключатели так, чтобы условие стало true, и нажмите «Открыть».", "Құлыптың if ішіндегідей шарты бар. Шарт true болатындай ауыстырғыштарды қосып, «Ашу» батырмасын басыңыз.", "The lock has a condition, like an if. Turn the switches so it becomes true and press “Open”.")),
+        ("zap", L.T("Меньше включённых переключателей — больше очков: ищите самое экономное решение.", "Ауыстырғыш аз қосылса — ұпай көп: ең үнемді шешімді іздеңіз.", "Fewer switches on means more points: look for the leanest solution.")),
+        ("heart", L.T("8 замков, 3 жизни. Неверное «Открыть» стоит жизни и показывает правильное решение.", "8 құлып, 3 өмір. Қате «Ашу» бір өмір алады және дұрыс шешімді көрсетеді.", "8 locks, 3 lives. A wrong “Open” costs a life and shows a right answer.")),
+        ("keyboard", L.T("Клавиши 1–5 переключают, Enter открывает.", "1–5 пернелері ауыстырады, Enter ашады.", "Keys 1–5 toggle, Enter opens.")),
+    };
+}
+<link rel="stylesheet" href="~/css/world.css" asp-append-version="true" />
+<partial name="_GameIntro" model="Model" />
+
+<section class="cl-stage" data-game-stage hidden>
+    <div class="cl-lock" data-cl-lock>
+        <div class="cl-shackle" aria-hidden="true"></div>
+        <div class="cl-body">
+            <span class="cl-led" data-cl-led aria-hidden="true"></span>
+            <code class="cl-expr" data-cl-expr></code>
+        </div>
+    </div>
+    <div class="cl-switches" data-cl-switches role="group" aria-label="@L.T("Переключатели", "Ауыстырғыштар", "Switches")"></div>
+    <div class="flex gap-2 justify-center wrap mt-4">
+        <button class="btn btn-ghost" type="button" data-cl-reset>@Html.Icon("rotate-ccw", "icon-sm") @L.T("Сбросить", "Тазалау", "Reset")</button>
+        <button class="btn btn-primary btn-lg" type="button" data-cl-open>@Html.Icon("unlock", "icon-sm") @L.T("Открыть", "Ашу", "Open") <kbd>Enter</kbd></button>
+    </div>
+    <p class="sg-explain cl-explain" data-cl-explain role="status" hidden></p>
+</section>
+
+<script>
+    window.CL_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        opened = L.T("Замок открыт!", "Құлып ашылды!", "Unlocked!"),
+        optimal = L.T("Самое экономное решение!", "Ең үнемді шешім!", "The leanest solution!"),
+        canLess = L.T("Открыто, но можно было включить меньше: {n}.", "Ашылды, бірақ азырақ қосуға болатын еді: {n}.", "Open — but fewer switches would do: {n}."),
+        wrong = L.T("Условие ложно: {calc}. Подошло бы, например: {sol}.", "Шарт жалған: {calc}. Мысалы, мынау сәйкес келер еді: {sol}.", "The condition is false: {calc}. This would work, for example: {sol}."),
+        q = L.T("Открой замок: {e}", "Құлыпты аш: {e}", "Open the lock: {e}"),
+        locks = L.T("Замков", "Құлып", "Locks"),
+        optimalN = L.T("Экономных", "Үнемді", "Leanest"),
+        score = L.T("Очки", "Ұпай", "Score"),
+        done = L.T("Все замки пройдены!", "Барлық құлып өтілді!", "All locks done!"),
+        overLives = L.T("Жизни закончились", "Өмірлер бітті", "Out of lives"),
+        overTime = L.T("Время вышло", "Уақыт бітті", "Time's up"),
+        nudge = L.T("Посмотрите на оператор верхнего уровня: для || достаточно одной истинной половины, для && нужны обе.", "Жоғарғы деңгейдегі операторға қараңыз: || үшін бір жартысы жеткілікті, && үшін екеуі де керек.", "Look at the top operator: || needs just one true half, && needs both."),
+    }));
+</script>

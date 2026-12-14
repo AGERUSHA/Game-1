@@ -70,6 +70,7 @@
   }
 
   function load() {
+    if (lvl == null || !LEVELS[lvl]) lvl = 0;   // e.g. "again" after the tutorial, before a level was picked
     const L = LEVELS[lvl]; solvedNow = false; givenUp = false;
     G.hints.setup({ max: 2, perStep: 0, provider: hint });
     renderLevels();
@@ -83,6 +84,7 @@
   }
 
   function test() {
+    if (lvl == null || !LEVELS[lvl]) return;   // nothing to check before the first level opens
     const L = LEVELS[lvl], src = $("[data-rx-input]").value;
     $("[data-rx-len]").textContent = src.length;
     let re = null, err = "";
@@ -128,6 +130,7 @@
 
   /** Giving up is the one way to see the pattern — and it closes the round without stars. */
   function giveUp() {
+    if (lvl == null || !LEVELS[lvl]) return;   // nothing to check before the first level opens
     givenUp = true; const L = LEVELS[lvl], src = $("[data-rx-input]").value;
     $("[data-rx-input]").value = L.sol; test();
     const e = $("[data-rx-done]"); e.hidden = false; e.innerHTML = T.given.replace("{r}", `<code>/${G.esc(L.sol)}/</code>`);

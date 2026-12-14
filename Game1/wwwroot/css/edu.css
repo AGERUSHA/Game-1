@@ -1348,9 +1348,22 @@ a.cal-ev:hover { filter: brightness(.96); }
   .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--border); }
   .bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border-radius: 14px; font-size: 11px; font-weight: 600; color: var(--text-3); }
   .bottom-nav a .icon { width: 22px; height: 22px; }
+  .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 11px; font-weight: 600; color: var(--text-3); cursor: pointer; }
+  .bottom-nav button .icon { width: 22px; height: 22px; }
   .bottom-nav a.active { color: var(--primary-ink); background: var(--primary-light); }
   .bottom-nav a.is-ai { color: #fff; background: var(--gradient-primary); box-shadow: var(--sh-primary); margin-top: -14px; min-height: 60px; }
   .content { padding-bottom: 96px; }
+  /* long chips in a wrapping row must not push the page wider than the phone */
+  .wrap > .chip { white-space: normal; max-width: 100%; height: auto; }
+  .stepper .step { min-width: 0; padding: 10px 8px; gap: 6px; font-size: 12px; }
+  .stepper .step span { width: 24px; height: 24px; }
+}
+/* Narrow phones: the menu button never shrinks away; the focus timer lives in the menu (Focus mode) instead */
+@media (max-width: 430px) {
+  .topbar .menu-toggle { flex-shrink: 0; width: 40px; }
+  .topbar-actions { gap: 4px; min-width: 0; }
+  .topbar-actions > .dropdown:has(.pomo-btn) { display: none; }
+  .topbar-actions .icon-btn { width: 36px; height: 36px; }
   .owl-buddy { bottom: 84px !important; }
 }
 

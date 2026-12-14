@@ -9,7 +9,8 @@ public class IslandTests
     private static IslandService Service(TestDb t)
     {
         var progression = new Progression(t.Db, new Notifier(t.Db));
-        return new IslandService(t.Db, progression, new LangService(TestDb.As(null)));
+        var L = new LangService(TestDb.As(null));
+        return new IslandService(t.Db, progression, L, new WalletService(t.Db, L));
     }
 
     private static void Won(TestDb t, int userId, int stars, int count = 1, string game = "match3", string? flag = null, DateTime? at = null)

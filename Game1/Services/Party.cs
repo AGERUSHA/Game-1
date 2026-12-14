@@ -624,10 +624,10 @@ public class SpyGame(PartyRoom room) : PartyGame(room)
     }
 
     /// <summary>Questions keep going until the time of the phase is up, then the vote.</summary>
-    private void NextTurn(int nextAsker)
+    private void NextTurn(int nextAsker, DateTime? now = null)
     {
         pendingQuestion = null; target = 0;
-        if (DateTime.UtcNow >= questionsEnd) { OpenVote(null); return; }
+        if ((now ?? DateTime.UtcNow) >= questionsEnd) { OpenVote(null); return; }
         asker = nextAsker;
         if (!(Room.Player(asker)?.Connected ?? false))
         {
@@ -685,8 +685,8 @@ public class SpyGame(PartyRoom room) : PartyGame(room)
         switch (Phase)
         {
             // the asker took too long: the turn passes to someone else; an unanswered question is just dropped
-            case "ask": NextTurn(Active.Where(p => p.Connected && p.UserId != asker).Select(p => p.UserId).DefaultIfEmpty(asker).OrderBy(_ => Rnd(1000)).First()); break;
-            case "answer": NextTurn(target); break;
+            case "ask": NextTurn(Active.Where(p => p.Connected && p.UserId != asker).Select(p => p.UserId).DefaultIfEmpty(asker).OrderBy(_ => Rnd(1000)).First(), now); break;
+            case "answer": NextTurn(target, now); break;
             case "vote": Count(); break;
             case "reveal": Finish(); break;
             default: return false;

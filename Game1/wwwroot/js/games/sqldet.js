@@ -234,6 +234,7 @@
     const t = e.target.closest("[data-table]"); if (t) { $("[data-sd-sql]").value = `SELECT * FROM ${t.dataset.table}\nLIMIT 10;`; run(); }
   });
   document.addEventListener("keydown", e => {
+    if (!(e.target instanceof Element)) return;
     if (e.target.matches("[data-sd-sql]") && (e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
     if (e.target.matches("[data-sd-name]") && e.key === "Enter") accuse();
     // Tab inserts spaces inside the editor

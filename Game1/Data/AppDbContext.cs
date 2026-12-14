@@ -45,6 +45,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GameStat> GameStats => Set<GameStat>();
     public DbSet<IslandStep> IslandSteps => Set<IslandStep>();
 
+    // Digital world: Coins journal and cosmetic inventory (Models/WorldEntities.cs)
+    public DbSet<CoinTx> CoinTxs => Set<CoinTx>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+
     // Admin: audit log and platform settings (Models/AdminEntities.cs)
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
@@ -207,6 +211,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<IslandStep>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
         b.Entity<IslandStep>().HasIndex(x => new { x.UserId, x.LocationId, x.Stage }).IsUnique();
         b.Entity<LeagueResult>().HasIndex(x => x.WeekStart);
+        b.Entity<CoinTx>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CoinTx>().HasIndex(x => new { x.UserId, x.RefKey }).IsUnique();
+        b.Entity<CoinTx>().HasIndex(x => new { x.Kind, x.CreatedAt });
+        b.Entity<InventoryItem>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<InventoryItem>().HasIndex(x => new { x.UserId, x.ItemKey }).IsUnique();
 
 
         b.Entity<AuditEvent>().HasIndex(x => x.CreatedAt);

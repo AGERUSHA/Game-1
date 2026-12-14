@@ -12,8 +12,22 @@
 
 <section class="m3-stage" data-game-stage hidden>
     <div class="m3-map" data-m3-map hidden>
-        <h3 class="m3-map-title">@Html.Icon("gem") @L.T("Выберите уровень", "Деңгейді таңдаңыз", "Choose a level")</h3>
+        <div class="m3-map-head">
+            <div>
+                <h3 class="m3-map-title">@Html.Icon("gem") @L.T("Карта уровней", "Деңгейлер картасы", "Level map")</h3>
+                <small class="muted">@L.T("40 уровней · 5 глав · звёзды восстанавливают ваш остров", "40 деңгей · 5 тарау · жұлдыздар аралыңызды қалпына келтіреді", "40 levels · 5 chapters · stars restore your island")</small>
+            </div>
+            <a class="m3-total" href="/Island" title="@L.T("Мой остров", "Менің аралым", "My island")">★ <b data-m3-total>0</b></a>
+        </div>
         <div class="m3-levels" data-m3-levels></div>
+    </div>
+
+    <div class="m3-card-wrap" data-m3-card hidden>
+        <div class="m3-card" role="dialog" aria-modal="true">
+            <button type="button" class="m3-card-x" data-m3-close aria-label="@L.T("Закрыть", "Жабу", "Close")">✕</button>
+            <div data-m3-card-body></div>
+            <button type="button" class="btn btn-primary btn-lg m3-card-go" data-m3-go data-m3-level="1">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</button>
+        </div>
     </div>
 
     <div class="m3-play" data-m3-play hidden>
@@ -36,7 +50,21 @@
 </section>
 
 <script>
+    window.M3_LEVELS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Game1.Services.Match3.ClientLevels()));
     window.M3_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        chapter = L.T("Глава {n}", "{n}-тарау", "Chapter {n}"),
+        chapters = new[] {
+            new { emoji = "🏝️", name = L.T("Бухта HTML", "HTML шығанағы", "HTML Bay") },
+            new { emoji = "🌲", name = L.T("Лес алгоритмов", "Алгоритмдер орманы", "Algorithm Forest") },
+            new { emoji = "❄️", name = L.T("Ледяная база данных", "Мұзды дерекқор", "Frozen Database") },
+            new { emoji = "🌋", name = L.T("Вулкан JavaScript", "JavaScript жанартауы", "JavaScript Volcano") },
+            new { emoji = "☁️", name = L.T("Облачный город", "Бұлтты қала", "Cloud City") },
+        },
+        chLocked = L.T("Пройдите уровень {n}, чтобы открыть главу", "Тарауды ашу үшін {n}-деңгейден өтіңіз", "Beat level {n} to open this chapter"),
+        here = L.T("Вы здесь", "Сіз осындасыз", "You're here"),
+        movesN = L.T("{n} ходов", "{n} жүріс", "{n} moves"),
+        colorsN = L.T("{n} цветов", "{n} түс", "{n} colors"),
+        thick = L.T("Двойной лёд — 2 удара", "Қос мұз — 2 соққы", "Double ice — 2 hits"),
         level = L.T("Уровень {n}", "{n}-деңгей", "Level {n}"),
         gCollect = L.T("Собери {n}", "{n} жина", "Collect {n}"),
         gScore = L.T("Набери {n} очков", "{n} ұпай жина", "Score {n} points"),

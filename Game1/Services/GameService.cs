@@ -13,7 +13,7 @@ namespace Game1.Services;
 /// XP of a round: the base the client reports is checked (<see cref="CheckBase"/>), then <see cref="GameXp.Compute"/>
 /// turns it into XP of the game's level and play mode, with the win bonus, game of the day, repeats and the daily cap.
 /// </summary>
-public class GameService(AppDbContext db, Progression progression, GameCatalog catalog, LangService L, StudyStore study, ILogger<GameService> log)
+public class GameService(AppDbContext db, Progression progression, GameCatalog catalog, LangService L, StudyStore study, ILogger<GameService> log, WalletService wallet)
 {
     public const int DailyCap = 300;
     /// <summary>Faster than this is not a real round.</summary>
@@ -24,7 +24,7 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
     public record Step(string? Q, string? Answer, string? Right, bool Ok, string? Explain, int Ms);
     public record FinishInput(int SessionId, int Score, int Stars, bool Win, bool Perfect, int Base, List<Step>? Steps, string? ClientVersion, List<int[]>? Moves = null);
     public record Line(string Label, int Value);
-    public record FinishResult(bool Ok, string? Error, int Total, List<Line> Lines, bool Capped, int XpToday, int Cap, bool Record, int SessionId, string? Flag, int Cards = 0);
+    public record FinishResult(bool Ok, string? Error, int Total, List<Line> Lines, bool Capped, int XpToday, int Cap, bool Record, int SessionId, string? Flag, int Cards = 0, int Coins = 0);
 
     // ------------------------------------------------------------------ start / finish
 
@@ -38,7 +38,10 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
             var unlocked = Match3.Unlocked(best);
             var want = Match3.RequestedLevel(mode) ?? unlocked;
             if (want < 1 || want > unlocked) want = unlocked;
-            mode = Match3.ModeString(GameXp.ModeOf(mode), want, (uint)Random.Shared.NextInt64(1, uint.MaxValue));
+            // Daily Cup (WorldService): the same level and seed for everybody today, always in normal mode
+            mode = (mode ?? "").Split(',').Any(x => x.Trim() == "cup")
+                ? Match3.ModeString("normal", WorldService.CupLevel(Progression.Today), WorldService.CupSeed(Progression.Today)) + "," + WorldService.CupTag
+                : Match3.ModeString(GameXp.ModeOf(mode), want, (uint)Random.Shared.NextInt64(1, uint.MaxValue));
         }
         var s = new GameSession
         {
@@ -102,6 +105,8 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
         await db.SaveChangesAsync();
         if (total > 0)
             s.XpAwarded = await progression.AwardAsync(userId, total, "game", s.GameId, $"game:{s.Id}");
+        // Coins of the digital world: only for a fair win, once per round, within the daily cap
+        var coins = flag == null ? await wallet.RewardRoundAsync(userId, s.Id, s.GameId, s.Win, s.Stars) : 0;
 
         // ---- totals
         var stat = await db.GameStats.FirstOrDefaultAsync(x => x.UserId == userId && x.GameId == s.GameId);
@@ -125,7 +130,7 @@ public class GameService(AppDbContext db, Progression progression, GameCatalog c
                 cards++;
             }
 
-        return new(true, null, s.XpAwarded, lines, capped, xpToday + s.XpAwarded, DailyCap, record, s.Id, flag, cards);
+        return new(true, null, s.XpAwarded, lines, capped, xpToday + s.XpAwarded, DailyCap, record, s.Id, flag, cards, coins);
     }
 
     /// <summary>

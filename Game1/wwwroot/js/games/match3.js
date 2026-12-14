@@ -1,4 +1,4 @@
-/* Code gems — match-3 with 8 levels. The server deals the seed of the board; the browser plays and sends back only the
+/* Code gems — match-3 with 40 levels in 5 chapters (the level table comes from the server: window.M3_LEVELS). The server deals the seed of the board; the browser plays and sends back only the
    moves, the server replays them (Services/Match3.cs) and sets the score and the stars itself.
    The engine below MUST stay rule-for-rule identical to Match3.cs: same RNG, same generation, same match order,
    same gravity and refill. Cell ids exist only for the animation. */
@@ -6,19 +6,12 @@
   "use strict";
   const G = window.EduGames, T = window.M3_T, $ = (s) => document.querySelector(s);
   const W = 8, H = 8;
+  /** /Games/Play/match3?cup=1 — a Daily Cup round (WorldService), always in normal mode. */
+  const CUP = new URLSearchParams(location.search).get("cup") === "1";
 
-  /* ---------- levels (same table as Match3.Levels) ---------- */
-  const ring = (r0, c0, r1, c1) => { const o = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (r === r0 || r === r1 || c === c0 || c === c1) o.push([r, c]); return o; };
-  const LEVELS = [
-    { id: 1, k: 5, moves: 20, goal: "collect", target: 10, color: 1, s2: 1200, s3: 2000, ice: [] },
-    { id: 2, k: 5, moves: 22, goal: "collect", target: 15, color: 0, s2: 1500, s3: 2600, ice: [] },
-    { id: 3, k: 5, moves: 20, goal: "score", target: 1000, color: -1, s2: 1600, s3: 2400, ice: [] },
-    { id: 4, k: 5, moves: 25, goal: "ice", target: 0, color: -1, s2: 1800, s3: 2800, ice: ring(2, 2, 5, 5) },
-    { id: 5, k: 6, moves: 18, goal: "specials", target: 3, color: -1, s2: 1400, s3: 2400, ice: [] },
-    { id: 6, k: 6, moves: 26, goal: "ice", target: 0, color: -1, s2: 2000, s3: 3200, ice: [...ring(0, 0, 1, 7), ...ring(6, 0, 7, 7)] },
-    { id: 7, k: 6, moves: 25, goal: "score", target: 3000, color: -1, s2: 3800, s3: 5000, ice: [] },
-    { id: 8, k: 6, moves: 24, goal: "collect", target: 30, color: 3, s2: 2600, s3: 4000, ice: [] },
-  ];
+  /* ---------- levels: Match3.ClientLevels(), so both engines read the same table ---------- */
+  const LEVELS = window.M3_LEVELS;
+  const CH = 8;   // levels per chapter (Match3.ChapterSize)
   const movesFor = (l, mode) => l.moves + (mode === "easy" ? 3 : mode === "hard" ? -3 : 0);
   const GLYPH = ["{ }", "</>", ";", "#", "$", "( )"];
 
@@ -31,9 +24,9 @@
     const next = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s >>> 8; };
     const rnd = (n) => next() % n;
     const g = Array.from({ length: H }, () => Array(W).fill(null));
-    const ice = Array.from({ length: H }, () => Array(W).fill(false));
-    const e = { L, g, ice, score: 0, movesLeft: movesFor(L, mode), specials: 0, iceLeft: L.ice.length, cascades: 0, collected: [0, 0, 0, 0, 0, 0], won: false, over: false };
-    const K = L.k;
+    const ice = Array.from({ length: H }, () => Array(W).fill(0));   // ice layers left
+    const e = { L, g, ice, score: 0, movesLeft: movesFor(L, mode), specials: 0, iceLeft: L.ice.reduce((a, x) => a + x[2], 0), cascades: 0, collected: [0, 0, 0, 0, 0, 0], won: false, over: false };
+    const K = L.k, iceTotal = L.ice.reduce((a, x) => a + x[2], 0);
     const col = (r, c) => g[r][c] ? g[r][c].c : -2;
     function safeColor(r, c) {
       let x;
@@ -122,7 +115,7 @@
           const cl = g[r][c];
           if (cl.c >= 0) e.collected[cl.c]++;
           e.score += 10 * cascade;
-          if (ice[r][c]) { ice[r][c] = false; e.iceLeft--; }
+          if (ice[r][c] > 0) { ice[r][c]--; e.iceLeft--; }
           cleared.push({ id: cl.id, r, c, color: cl.c });
           g[r][c] = null;
         }
@@ -144,8 +137,8 @@
       return frames;
     }
     const snapshot = () => g.map(row => row.map(x => x && { id: x.id, c: x.c, s: x.s }));
-    e.progress = () => L.goal === "collect" ? Math.min(L.target, e.collected[L.color]) : L.goal === "score" ? Math.min(L.target, e.score) : L.goal === "ice" ? L.ice.length - e.iceLeft : Math.min(L.target, e.specials);
-    e.target = () => L.goal === "ice" ? L.ice.length : L.target;
+    e.progress = () => L.goal === "collect" ? Math.min(L.target, e.collected[L.color]) : L.goal === "score" ? Math.min(L.target, e.score) : L.goal === "ice" ? iceTotal - e.iceLeft : Math.min(L.target, e.specials);
+    e.target = () => L.goal === "ice" ? iceTotal : L.target;
     function checkEnd() {
       if (e.progress() >= e.target()) { e.won = true; e.over = true; e.bonus = e.movesLeft * 50; e.score += e.bonus; }
       else if (e.movesLeft <= 0) e.over = true;
@@ -182,7 +175,7 @@
       }
       return null;
     };
-    for (const [r, c] of L.ice) ice[r][c] = true;
+    for (const [r, c, n] of L.ice) ice[r][c] = n;
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) g[r][c] = cell(safeColor(r, c));
     if (!hasMove()) reshuffle();
     e.snapshot = snapshot;
@@ -217,7 +210,7 @@
       }
     }
     b.querySelectorAll(".m3-gem").forEach(el => { if (!seen.has(el.dataset.id) && !el.classList.contains("pop")) el.remove(); });
-    b.querySelectorAll(".m3-ice").forEach(el => el.classList.toggle("gone", !eng.ice[+el.dataset.r][+el.dataset.c]));
+    b.querySelectorAll(".m3-ice").forEach(el => { const n = eng.ice[+el.dataset.r][+el.dataset.c]; el.classList.toggle("gone", !n); el.classList.toggle("l2", n > 1); });
   }
 
   function updateHud() {
@@ -230,19 +223,67 @@
     $("[data-m3-stars]").innerHTML = [1, 2, 3].map(i => `<span class="${i <= st ? "on" : ""}">★</span>`).join("");
   }
 
-  /* level map */
+  /* level map: 5 chapters, a winding path of nodes, "you are here", a level card before playing */
+  const STEP = 92;   // px between two nodes on the path
+  const xAt = (i) => 50 + 30 * Math.sin(i * 0.95);   // % across the path
+  const goalIcon = (l) => l.goal === "collect" ? `<span class="m3-mini c${l.color}">${G.esc(GLYPH[l.color])}</span>`
+    : l.goal === "score" ? "🎯" : l.goal === "ice" ? "🧊" : "✨";
+
   function showMap() {
     clearTimeout(idle);
+    closeCard();
     $("[data-m3-play]").hidden = true;
+    delete $(".m3-stage").dataset.ch;
     const map = $("[data-m3-map]"); map.hidden = false;
-    map.querySelector("[data-m3-levels]").innerHTML = LEVELS.map(l => {
-      const open = l.id <= unlocked, st = best[l.id] || 0;
-      return `<button type="button" class="m3-lvl ${open ? "" : "locked"} ${l.id === unlocked ? "next" : ""}" data-m3-level="${l.id}" ${open ? "" : "disabled"} style="--i:${l.id}">
-        <span class="m3-lvl-n">${open ? l.id : "🔒"}</span>
-        <span class="m3-lvl-stars">${[1, 2, 3].map(i => `<i class="${i <= st ? "on" : ""}">★</i>`).join("")}</span>
-        <small>${G.esc(goalText(l))}</small></button>`;
-    }).join("");
+    const total = LEVELS.reduce((a, l) => a + (best[l.id] || 0), 0);
+    $("[data-m3-total]").textContent = `${total} / ${LEVELS.length * 3}`;
+    const chapters = [];
+    for (let ch = 0; ch * CH < LEVELS.length; ch++) {
+      const lv = LEVELS.slice(ch * CH, ch * CH + CH), meta = T.chapters[ch] || { name: "", emoji: "⭐" };
+      const got = lv.reduce((a, l) => a + (best[l.id] || 0), 0), locked = lv[0].id > unlocked;
+      const pts = lv.map((_, i) => [xAt(ch * CH + i), i * STEP + 72]);
+      const d = pts.map((p, i) => i === 0 ? `M${p[0]} ${p[1]}` : `C${pts[i - 1][0]} ${pts[i - 1][1] + STEP / 2} ${p[0]} ${p[1] - STEP / 2} ${p[0]} ${p[1]}`).join(" ");
+      const doneTo = lv.filter(l => l.id < unlocked).length;
+      chapters.push(`<section class="m3-ch ch${ch + 1} ${locked ? "locked" : ""}">
+        <header class="m3-ch-head"><span class="m3-ch-em">${meta.emoji}</span>
+          <div><small>${G.esc(T.chapter.replace("{n}", ch + 1))}</small><b>${G.esc(meta.name)}</b></div>
+          <span class="m3-ch-stars">★ ${got}/${lv.length * 3}</span></header>
+        <div class="m3-path" style="height:${lv.length * STEP + 30}px">
+          <svg viewBox="0 0 100 ${lv.length * STEP + 30}" preserveAspectRatio="none" aria-hidden="true">
+            <path d="${d}" class="m3-road"/><path d="${d}" class="m3-road-done" style="--len:${doneTo / lv.length}" pathLength="1"/></svg>
+          ${lv.map((l, i) => {
+            const open = l.id <= unlocked, st = best[l.id] || 0, cur = l.id === unlocked;
+            return `<button type="button" class="m3-node ${open ? "" : "locked"} ${cur ? "next" : ""} ${st ? "done" : ""} g-${l.goal}" data-m3-pick="${l.id}" ${open ? "" : "disabled"}
+                style="left:${pts[i][0]}%;top:${pts[i][1]}px" aria-label="${G.esc(T.level.replace("{n}", l.id))}">
+              <span class="m3-node-n">${open ? l.id : "🔒"}</span>
+              <span class="m3-node-stars">${[1, 2, 3].map(k => `<i class="${k <= st ? "on" : ""}">★</i>`).join("")}</span>
+              ${cur ? `<span class="m3-here">🐱<em>${G.esc(T.here)}</em></span>` : ""}</button>`;
+          }).join("")}
+        </div>
+        ${locked ? `<div class="m3-ch-lock">🔒 ${G.esc(T.chLocked.replace("{n}", lv[0].id - 1))}</div>` : ""}
+      </section>`);
+    }
+    map.querySelector("[data-m3-levels]").innerHTML = chapters.join("");
+    requestAnimationFrame(() => map.querySelector(".m3-node.next")?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
+
+  function openCard(n) {
+    const l = LEVELS[n - 1], st = best[l.id] || 0, card = $("[data-m3-card]");
+    const thick = l.ice.some(x => x[2] > 1);
+    card.querySelector("[data-m3-card-body]").innerHTML = `
+      <div class="m3-card-ch">${(T.chapters[Math.floor((n - 1) / CH)] || {}).emoji || ""} ${G.esc(T.level.replace("{n}", n))}</div>
+      <div class="m3-card-stars">${[1, 2, 3].map(k => `<i class="${k <= st ? "on" : ""}">★</i>`).join("")}</div>
+      <div class="m3-card-goal">${goalIcon(l)} <b>${G.esc(goalText(l))}</b></div>
+      <div class="m3-card-facts">
+        <span>👣 ${G.esc(T.movesN.replace("{n}", movesFor(l, G.level())))}</span>
+        <span>🎨 ${G.esc(T.colorsN.replace("{n}", l.k))}</span>
+        <span>⭐⭐ ${l.s2} · ⭐⭐⭐ ${l.s3}</span>
+        ${thick ? `<span class="warn">🧊🧊 ${G.esc(T.thick)}</span>` : ""}
+      </div>`;
+    card.querySelector("[data-m3-go]").dataset.m3Level = n;
+    card.hidden = false;
+  }
+  function closeCard() { const c = $("[data-m3-card]"); if (c) c.hidden = true; }
 
   async function start() {
     // practice (tutorial) rounds have no server round: a local seed, nothing is sent
@@ -254,6 +295,10 @@
     }
     else if (!G.practice) { best = {}; unlocked = 1; }
     if (G.practice) { play(1, null); return; }
+    if (CUP) {   // Daily Cup / Puzzle Masters: the server deals today's level and seed, the same for everybody
+      const cup = await G.beginRound("cup");
+      if (cup) { play(cup.level, cup); return; }
+    }
     showMap();
   }
 
@@ -266,12 +311,13 @@
     }
     info = data;
     $("[data-m3-map]").hidden = true; $("[data-m3-play]").hidden = false;
-    eng = Engine(level, data ? data.seed : (Math.random() * 4e9) >>> 0, G.level());
+    $(".m3-stage").dataset.ch = Math.floor((level.id - 1) / CH) + 1;   // the board takes its chapter's colors
+    eng = Engine(level, data ? data.seed : (Math.random() * 4e9) >>> 0, data && data.cup ? "normal" : G.level());
     moves = []; busy = false; sel = null;
-    $("[data-m3-title]").textContent = T.level.replace("{n}", level.id);
+    $("[data-m3-title]").textContent = (data && data.cup ? "🏆 Daily Cup · " : "") + T.level.replace("{n}", level.id);
     $("[data-m3-goal]").innerHTML = (level.goal === "collect" ? `<span class="m3-mini c${level.color}">${G.esc(GLYPH[level.color])}</span>` : "") + G.esc(goalText(level));
     const b = board(); b.innerHTML = "";
-    for (const [r, c] of level.ice) b.insertAdjacentHTML("beforeend", `<div class="m3-ice" data-r="${r}" data-c="${c}" style="--r:${r};--c:${c}"></div>`);
+    for (const [r, c, n] of level.ice) b.insertAdjacentHTML("beforeend", `<div class="m3-ice ${n > 1 ? "l2" : ""}" data-r="${r}" data-c="${c}" style="--r:${r};--c:${c}"></div>`);
     draw(eng.snapshot());
     b.querySelectorAll(".m3-gem").forEach((el, i) => el.style.setProperty("--d", (i % 8) * 25 + Math.floor(i / 8) * 35 + "ms"));
     b.classList.remove("intro"); void b.offsetWidth; b.classList.add("intro");
@@ -383,7 +429,9 @@
     void e;
   });
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-m3-level]"); if (b && !b.disabled) { G.sfx.click(); play(+b.dataset.m3Level, info); }
+    const pick = e.target.closest("[data-m3-pick]"); if (pick && !pick.disabled) { G.sfx.click(); openCard(+pick.dataset.m3Pick); }
+    if (e.target.closest("[data-m3-close]") || e.target.matches("[data-m3-card]")) closeCard();
+    const b = e.target.closest("[data-m3-level]"); if (b && !b.disabled) { G.sfx.click(); closeCard(); play(+b.dataset.m3Level, info); }
     if (e.target.closest("[data-m3-tomap]")) { if (!busy) { clearTimeout(idle); showMap(); } }
     if (e.target.closest("[data-m3-hint]") && eng && !busy) { clearTimeout(idle); const h = eng.hint(); if (h) { const s = eng.snapshot(); [s[h[0]][h[1]], s[h[2]][h[3]]].forEach(x => board().querySelector(`[data-id="${x.id}"]`)?.classList.add("hint")); } }
   });

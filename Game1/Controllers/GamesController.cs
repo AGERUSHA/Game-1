@@ -64,7 +64,7 @@ public class GamesController(GameCatalog games, GameService service, StudyStore 
         if (Match3.ParseMode(s.Mode) is { } m3)   // match-3: the board is dealt by the server
         {
             var best = await service.Match3BestAsync(MyId);
-            return Json(new { ok = true, sessionId = s.Id, level = m3.Level, seed = m3.Seed, unlocked = Match3.Unlocked(best), best });
+            return Json(new { ok = true, sessionId = s.Id, level = m3.Level, seed = m3.Seed, unlocked = Match3.Unlocked(best), best, cup = WorldService.IsCupMode(s.Mode) });
         }
         return Json(new { ok = true, sessionId = s.Id });
     }

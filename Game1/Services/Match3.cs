@@ -1,7 +1,7 @@
 namespace Game1.Services;
 
 /// <summary>
-/// "Gems of code" — match-3. The server deals a seed; the browser plays and sends back only its moves; the server replays
+/// "Gems of code" — match-3, 40 levels in 5 chapters. The server deals a seed; the browser plays and sends back only its moves; the server replays
 /// them here with exactly the same rules as wwwroot/js/games/match3.js and computes the score, the goal and the stars
 /// itself, so a score typed into a request is worth nothing.
 ///
@@ -11,7 +11,7 @@ namespace Game1.Services;
 ///   A line of 4 leaves a striped gem (horizontal line → clears its row, vertical → its column), a line of 5+ a rainbow
 ///   gem; a rainbow swapped with any gem clears every gem of that color (two rainbows clear the board).
 ///   Cleared gems score 10 × cascade; gems fall, new ones come from the RNG column by column; no move left → reshuffle.
-///   Ice sits on cells and breaks when the gem on it is cleared.
+///   Ice sits on cells (one or two layers); each clear of the gem on it breaks one layer.
 /// </summary>
 public static class Match3
 {
@@ -19,11 +19,35 @@ public static class Match3
 
     public enum Goal { Collect, Score, Ice, Specials }
 
-    public record Level(int Id, int Colors, int Moves, Goal Goal, int Target, int Color, int Star2, int Star3, (int R, int C)[] Ice);
+    /// <summary>One level. <paramref name="Thick"/> adds a second layer of ice on those cells (two hits to break).</summary>
+    public record Level(int Id, int Colors, int Moves, Goal Goal, int Target, int Color, int Star2, int Star3, (int R, int C)[] Ice, (int R, int C)[]? Thick = null)
+    {
+        /// <summary>Ice layers per cell: every listing in Ice and Thick adds one.</summary>
+        public int[,] Layers()
+        {
+            var l = new int[H, W];
+            foreach (var (r, c) in Ice) l[r, c]++;
+            foreach (var (r, c) in Thick ?? []) l[r, c]++;
+            return l;
+        }
+        public int IceTotal => Ice.Length + (Thick?.Length ?? 0);
+    }
+
+    /// <summary>Chapters of the level map: 8 levels each (the names live in the view).</summary>
+    public const int ChapterSize = 8;
 
     private static (int, int)[] Ring(int r0, int c0, int r1, int c1) =>
         Enumerable.Range(r0, r1 - r0 + 1).SelectMany(r => Enumerable.Range(c0, c1 - c0 + 1).Select(c => (r, c)))
             .Where(p => p.r == r0 || p.r == r1 || p.c == c0 || p.c == c1).ToArray();
+    private static (int, int)[] Rect(int r0, int c0, int r1, int c1) =>
+        Enumerable.Range(r0, r1 - r0 + 1).SelectMany(r => Enumerable.Range(c0, c1 - c0 + 1).Select(c => (r, c))).ToArray();
+    private static (int, int)[] Where(Func<int, int, bool> f) =>
+        Enumerable.Range(0, H).SelectMany(r => Enumerable.Range(0, W).Where(c => f(r, c)).Select(c => (r, c))).ToArray();
+    private static readonly (int, int)[] Diamond = Where((r, c) => Math.Abs(2 * r - 7) + Math.Abs(2 * c - 7) <= 8);
+    private static readonly (int, int)[] Checker = Where((r, c) => (r + c) % 2 == 0);
+    private static readonly (int, int)[] Cross = Where((r, c) => r is 3 or 4 || c is 3 or 4);
+    private static readonly (int, int)[] Corners = Where((r, c) => (r < 3 || r > 4) && (c < 3 || c > 4));
+    private static readonly (int, int)[] Board = Rect(0, 0, 7, 7);
 
     public static readonly Level[] Levels =
     [
@@ -35,9 +59,58 @@ public static class Match3
         new(6, 6, 26, Goal.Ice, 0, -1, 2000, 3200, [.. Ring(0, 0, 1, 7), .. Ring(6, 0, 7, 7)]),
         new(7, 6, 25, Goal.Score, 3000, -1, 3800, 5000, []),
         new(8, 6, 24, Goal.Collect, 30, 3, 2600, 4000, []),
+        // chapter 2
+        new(9, 5, 22, Goal.Ice, 0, -1, 1900, 2900, Rect(3, 0, 4, 7)),
+        new(10, 6, 24, Goal.Collect, 20, 2, 1900, 3000, []),
+        new(11, 5, 20, Goal.Specials, 4, -1, 1700, 2700, []),
+        new(12, 6, 26, Goal.Ice, 0, -1, 2100, 3200, Diamond),
+        new(13, 6, 25, Goal.Score, 3200, -1, 3600, 4400, []),
+        new(14, 6, 24, Goal.Collect, 25, 4, 2200, 3400, []),
+        new(15, 6, 31, Goal.Ice, 0, -1, 2500, 3800, [.. Rect(0, 0, 7, 1), .. Rect(0, 6, 7, 7)]),
+        new(16, 6, 22, Goal.Specials, 5, -1, 2000, 2800, []),
+        // chapter 3: double ice
+        new(17, 5, 26, Goal.Ice, 0, -1, 2200, 3300, [.. Ring(1, 1, 6, 6), .. Rect(3, 3, 4, 4)], Rect(3, 3, 4, 4)),
+        new(18, 6, 24, Goal.Score, 3500, -1, 3900, 4600, []),
+        new(19, 6, 31, Goal.Ice, 0, -1, 2700, 4000, Checker),
+        new(20, 6, 25, Goal.Collect, 30, 5, 2500, 3800, []),
+        new(21, 6, 30, Goal.Ice, 0, -1, 2700, 4000, Rect(2, 0, 5, 7), Rect(3, 2, 4, 5)),
+        new(22, 6, 20, Goal.Specials, 5, -1, 1900, 2700, []),
+        new(23, 6, 28, Goal.Ice, 0, -1, 2500, 3700, Cross, Rect(3, 3, 4, 4)),
+        new(24, 6, 28, Goal.Score, 4500, -1, 5000, 5800, []),
+        // chapter 4
+        new(25, 6, 22, Goal.Collect, 28, 1, 2300, 3500, []),
+        new(26, 6, 28, Goal.Ice, 0, -1, 2600, 3800, Rect(0, 0, 3, 7), Rect(0, 0, 0, 7)),
+        new(27, 6, 22, Goal.Specials, 6, -1, 2200, 3100, []),
+        new(28, 6, 26, Goal.Score, 4300, -1, 4800, 5600, []),
+        new(29, 6, 33, Goal.Ice, 0, -1, 3000, 4400, Diamond, Ring(2, 2, 5, 5)),
+        new(30, 6, 24, Goal.Collect, 33, 3, 2600, 3900, []),
+        new(31, 6, 34, Goal.Ice, 0, -1, 3000, 4400, Corners),
+        new(32, 6, 24, Goal.Specials, 7, -1, 2500, 3400, []),
+        // chapter 5
+        new(33, 6, 26, Goal.Collect, 38, 2, 2900, 4300, []),
+        new(34, 6, 37, Goal.Ice, 0, -1, 3500, 5000, Board),
+        new(35, 6, 28, Goal.Score, 5000, -1, 5400, 6000, []),
+        new(36, 6, 34, Goal.Ice, 0, -1, 3200, 4600, Checker, Rect(3, 3, 4, 4)),
+        new(37, 6, 24, Goal.Specials, 7, -1, 2500, 3400, []),
+        new(38, 6, 28, Goal.Collect, 40, 4, 3100, 4500, []),
+        new(39, 6, 40, Goal.Ice, 0, -1, 4200, 5800, Board, Rect(3, 3, 4, 4)),
+        new(40, 6, 32, Goal.Score, 6000, -1, 6400, 7600, []),
     ];
 
     public static Level? Find(int id) => Levels.FirstOrDefault(l => l.Id == id);
+
+    /// <summary>The level table for the browser engine (wwwroot/js/games/match3.js): the one source of the levels.</summary>
+    public static object ClientLevels() => Levels.Select(l =>
+    {
+        var layers = l.Layers();
+        var ice = new List<int[]>();
+        for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) if (layers[r, c] > 0) ice.Add([r, c, layers[r, c]]);
+        return new
+        {
+            id = l.Id, k = l.Colors, moves = l.Moves, goal = l.Goal.ToString().ToLowerInvariant(), target = l.Target,
+            color = l.Color, s2 = l.Star2, s3 = l.Star3, ice,
+        };
+    }).ToArray();
 
     /// <summary>The play mode changes the number of moves: easy +3, hard −3.</summary>
     public static int MovesFor(Level l, string mode) => l.Moves + (mode == "easy" ? 3 : mode == "hard" ? -3 : 0);
@@ -50,7 +123,7 @@ public static class Match3
     {
         private uint seed;
         public readonly Cell?[,] G = new Cell?[H, W];
-        public readonly bool[,] Ice = new bool[H, W];
+        public readonly int[,] Ice;   // ice layers left on each cell
         public readonly Level L;
         public int K => L.Colors;
         public int Score, MovesLeft, Specials, IceLeft, Cascades;
@@ -61,13 +134,24 @@ public static class Match3
         {
             L = level; seed = s == 0 ? 1u : s;
             MovesLeft = MovesFor(level, mode);
-            foreach (var (r, c) in level.Ice) { Ice[r, c] = true; }
-            IceLeft = level.Ice.Length;
+            Ice = level.Layers();
+            IceLeft = level.IceTotal;
             for (var r = 0; r < H; r++)
                 for (var c = 0; c < W; c++)
                     G[r, c] = new Cell { C = SafeColor(r, c) };
             if (!HasMove()) Reshuffle();
         }
+
+        private Game(Game o)
+        {
+            seed = o.seed; L = o.L; Ice = (int[,])o.Ice.Clone();
+            Score = o.Score; MovesLeft = o.MovesLeft; Specials = o.Specials; IceLeft = o.IceLeft; Cascades = o.Cascades;
+            Collected = (int[])o.Collected.Clone(); Won = o.Won; Over = o.Over;
+            for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) G[r, c] = o.G[r, c] is { } x ? new Cell { C = x.C, S = x.S } : null;
+        }
+
+        /// <summary>An independent copy (balance tools try moves on it).</summary>
+        public Game Clone() => new(this);
 
         private int Next() { seed = unchecked(seed * 1664525u + 1013904223u); return (int)(seed >> 8); }
         private int Rnd(int n) => Next() % n;
@@ -232,7 +316,7 @@ public static class Match3
                         var cell = G[r, c]!;
                         if (cell.C >= 0) Collected[cell.C]++;
                         Score += 10 * cascade;
-                        if (Ice[r, c]) { Ice[r, c] = false; IceLeft--; }
+                        if (Ice[r, c] > 0) { Ice[r, c]--; IceLeft--; }
                         G[r, c] = null;
                     }
                 foreach (var x in creates) { G[x.R, x.C] = new Cell { C = x.Color, S = x.S }; Specials++; }
@@ -254,10 +338,10 @@ public static class Match3
         {
             Goal.Collect => Math.Min(L.Target, Collected[L.Color]),
             Goal.Score => Math.Min(L.Target, Score),
-            Goal.Ice => L.Ice.Length - IceLeft,
+            Goal.Ice => L.IceTotal - IceLeft,
             _ => Math.Min(L.Target, Specials),
         };
-        public int Target => L.Goal == Goal.Ice ? L.Ice.Length : L.Target;
+        public int Target => L.Goal == Goal.Ice ? L.IceTotal : L.Target;
 
         private void CheckEnd()
         {

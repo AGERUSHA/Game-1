@@ -1,6 +1,10 @@
 @model List<GameInfo>
 @inject GameCatalog Catalog
+@inject Game1.Data.AppDbContext Db
 @{
+    // Games by course (GameCourses): every card carries a "course-{id}" tag for each course it trains
+    var courses = await GameCourses.PublishedAsync(Db);
+    string CourseTags(string gameId) => string.Join(' ', courses.Where(c => GameCourses.Fits(gameId, c.Title)).Select(c => $"course-{c.Id}"));
     ViewData["Title"] = L.T("Игровая зона", "Ойын аймағы", "Game zone");
     ViewData["Nav"] = "games";
     var god = Catalog.GameOfDay();
@@ -106,6 +110,17 @@
     <h2 class="h-section">@L.T("Все игры", "Барлық ойындар", "All games") <span class="badge">@Model.Count</span></h2>
     <div class="input-group search" style="max-width:280px">@Html.Icon("search")<input class="input input-sm" type="search" placeholder="@L.T("Найти игру…", "Ойын іздеу…", "Find a game…")" data-search-target="#gameGrid" /></div>
 </div>
+@if (courses.Count > 0)
+{
+    <div class="flex items-center gap-2 wrap mb-3">
+        <label class="text-sm fw-600" for="gzCourse">@Html.Icon("book-open", "icon-sm") @L.T("Курс", "Курс", "Course")</label>
+        <select class="input input-sm" id="gzCourse" style="max-width:320px" data-select-filter="#gameGrid">
+            <option value="all">@L.T("Все курсы", "Барлық курстар", "All courses")</option>
+            @foreach (var c in courses) { <option value="course-@c.Id">@c.Title</option> }
+        </select>
+        <a class="btn btn-ghost btn-sm" href="/Arena#courses">@Html.Icon("layout-grid", "icon-sm") @L.T("Игры по курсам", "Курстар бойынша ойындар", "Games by course")</a>
+    </div>
+}
 <div class="chips mb-5" data-filter-target="#gameGrid">
     @foreach (var (key, name, icon) in cats)
     {
@@ -120,7 +135,7 @@
 <div class="gz-grid" id="gameGrid">
     @foreach (var g in Model)
     {
-        <article class="gz-card cat-@g.Category" data-tags="all @g.Category lvl@(g.Level.Id) @(g.Level.Id >= GameXp.HardLevel ? "challenge" : "")" data-game-id="@g.Id">
+        <article class="gz-card cat-@g.Category" data-tags="all @g.Category lvl@(g.Level.Id) @(g.Level.Id >= GameXp.HardLevel ? "challenge" : "") @CourseTags(g.Id)" data-game-id="@g.Id">
             <a class="gz-card-cover" href="/Games/Play/@g.Id" aria-label="@g.Title">
                 <partial name="_GameCover" model="g" />
                 @if (g.Id == god.Id) { <span class="gz-x2">×2 XP</span> }
