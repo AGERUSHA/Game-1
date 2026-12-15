@@ -96,6 +96,22 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
         return Json(s);
     }
 
+    /// <summary>Nobody came: a duel against the ghost of another student's best recorded match (XP yes, rating no).</summary>
+    [HttpPost("/Party/Quick/Ghost"), ValidateAntiForgeryToken, EnableRateLimiting("games")]
+    public async Task<IActionResult> QuickGhost(string? game, int courseId)
+    {
+        var courses = await MyCoursesAsync();
+        if (!Matchmaker.Games.Contains(game) || !courses.Any(c => c.Id == courseId)) return BadRequest(new { error = "pick" });
+        var lang = courseLang.For(courseId);
+        var questions = await rooms.QuestionsAsync(courseId, lang);
+        if (questions.Count < 3) return BadRequest(new { error = "questions" });
+        matchmaker.Cancel(MyId);
+        var profile = await Ghost.FindAsync(db, game!, courseId, MyId);
+        var room = rooms.Create(game!, MyId, courseId, courses.First(c => c.Id == courseId).Title, lang, questions, allowed: [MyId], autoStart: true);
+        lock (room.Gate) room.Players.Add(Ghost.Player(profile, lang));
+        return Json(new { code = room.Code, ghost = profile.SourceName });
+    }
+
     [HttpPost("/Party/Quick/Cancel"), ValidateAntiForgeryToken]
     public IActionResult QuickCancel() { matchmaker.Cancel(MyId); return Json(new { ok = true }); }
 

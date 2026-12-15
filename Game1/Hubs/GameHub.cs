@@ -119,7 +119,7 @@ public class GameHub(PartyRooms rooms, AppDbContext db, PresenceFeed presence) :
                 p.Connections.Remove(Context.ConnectionId);
                 // leaving the lobby frees the seat; during a game the seat is kept for a reconnect
                 if (room.Status == "lobby" && !p.Connected) room.Players.Remove(p);
-                if (room.HostId == Me && room.Status == "lobby" && room.Players.FirstOrDefault(x => x.Connected) is { } next) room.HostId = next.UserId;
+                if (room.HostId == Me && room.Status == "lobby" && room.Players.FirstOrDefault(x => x.Connected && x.Ghost == null) is { } next) room.HostId = next.UserId;
             }
             room.Changed();
         }

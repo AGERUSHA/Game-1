@@ -15,7 +15,9 @@ public class PartyPlayer
     public int Team { get; set; }
     public int Score { get; set; }
     public HashSet<string> Connections { get; } = [];
-    public bool Connected => Connections.Count > 0;
+    /// <summary>Set for the server-side "ghost" opponent of a quick duel (no account, negative UserId).</summary>
+    public GhostProfile? Ghost { get; init; }
+    public bool Connected => Connections.Count > 0 || Ghost != null;
     public bool ChatMuted { get; set; }
     public bool VoiceMuted { get; set; }
     public DateTime LastSeen { get; set; } = DateTime.UtcNow;
@@ -153,6 +155,10 @@ public abstract class PartyGame(PartyRoom room)
     /// <summary>A player's intent. Returns an error key for that player, or null when accepted.</summary>
     public abstract string? Intent(PartyPlayer p, string kind, JsonElement data);
     public abstract object View(PartyPlayer? viewer);
+
+    /// <summary>Lets a ghost player act (called by the ticker); returns true when the state changed.
+    /// Games without a ghost mode ignore it.</summary>
+    public virtual bool GhostTick(PartyPlayer ghost, DateTime now) => false;
 
     /// <summary>
     /// The chat channel a message goes to: "all", "team" (taboo), or a game's own closed channel. Null refuses the

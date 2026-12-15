@@ -95,6 +95,20 @@ public class CodeRunGame(PartyRoom room) : PartyGame(room)
         return null;
     }
 
+    private DateTime ghostNext;
+
+    /// <summary>The ghost answers its own stream at the recorded pace, right as often as the recorded player was.</summary>
+    public override bool GhostTick(PartyPlayer ghost, DateTime now)
+    {
+        if (Phase != "race" || !runners.TryGetValue(ghost.UserId, out var r) || r.FinishedAt != null || now < r.LockedUntil) return false;
+        if (ghostNext == default) ghostNext = now + Ghost.Delay(ghost.Ghost!);
+        if (now < ghostNext) return false;
+        ghostNext = now + Ghost.Delay(ghost.Ghost!);
+        var q = QOf(r);
+        var pick = Random.Shared.NextDouble() < ghost.Ghost!.Accuracy ? q.Correct : (q.Correct + 1 + Rnd(q.Options.Length - 1)) % q.Options.Length;
+        return Intent(ghost, "answer", JsonSerializer.SerializeToElement(new { index = pick })) == null;
+    }
+
     public override object View(PartyPlayer? v)
     {
         runners.TryGetValue(v?.UserId ?? 0, out var me);
@@ -244,6 +258,9 @@ public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
     private int[] duelists = [];
     private int turn;
     private readonly Dictionary<int, int> streak = [];
+    /// <summary>Cards that were face up at some point (what a ghost may remember).</summary>
+    private readonly HashSet<int> seen = [];
+    private DateTime ghostNext;
 
     private int Current => duelists[turn % duelists.Length];
 
@@ -290,6 +307,7 @@ public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
         if (p.UserId != Current) return "turn";
         if (!TryInt(data, "index", out var i) || i < 0 || i >= cards.Count || matched.Contains(i) || open.Contains(i)) return "bad";
         open.Add(i);
+        seen.Add(i);
         idleTurns = 0;
         if (open.Count < 2) { Room.Changed(); return null; }
 
@@ -315,6 +333,39 @@ public class MemoryDuelGame(PartyRoom room) : PartyGame(room)
         Host = Room.T("Мимо! Запоминайте карточки…", "Қате! Карточкаларды есте сақтаңыз…", "Miss! Remember those cards…");
         Go("peek", PeekSec);
         return null;
+    }
+
+    /// <summary>
+    /// The ghost's turn: with probability Accuracy it remembers a card it has seen — finishing a known pair or the
+    /// partner of the card it just turned; otherwise it turns a card it hasn't seen (or any closed card).
+    /// </summary>
+    public override bool GhostTick(PartyPlayer ghost, DateTime now)
+    {
+        if (Phase != "turn" || duelists.Length == 0 || Current != ghost.UserId) { ghostNext = default; return false; }
+        if (ghostNext == default) ghostNext = now + Ghost.Delay(ghost.Ghost!) / 2;
+        if (now < ghostNext) return false;
+        ghostNext = now + Ghost.Delay(ghost.Ghost!) / 2;
+        bool Recall() => Random.Shared.NextDouble() < ghost.Ghost!.Accuracy;
+        bool Closed(int i) => !matched.Contains(i) && !open.Contains(i);
+        int PartnerOf(int i) => cards.FindIndex(c => c.Pair == cards[i].Pair && c.IsAnswer != cards[i].IsAnswer);
+        int pick = -1;
+        if (open.Count == 1)
+        {
+            var partner = PartnerOf(open[0]);
+            if (seen.Contains(partner) && Closed(partner) && Recall()) pick = partner;
+        }
+        else if (Recall())
+        {
+            pick = seen.Where(Closed).FirstOrDefault(i => seen.Contains(PartnerOf(i)) && Closed(PartnerOf(i)), -1);
+        }
+        if (pick < 0)
+        {
+            var fresh = Enumerable.Range(0, cards.Count).Where(i => Closed(i) && !seen.Contains(i)).ToList();
+            if (fresh.Count == 0) fresh = Enumerable.Range(0, cards.Count).Where(Closed).ToList();
+            if (fresh.Count == 0) return false;
+            pick = fresh[Rnd(fresh.Count)];
+        }
+        return Intent(ghost, "flip", JsonSerializer.SerializeToElement(new { index = pick })) == null;
     }
 
     private void End()

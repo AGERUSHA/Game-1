@@ -73,7 +73,7 @@
     const list = [...S.players].sort((a, b) => b.score - a.score);
     $("#pPlayers").innerHTML = list.map(p => `
       <li class="pp ${p.connected ? "" : "is-off"} ${GAME === "dark" && S.game?.alive && S.status === "playing" && !p.isTeacher && !S.game.alive.includes(p.userId) ? "is-out" : ""} ${Voice.speaking.has(p.userId) ? "is-speaking" : ""}" data-uid="${p.userId}">
-        <span class="avatar avatar-sm av-${p.userId % 6 + 1}">${esc(initials(p.name))}</span>
+        <span class="avatar avatar-sm av-${(p.userId % 6 + 6) % 6 + 1}">${esc(initials(p.name))}</span>
         <span class="grow"><b>${esc(p.name)}</b>${p.userId === S.hostId ? ` <small class="subtle">· ${T.host}</small>` : ""}${(GAME === "taboo" || GAME === "battle") && S.status !== "lobby" ? ` <small class="badge">${p.team === 0 ? "A" : "Б"}</small>` : ""}${p.connected ? "" : ` <small class="subtle">· ${T.offline}</small>`}${p.voiceMuted ? ` <i data-lucide="mic-off" class="icon-sm"></i>` : ""}</span>
         <b class="tabular">${p.score}</b>
         ${p.userId !== ME && !WATCH ? `<details class="pp-menu"><summary aria-label="…"><i data-lucide="more-vertical" class="icon-sm"></i></summary><div class="menu-pop">
@@ -96,7 +96,7 @@
   function lobby() {
     const isHost = S.hostId === ME;
     return `<div class="pg-lobby"><div class="pg-code">${esc(CODE)}</div><p class="muted">${T.waiting}</p>
-      <div class="pg-avatars">${S.players.map(p => `<span class="avatar av-${p.userId % 6 + 1} ${p.connected ? "" : "is-off"}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join("")}</div>
+      <div class="pg-avatars">${S.players.map(p => `<span class="avatar av-${(p.userId % 6 + 6) % 6 + 1} ${p.connected ? "" : "is-off"}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join("")}</div>
       ${isHost ? `<button class="btn btn-primary btn-lg" type="button" data-start>${T.start}</button>` : `<p class="text-sm subtle">${T.onlyHost}</p>`}</div>`;
   }
 
@@ -343,7 +343,7 @@
   function memory() {
     const g = S.game; if (!g) return "";
     const [a, b] = g.duelists, mine = g.current === ME;
-    const side = id => { const p = S.players.find(x => x.userId === id); return p ? `<div class="md-side ${g.current === id && S.phase !== "final" ? "is-turn" : ""} ${id === ME ? "is-me" : ""}"><span class="avatar av-${id % 6 + 1}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b><b class="tabular">${p.score}</b></div>` : ""; };
+    const side = id => { const p = S.players.find(x => x.userId === id); return p ? `<div class="md-side ${g.current === id && S.phase !== "final" ? "is-turn" : ""} ${id === ME ? "is-me" : ""}"><span class="avatar av-${(id % 6 + 6) % 6 + 1}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b><b class="tabular">${p.score}</b></div>` : ""; };
     const status = WATCH || !g.duelists.includes(ME) ? `${T.duelWait} <b>${esc(nameOf(g.current))}</b>` : mine ? `<b>${T.duelTurn}</b>` : `${T.duelWait} <b>${esc(nameOf(g.current))}</b>`;
     return `<div class="md-top">${side(a)}<span class="md-left"><small>${T.pairsLeft}</small><b>${g.left}</b></span>${side(b)}</div>
       <p class="md-status ${mine ? "is-mine" : ""}">${status}</p>

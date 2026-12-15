@@ -57,7 +57,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
     {
         // only to the connections that joined this room: the same account may have another room open in another tab
         List<(List<string> Connections, object View)> views;
-        lock (room.Gate) views = room.Players.Where(p => p.Connected).Select(p => (p.Connections.ToList(), ViewFor(room, p))).ToList();
+        lock (room.Gate) views = room.Players.Where(p => p.Connections.Count > 0).Select(p => (p.Connections.ToList(), ViewFor(room, p))).ToList();
         foreach (var (connections, view) in views)
             await hub.Clients.Clients(connections).SendAsync("state", view);
         // spectators (teacher's projector, knocked-out players of a tournament) get the public view
@@ -74,7 +74,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
         phaseEnds = room.Game?.PhaseEnds,
         now = DateTime.UtcNow,
         host = room.Game?.Host,
-        players = room.Players.Select(p => new { p.UserId, p.Name, p.Team, p.Score, p.Connected, p.IsTeacher, p.ChatMuted, p.VoiceMuted }),
+        players = room.Players.Select(p => new { p.UserId, p.Name, p.Team, p.Score, p.Connected, p.IsTeacher, p.ChatMuted, p.VoiceMuted, ghost = p.Ghost != null }),
         chat = room.Chat.Where(c => room.Game?.CanSee(c, me) ?? (c.Channel == "all" || (me != null && c.Team == me.Team))).TakeLast(60)
             .Select(c => new { c.UserId, c.Name, c.Text, c.Phrase, c.Channel, at = c.At }),
         game = room.Game?.View(me),
@@ -93,7 +93,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
     public async Task SaveAsync(PartyRoom room)
     {
         PartyMatch match;
-        List<(int UserId, int Score, int Team, string Name)> players;
+        List<(int UserId, int Score, int Team, string Name)> players, everyone;
         List<(int UserId, string Topic, int? QuestionId, string Text)> mistakes;
         List<(string Topic, string Text)> fakes;
         int teamWinner = -1;
@@ -101,16 +101,18 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
         {
             if (room.Saved || room.Game == null) return;
             room.Saved = true;
-            players = room.Players.Where(p => !p.IsTeacher || room.GameId == "buzz").Select(p => (p.UserId, p.Score, p.Team, p.Name)).ToList();
-            mistakes = room.Game.Mistakes.ToList();
+            // a ghost opponent shows in the results but has no account: no rating, XP or mistakes for it
+            everyone = room.Players.Where(p => !p.IsTeacher || room.GameId == "buzz").Select(p => (p.UserId, p.Score, p.Team, p.Name)).ToList();
+            players = everyone.Where(p => p.UserId > 0).ToList();
+            mistakes = room.Game.Mistakes.Where(m => m.UserId > 0).ToList();
             fakes = room.Game.GoodFakes.Distinct().ToList();
             if (room.Game is TabooGame tg) teamWinner = tg.Winner;
-            var ranked = Rank(players.Select(p => (p.UserId, p.Score)).ToList());
+            var ranked = Rank(everyone.Select(p => (p.UserId, p.Score)).ToList());
             match = new PartyMatch
             {
                 GameId = room.GameId, Code = room.Code, CourseId = room.CourseId, HostId = room.HostId, Lang = room.Lang,
                 StartedAt = room.StartedAt, FinishedAt = DateTime.UtcNow, TournamentMatchId = room.TournamentMatchId,
-                Results = JsonSerializer.Serialize(players.Select(p => new { p.UserId, p.Name, p.Team, p.Score, rank = ranked[p.UserId] })),
+                Results = JsonSerializer.Serialize(everyone.Select(p => new { p.UserId, p.Name, p.Team, p.Score, rank = ranked[p.UserId] })),
                 Replay = JsonSerializer.Serialize(room.Replay),
             };
         }
@@ -133,7 +135,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
             var mode = room.GameId is "taboo" or "battle" ? "team" : "party";
             var ranks = mode == "team" && teamWinner >= 0
                 ? players.ToDictionary(p => p.UserId, p => p.Team == teamWinner ? 1 : 2)
-                : Rank(players.Select(p => (p.UserId, p.Score)).ToList());
+                : Rank(everyone.Select(p => (p.UserId, p.Score)).ToList());
             // a win needs a loser: when everyone shares first place (a draw) nobody gets the win
             var decisive = ranks.Values.Any(r => r > 1);
             bool Won(int id) => decisive && ranks[id] == 1;
@@ -219,7 +221,9 @@ public class PartyTicker(PartyRooms rooms, ILogger<PartyTicker> log) : Backgroun
                         }
                         else if (room.Status == "playing" && room.Game != null)
                         {
-                            changed = room.Game.Tick(DateTime.UtcNow);
+                            foreach (var ghost in room.Players.Where(p => p.Ghost != null).ToList())
+                                if (!room.Game.Finished) changed |= room.Game.GhostTick(ghost, DateTime.UtcNow);
+                            changed |= room.Game.Tick(DateTime.UtcNow);
                             if (room.Game.Finished) { room.Status = "finished"; finished = true; changed = true; }
                         }
                     }

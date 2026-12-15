@@ -118,18 +118,33 @@
       found = L.T("Соперник найден! Переходим в комнату…", "Қарсылас табылды! Бөлмеге өтеміз…", "Opponent found! Going to the room…"),
       timeout = L.T("Сейчас никого нет. Создайте комнату и позовите друзей — или попробуйте позже.", "Қазір ешкім жоқ. Бөлме құрып, достарыңызды шақырыңыз — не кейінірек көріңіз.", "Nobody is around. Create a room and invite friends, or try later."),
       solo = L.T("Сыграть соло, пока ждёте", "Күткенше жалғыз ойнау", "Play solo meanwhile"),
+      ghost = L.T("Дуэль с призраком", "Елеспен жекпе-жек", "Duel a ghost"),
+      ghostHint = L.T("Призрак повторяет темп и точность лучшей записанной партии другого студента. XP начисляется, рейтинг не меняется.", "Елес басқа студенттің ең жақсы жазылған ойынының қарқыны мен дәлдігін қайталайды. XP беріледі, рейтинг өзгермейді.", "The ghost copies the pace and accuracy of another student's best recorded match. You get XP; the rating doesn't change."),
       error = L.T("Не получилось начать поиск: в курсе мало вопросов?", "Іздеуді бастау мүмкін болмады: курста сұрақ аз ба?", "Couldn't start: too few questions in the course?"),
   }));
   const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
   const wait = box.querySelector("[data-quick-wait]"), text = box.querySelector("[data-quick-text]"), btns = box.querySelector("[data-quick-buttons]");
-  // Nobody found in 60 s → offer the solo game closest to the duel (memory → pairs, run → blitz)
+  // Nobody found in 60 s → offer a duel with a ghost, or the solo game closest to the duel (memory → pairs, run → blitz)
   const SOLO = { memory: "pairs", run: "blitz" };
   let timer = 0, game = "";
   const offerSolo = () => {
     const id = SOLO[game]; if (!id || box.querySelector("[data-quick-solo]")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "col gap-2 mt-2"; wrap.dataset.quickSolo = "";
+    const ghost = document.createElement("button");
+    ghost.type = "button"; ghost.className = "btn btn-primary"; ghost.textContent = "👻 " + T.ghost; ghost.title = T.ghostHint;
+    ghost.addEventListener("click", async () => {
+      ghost.disabled = true;
+      const courseId = document.querySelector('select[name="courseId"]')?.value;
+      const body = new URLSearchParams({ game, courseId, __RequestVerificationToken: token });
+      const r = await fetch("/Party/Quick/Ghost", { method: "POST", body }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (r?.code) location.href = "/Party/Room/" + r.code; else { ghost.disabled = false; text.textContent = T.error; }
+    });
+    const hint = document.createElement("small"); hint.className = "muted"; hint.textContent = T.ghostHint;
     const a = document.createElement("a");
-    a.className = "btn btn-primary mt-2"; a.href = "/Games/Play/" + id; a.textContent = T.solo; a.dataset.quickSolo = "";
-    wait.after(a);
+    a.className = "btn btn-outline"; a.href = "/Games/Play/" + id; a.textContent = T.solo;
+    wrap.append(ghost, hint, a);
+    wait.after(wrap);
   };
   const stop = msg => { clearInterval(timer); timer = 0; wait.hidden = !msg; btns.hidden = false; box.querySelector(".spinner").hidden = true; if (msg) text.textContent = msg; };
   const go = code => { stop(T.found); location.href = "/Party/Room/" + code; };
