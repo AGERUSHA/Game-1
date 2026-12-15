@@ -1,4 +1,5 @@
 @model Game1.Controllers.TournamentsController.IndexModel
+@inject WorldService World
 @{
     ViewData["Title"] = L.T("Турниры", "Турнирлер", "Tournaments");
     ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
@@ -17,34 +18,68 @@
 }
 @section Head {
     <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" />
 }
 
 <nav class="breadcrumbs">
     <a href="/Party">@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a> @Html.Icon("chevron-right") <span>@L.T("Турниры", "Турнирлер", "Tournaments")</span>
 </nav>
-<div class="page-head">
-    <div>
+@{
+    var weekly = await World.WeeklyTableAsync(Progression.WeekStart, 3);
+    var cup = await World.CupTableAsync(Progression.Today, 3);
+    var meId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var podium = (weekly, meId, "XP");
+    var weekEnds = Progression.WeekStart.AddDays(7).ToDateTime(TimeOnly.MinValue);
+}
+@* ---------- Arena with the cup (prompt §5.4.5) ---------- *@
+<section class="wd-hero tr-arena">
+    <div class="tr-text">
+        <span class="badge wd-badge">@Html.Icon("trophy", "icon-sm") @L.T("Арена", "Арена", "Arena")</span>
         <h1>@L.T("Турниры", "Турнирлер", "Tournaments")</h1>
-        <p>@L.T("Дуэли один на один по вопросам курса: сетка строится по рейтингу Glicko-2 и обновляется в реальном времени.", "Курс сұрақтары бойынша бір-бірмен жекпе-жек: тор Glicko-2 рейтингі бойынша құрылып, нақты уақытта жаңарады.", "One-on-one duels on course questions: the bracket is seeded by Glicko-2 rating and updates live.")</p>
+        <p>@L.T("Ежедневный кубок, чемпионат недели и турниры преподавателей по курсу. Сетку строит рейтинг Glicko-2, результаты считает сервер.", "Күнделікті кубок, апта чемпионаты және курс бойынша оқытушы турнирлері. Торды Glicko-2 рейтингі құрады, нәтижені сервер есептейді.", "A daily cup, the weekly championship and teachers' course tournaments. Brackets are seeded by Glicko-2, the server keeps the score.")</p>
+        <div class="wd-actions">
+            <a class="btn btn-jelly btn-gold btn-lg" href="/Games/Play/match3?cup=1">@Html.Icon("play") Daily Cup</a>
+            <a class="btn wd-ghost btn-lg" href="/Student/League">@Html.Icon("crown") @L.T("Лига недели", "Апта лигасы", "Weekly league")</a>
+        </div>
     </div>
-</div>
+    <div class="tr-stage">
+        <svg class="tr-cup" viewBox="0 0 160 170" aria-hidden="true">
+            <defs><linearGradient id="trGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE38A" /><stop offset=".5" stop-color="#F59E0B" /><stop offset="1" stop-color="#B45309" /></linearGradient></defs>
+            <path d="M40 18 H120 V60 C120 88 102 106 80 106 C58 106 40 88 40 60 Z" fill="url(#trGold)" />
+            <path d="M40 30 H20 C20 58 32 70 46 72 M120 30 H140 C140 58 128 70 114 72" stroke="#F59E0B" stroke-width="8" fill="none" stroke-linecap="round" />
+            <rect x="72" y="104" width="16" height="26" fill="#D97706" /><rect x="50" y="128" width="60" height="14" rx="4" fill="url(#trGold)" /><rect x="40" y="140" width="80" height="18" rx="5" fill="#7C2D12" />
+            <path d="M80 36 l6 13 14 2 -10 10 2 14 -12 -7 -12 7 2 -14 -10 -10 14 -2 Z" fill="#FFF7D6" opacity=".9" />
+            <path d="M52 26 C56 46 60 60 70 74" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45" fill="none" />
+        </svg>
+        <span class="tr-ray" aria-hidden="true"></span>
+        <div class="tr-podium">
+            <small class="tr-cap">Weekly Championship · @L.T("топ-3", "топ-3", "top 3")</small>
+            <partial name="_WorldPodium" model="podium" />
+        </div>
+    </div>
+</section>
 
-@* Daily events of the digital world (WorldService): a Match-3 cup for everybody and the weekly game-XP championship *@
-<div class="grid cols-2 gap-4 mb-6">
-    <a class="card flex items-center gap-3" href="/Arena#cup">
-        <span style="font-size:32px" aria-hidden="true">🏆</span>
+@* ---------- Regular tournaments ---------- *@
+<h2 class="ga-ribbon mt-6">@Html.Icon("calendar-clock") @L.T("Каждый день и каждую неделю", "Күн сайын және апта сайын", "Every day and every week")</h2>
+<div class="tr-events mt-3 mb-6">
+    <a class="tr-event tier-legendary" href="/Arena#cup">
+        <span class="tr-eico">🏆</span>
         <div class="grow"><b>Daily Cup · Puzzle Masters</b>
-            <div class="text-sm muted">@L.T("Один уровень Match-3 для всех, 3 попытки в день. Призы 100 / 60 / 40 Coins.", "Бәріне бір Match-3 деңгейі, күніне 3 әрекет. Жүлде 100 / 60 / 40 Coins.", "One Match-3 level for everyone, 3 tries a day. Prizes 100 / 60 / 40 Coins.")</div></div>
+            <p>@L.T("Один уровень Match-3 для всех, 3 попытки в день. Призы 100 / 60 / 40 Coins.", "Бәріне бір Match-3 деңгейі, күніне 3 әрекет. Жүлде 100 / 60 / 40 Coins.", "One Match-3 level for everyone, 3 tries a day. Prizes 100 / 60 / 40 Coins.")</p>
+            <div class="tr-meta"><span>@Html.Icon("clock", "icon-sm") @L.T("Итоги через", "Қорытынды", "Results in") <b class="tabular" data-until="@Progression.Today.AddDays(1).ToDateTime(TimeOnly.MinValue).ToUniversalTime().ToString("o")">--:--:--</b></span>
+                <span>@Html.Icon("users", "icon-sm") @cup.Count @L.T("в таблице", "кестеде", "on the board")</span></div></div>
         @Html.Icon("arrow-right")
     </a>
-    <a class="card flex items-center gap-3" href="/World">
-        <span style="font-size:32px" aria-hidden="true">🥇</span>
+    <a class="tr-event tier-epic" href="/World">
+        <span class="tr-eico">🥇</span>
         <div class="grow"><b>Weekly Championship</b>
-            <div class="text-sm muted">@L.T("Рейтинг по XP из игр за неделю. Топ-3 получают 300 / 200 / 100 Coins.", "Апталық ойын XP рейтингі. Топ-3 300 / 200 / 100 Coins алады.", "A ranking by game XP for the week. The top 3 get 300 / 200 / 100 Coins.")</div></div>
+            <p>@L.T("Рейтинг по XP из игр за неделю. Топ-3 получают 300 / 200 / 100 Coins.", "Апталық ойын XP рейтингі. Топ-3 300 / 200 / 100 Coins алады.", "A ranking by game XP for the week. The top 3 get 300 / 200 / 100 Coins.")</p>
+            <div class="tr-meta"><span>@Html.Icon("clock", "icon-sm") @L.T("Итоги через", "Қорытынды", "Results in") <b class="tabular" data-until="@weekEnds.ToUniversalTime().ToString("o")">--:--:--</b></span></div></div>
         @Html.Icon("arrow-right")
     </a>
 </div>
 
+<h2 class="ga-ribbon mb-3">@Html.Icon("swords") @L.T("Турниры по курсам", "Курстар бойынша турнирлер", "Course tournaments")</h2>
 <div class="grid @(staff ? "cols-main-side" : "") gap-6">
     <section class="card">
         @if (Model.Items.Count == 0)
@@ -107,3 +142,20 @@
         </aside>
     }
 </div>
+
+@section Scripts {
+<script>
+(function () {
+    // Countdowns to the end of the cup day / the championship week (local time, like the server's Progression.Today)
+    const outs = [...document.querySelectorAll("[data-until]")];
+    (function tick() {
+        const now = Date.now();
+        outs.forEach(o => {
+            const s = Math.max(0, Math.floor((new Date(o.dataset.until) - now) / 1000)), d = Math.floor(s / 86400);
+            o.textContent = (d > 0 ? d + "d " : "") + [s % 86400 / 3600, s % 3600 / 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":");
+        });
+        setTimeout(tick, 1000);
+    })();
+})();
+</script>
+}

@@ -1,0 +1,31 @@
+@model (List<Game1.Services.WorldService.Row> Rows, int MeId, string Unit)
+@*
+    Top-3 on a podium (prompt §5.4.5): gold in the middle and higher, silver left, bronze right.
+    Empty places stay as dashed steps, so the podium keeps its shape before anybody has played.
+*@
+@{
+    var byRank = Model.Rows.Take(3).ToList();
+    var order = new[] { 1, 0, 2 };   // silver · gold · bronze
+    var medals = new[] { ("gold", "🥇"), ("silver", "🥈"), ("bronze", "🥉") };
+    string Ini(string n) => string.Concat(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
+}
+<ol class="pd-podium" aria-label="@L.T("Топ-3", "Топ-3", "Top 3")">
+    @foreach (var i in order)
+    {
+        var (tone, medal) = medals[i];
+        var r = i < byRank.Count ? byRank[i] : null;
+        <li class="pd-place pd-@tone @(r == null ? "is-empty" : "") @(r?.UserId == Model.MeId ? "is-me" : "")" value="@(i + 1)">
+            @if (r != null)
+            {
+                <span class="pd-ava">@if (!string.IsNullOrEmpty(r.Avatar)) { <img src="@r.Avatar" alt="" /> } else { @Ini(r.Name) }<i aria-hidden="true">@medal</i></span>
+                <b class="truncate">@r.Name.Split(' ')[0]</b>
+                <small class="tabular">@UiHelpers.Num(r.Score) @Model.Unit</small>
+            }
+            else
+            {
+                <span class="pd-ava">?</span><b>—</b><small>&nbsp;</small>
+            }
+            <span class="pd-step">@(i + 1)</span>
+        </li>
+    }
+</ol>

@@ -17,6 +17,8 @@
         "cup" => "Daily Cup", "weekly" => "Weekly Championship", "shop" => L.T("Покупка", "Сатып алу", "Purchase"), "chest" => L.T("Сундук", "Сандық", "Chest"), "admin" => L.T("Корректировка", "Түзету", "Correction"), _ => k,
     };
 }
+@inject IEduDataService Data
+@inject WalletService Wallet
 @section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
 
 <section class="wd-hero">
@@ -32,9 +34,69 @@
     </div>
 </section>
 
+@{
+    var badges = Data.GetAchievements();
+    var rank = new Dictionary<string, int> { ["legendary"] = 0, ["epic"] = 1, ["rare"] = 2 };
+    var showcase = badges.OrderByDescending(a => a.Unlocked).ThenBy(a => rank.GetValueOrDefault(a.Rarity, 3)).ThenByDescending(a => (double)a.Progress / Math.Max(1, a.Target)).Take(6).ToList();
+    var chest = await Wallet.ChestStateAsync(int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
+    string Tier(string r) => r is "rare" or "epic" or "legendary" ? r : "common";
+    string ChestEmoji(string r) => r switch { "rare" => "🎁", "epic" => "💜", "legendary" => "👑", _ => "🧰" };
+}
+
+@* ---------- Achievement showcase (prompt §5.4.6): rarity frames, locked ones as silhouettes ---------- *@
+<section class="ga-sec">
+    <div class="flex items-center justify-between gap-3 wrap">
+        <h2 class="ga-ribbon">@Html.Icon("medal") @L.T("Витрина достижений", "Жетістіктер витринасы", "Achievement showcase")</h2>
+        <a class="btn btn-outline btn-sm" href="/Student/Achievements">@L.T("Все", "Барлығы", "All") @badges.Count(a => a.Unlocked)/@badges.Count @Html.Icon("arrow-right", "icon-sm")</a>
+    </div>
+    <ul class="rw-badges mt-3">
+        @foreach (var a in showcase)
+        {
+            <li class="rw-badge tier-@Tier(a.Rarity) @(a.Unlocked ? "" : "is-locked")" title="@a.Description">
+                <span class="rw-bico" aria-hidden="true">@a.Emoji</span>
+                <b>@a.Title</b>
+                @if (a.Unlocked) { <small>@(a.Date ?? "")</small> }
+                else { <span class="rw-prog" role="progressbar" aria-label="@a.Title" aria-valuemin="0" aria-valuemax="@a.Target" aria-valuenow="@a.Progress"><i style="width:@(Math.Min(100, a.Progress * 100 / Math.Max(1, a.Target)))%"></i></span><small>@a.Progress / @a.Target</small> }
+            </li>
+        }
+    </ul>
+</section>
+
+@* ---------- Chests: today's one and the real odds of each rarity ---------- *@
+<section class="ga-sec">
+    <h2 class="ga-ribbon">@Html.Icon("gift") @L.T("Сундуки", "Сандықтар", "Chests")</h2>
+    <div class="rw-chests mt-3">
+        @foreach (var c in WalletService.Chests)
+        {
+            var today = chest.State == "opened" && chest.Rarity == c.Rarity;   // the chest transaction keeps the rarity key as its title
+            <div class="rw-chest tier-@c.Rarity @(today ? "is-today" : "")">
+                <span class="rw-cico" aria-hidden="true">@ChestEmoji(c.Rarity)</span>
+                <b>@Wallet.RarityName(c.Rarity)</b>
+                <small>@(c.Min == c.Max ? $"{c.Min}" : $"{c.Min}–{c.Max}") Coins · @c.Weight%</small>
+                @if (today) { <span class="badge badge-success">@L.T("сегодня", "бүгін", "today") +@chest.Coins</span> }
+            </div>
+        }
+        <div class="rw-chest-cta">
+            @if (chest.State == "ready")
+            {
+                <form method="post" action="/World/Chest">@Html.AntiForgeryToken()<button class="btn btn-jelly btn-gold" type="submit">@Html.Icon("gift") @L.T("Открыть сундук дня", "Күн сандығын ашу", "Open today's chest")</button></form>
+            }
+            else if (chest.State == "play")
+            {
+                <p class="text-sm muted">@L.T("Сыграйте любую игру — и сундук дня откроется.", "Кез келген ойын ойнаңыз — күн сандығы ашылады.", "Play any game and today's chest unlocks.")</p>
+                <a class="btn btn-jelly" href="/Arena">@Html.Icon("gamepad-2", "icon-sm") @L.T("Сыграть", "Ойнау", "Play")</a>
+            }
+            else
+            {
+                <p class="text-sm muted">@L.T("Сундук дня уже открыт. Следующий — завтра.", "Күн сандығы ашылды. Келесісі — ертең.", "Today's chest is open. The next one is tomorrow.")</p>
+            }
+        </div>
+    </div>
+</section>
+
 <section class="ga-sec" id="shop">
     <div class="flex items-center justify-between gap-3 wrap">
-        <h2>@Html.Icon("store") @L.T("Магазин", "Дүкен", "Shop")</h2>
+        <h2 class="ga-ribbon">@Html.Icon("store") @L.T("Магазин", "Дүкен", "Shop")</h2>
         <span class="text-sm muted">@L.T("Как заработать: победы в играх (до 100 в день), миссии дня, Daily Cup и чемпионат недели.", "Қалай табуға болады: ойындағы жеңістер (күніне 100-ге дейін), күн миссиялары, Daily Cup және апта чемпионаты.", "How to earn: game wins (up to 100 a day), daily missions, the Daily Cup and the weekly championship.")</span>
     </div>
     @foreach (var (kind, title, text) in kinds)
