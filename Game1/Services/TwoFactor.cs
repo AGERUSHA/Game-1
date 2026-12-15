@@ -1,4 +1,6 @@
+using Game1.Data;
 using Game1.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace Game1.Services;
@@ -43,7 +45,26 @@ public class TwoFactor(IDataProtectionProvider provider)
 
     public static void End(HttpContext http) => http.Response.Cookies.Delete(Cookie);
 
-    /// <summary>Checks an authenticator code or a recovery code and records its use. True when it was right.</summary>
+    /// <summary>
+    /// Checks a code and stores its use at once with a conditional UPDATE: of two requests racing with the same
+    /// code only the one that still sees the old state wins, so a code can't be used twice.
+    /// </summary>
+    public async Task<bool> ConsumeAsync(AppDbContext db, User user, string? code)
+    {
+        var (oldStep, oldRecovery) = (user.TotpLastStep, user.TotpRecovery);
+        if (!Check(user, code)) return false;
+        var (newStep, newRecovery) = (user.TotpLastStep, user.TotpRecovery);
+        var rows = await db.Users.Where(u => u.Id == user.Id && u.TotpLastStep == oldStep && u.TotpRecovery == oldRecovery)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.TotpLastStep, newStep).SetProperty(u => u.TotpRecovery, newRecovery));
+        // never let a later SaveChanges write these two columns: the UPDATE above is the only writer
+        if (rows != 1) (user.TotpLastStep, user.TotpRecovery) = (oldStep, oldRecovery);
+        var entry = db.Entry(user);
+        entry.Property(u => u.TotpLastStep).IsModified = false;
+        entry.Property(u => u.TotpRecovery).IsModified = false;
+        return rows == 1;
+    }
+
+    /// <summary>Checks an authenticator code or a recovery code and records its use in memory. True when it was right.</summary>
     public bool Check(User user, string? code)
     {
         // recovery codes work even when the secret can't be decrypted (database moved to a machine with other keys)

@@ -222,7 +222,13 @@
             else
             {
                 <p class="text-sm muted mb-3">@L.T("Кроме пароля при входе будет нужен код из приложения на телефоне. Даже если пароль украдут, без телефона в аккаунт не войти.", "Құпиясөзден бөлек кіргенде телефондағы қолданбаның коды керек болады. Құпиясөз ұрланса да, телефонсыз аккаунтқа кіру мүмкін емес.", "Besides the password, signing in will need a code from an app on your phone. Even with a stolen password nobody gets in without the phone.")</p>
-                <form method="post" asp-action="TwoFactorSetup"><button class="btn btn-outline" type="submit">@Html.Icon("smartphone", "icon-sm") @L.T("Настроить", "Баптау", "Set up")</button></form>
+                <form method="post" asp-action="TwoFactorSetup" class="flex gap-2 items-end wrap">
+                    @if (hasPassword)
+                    {
+                        <input class="input" name="password" type="password" required autocomplete="current-password" placeholder="@L.T("Текущий пароль", "Ағымдағы құпиясөз", "Current password")" aria-label="@L.T("Текущий пароль", "Ағымдағы құпиясөз", "Current password")" style="width:220px" />
+                    }
+                    <button class="btn btn-outline" type="submit">@Html.Icon("smartphone", "icon-sm") @L.T("Настроить", "Баптау", "Set up")</button>
+                </form>
             }
             <hr />
             <div class="card-title mb-2">@L.T("Способы входа", "Кіру тәсілдері", "Sign-in methods")</div>

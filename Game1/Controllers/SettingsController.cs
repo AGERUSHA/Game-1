@@ -15,7 +15,7 @@ namespace Game1.Controllers;
 /// <summary>Account settings: profile, photo, password, delete account — saved to SQL Server.</summary>
 [Authorize]
 public class SettingsController(IEduDataService data, AppDbContext db, IPasswordHasher<User> hasher,
-    LangService L, IWebHostEnvironment env, AssignmentStore assignments, TwoFactor twoFactor, AuditLog audit) : Controller
+    LangService L, IWebHostEnvironment env, AssignmentStore assignments, TwoFactor twoFactor, AuditLog audit, EmailSender email) : Controller
 {
     private const long MaxAvatarBytes = 2 * 1024 * 1024;
 
@@ -70,12 +70,17 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
     // ------------------------------------------------------------------ two-factor sign-in
 
     /// <summary>Step 1: a new secret for the authenticator app (two-factor stays off until a code proves it works).</summary>
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> TwoFactorSetup()
+    /// Needs the current password, so a session left open on someone else's computer can't bind a stranger's phone.
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> TwoFactorSetup(string? password)
     {
         var user = await CurrentUserAsync();
         if (user == null) return NotFound();
         if (user.TotpEnabled) return Done("security", L.T("Двухфакторный вход уже включён.", "Екі факторлы кіру қосулы.", "Two-factor sign-in is already on."));
+        if (TooManyAttempts(user) is { } locked) return locked;
+        // accounts with only Google / Microsoft sign-in have no password to ask: that provider already checked them
+        if (!string.IsNullOrEmpty(user.PasswordHash) && hasher.VerifyHashedPassword(user, user.PasswordHash, password ?? "") == PasswordVerificationResult.Failed)
+            return await WrongAsync(user, "2fa-setup", L.T("Неверный пароль.", "Құпиясөз қате.", "Wrong password."));
         user.TotpSecret = twoFactor.Protect(Totp.NewSecret());
         user.TotpLastStep = 0;
         await db.SaveChangesAsync();
@@ -97,6 +102,7 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
         user.TotpEnabled = true; user.TotpLastStep = step; user.TotpRecovery = stored;
         await db.SaveChangesAsync();
         await audit.LogAsync("security", "2fa-on", null, user.Email, user.Id);
+        await NotifyAsync(user, true);
         TempData["RecoveryCodes"] = string.Join(' ', plain);
         return Done("security", L.T("Двухфакторный вход включён. Сохраните резервные коды.", "Екі факторлы кіру қосылды. Резервтік кодтарды сақтаңыз.", "Two-factor sign-in is on. Save your recovery codes."));
     }
@@ -107,11 +113,10 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
     {
         var user = await CurrentUserAsync();
         if (user == null) return NotFound();
-        if (!user.TotpEnabled || !twoFactor.Check(user, code))
-        {
-            await db.SaveChangesAsync();
-            return Done("security", L.T("Неверный код.", "Код қате.", "Wrong code."), error: true);
-        }
+        if (!user.TotpEnabled) return Done("security", L.T("Двухфакторный вход выключен.", "Екі факторлы кіру өшірулі.", "Two-factor sign-in is off."), error: true);
+        if (TooManyAttempts(user) is { } locked) return locked;
+        if (!await twoFactor.ConsumeAsync(db, user, code)) return await WrongAsync(user, "2fa-recovery-failed", L.T("Неверный код.", "Код қате.", "Wrong code."));
+        PasswordGuard.Reset(user);
         var (plain, stored) = Totp.NewRecoveryCodes();
         user.TotpRecovery = stored;
         await db.SaveChangesAsync();
@@ -132,15 +137,38 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
             await db.SaveChangesAsync();
             return Done("security", L.T("Настройка отменена.", "Баптау тоқтатылды.", "Setup cancelled."));
         }
-        if (!twoFactor.Check(user, code))
-        {
-            await db.SaveChangesAsync();
-            return Done("security", L.T("Неверный код.", "Код қате.", "Wrong code."), error: true);
-        }
+        if (TooManyAttempts(user) is { } locked) return locked;
+        if (!await twoFactor.ConsumeAsync(db, user, code)) return await WrongAsync(user, "2fa-off-failed", L.T("Неверный код.", "Код қате.", "Wrong code."));
+        PasswordGuard.Reset(user);
         user.TotpEnabled = false; user.TotpSecret = null; user.TotpRecovery = null; user.TotpLastStep = 0;
         await db.SaveChangesAsync();
         await audit.LogAsync("security", "2fa-off", null, user.Email, user.Id, alert: true);
+        await NotifyAsync(user, false);
         return Done("security", L.T("Двухфакторный вход выключен.", "Екі факторлы кіру өшірілді.", "Two-factor sign-in is off."));
+    }
+
+    /// <summary>Same lockout as sign-in: after several wrong codes / passwords the account waits.</summary>
+    private IActionResult? TooManyAttempts(User user) => PasswordGuard.IsLocked(user)
+        ? Done("security", L.T($"Слишком много неверных попыток. Подождите {PasswordGuard.MinutesLeft(user)} мин.", $"Қате әрекеттер тым көп. {PasswordGuard.MinutesLeft(user)} мин. күтіңіз.", $"Too many wrong attempts. Wait {PasswordGuard.MinutesLeft(user)} min."), error: true)
+        : null;
+
+    private async Task<IActionResult> WrongAsync(User user, string action, string message)
+    {
+        var locked = PasswordGuard.Failed(user);
+        await db.SaveChangesAsync();
+        await audit.LogAsync("security", action, null, user.Email, user.Id, alert: locked);
+        return Done("security", message, error: true);
+    }
+
+    /// <summary>An email about the change, so the owner learns of it even if someone else made it (best effort).</summary>
+    private async Task NotifyAsync(User user, bool on)
+    {
+        if (!email.IsConfigured) return;
+        var subject = on ? L.T("Включён двухфакторный вход", "Екі факторлы кіру қосылды", "Two-factor sign-in turned on")
+                         : L.T("Выключен двухфакторный вход", "Екі факторлы кіру өшірілді", "Two-factor sign-in turned off");
+        var body = L.T("Если это были не вы, смените пароль и напишите администратору.", "Егер бұл сіз болмасаңыз, құпиясөзді ауыстырып, әкімшіге жазыңыз.", "If this wasn't you, change your password and contact an administrator.");
+        try { await email.SendAsync(user.Email, subject + " · EDU AI", $"<p>{System.Net.WebUtility.HtmlEncode(subject)} ({DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC).</p><p>{System.Net.WebUtility.HtmlEncode(body)}</p>"); }
+        catch (Exception) { /* mail is a courtesy here; the change itself is already saved and audited */ }
     }
 
     [HttpPost, ValidateAntiForgeryToken]

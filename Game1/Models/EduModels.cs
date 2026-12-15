@@ -77,7 +77,7 @@ public record XpEvent(string Title, string Source, int Amount, string Date, stri
 public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive, int IdleDays = -1);
 
 
-public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true);
+public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true, bool TwoFactor = false);
 
 public record Notification(string Icon, string Title, string Time, bool Unread, string Kind, int Id = 0);
 

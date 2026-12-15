@@ -100,7 +100,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             if (locked) await audit.LogAsync("security", "lockout", PasswordGuard.MinutesLeft(user).ToString(), user.Email, user.Id, alert: true);
             return LoginFailed(model);
         }
-        PasswordGuard.Reset(user);
+        if (!user.TotpEnabled) PasswordGuard.Reset(user);   // with two-factor on only a right code clears failed attempts
 
         if (user.Status == "blocked")
         {
@@ -345,7 +345,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
 
         user.PasswordHash = hasher.HashPassword(user, newPassword!);   // also invalidates this link
         user.EmailConfirmed = true;   // the link / code came by email, so the address is proven
-        PasswordGuard.Reset(user);
+        if (!user.TotpEnabled) PasswordGuard.Reset(user);   // with two-factor on only a right code clears failed attempts
         await db.SaveChangesAsync();
         await db.EmailCodes.Where(c => c.UserId == user.Id && c.Purpose == EmailCode.Reset).ExecuteDeleteAsync();
         await audit.LogAsync("auth", "password_reset", null, user.Email, user.Id);
@@ -580,7 +580,7 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             ViewData["Error"] = L.T($"Слишком много неверных попыток. Подождите {PasswordGuard.MinutesLeft(user)} мин.", $"Қате әрекеттер тым көп. {PasswordGuard.MinutesLeft(user)} мин. күтіңіз.", $"Too many wrong attempts. Wait {PasswordGuard.MinutesLeft(user)} min.");
             return View("TwoFactor");
         }
-        if (!twoFactor.Check(user, code))
+        if (!await twoFactor.ConsumeAsync(db, user, code))
         {
             var locked = PasswordGuard.Failed(user);
             await db.SaveChangesAsync();

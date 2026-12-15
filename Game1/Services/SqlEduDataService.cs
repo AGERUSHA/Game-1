@@ -989,7 +989,7 @@ public class SqlEduDataService(LangService l, AppDbContext db, AccessService acc
                 $"{u.FirstName} {u.LastName}".Trim(), u.Email, u.Role, u.Status,
                 u.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy"),
                 u.LastLoginAt is { } t ? t.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : T("Не входил", "Кірмеген", "Never"),
-                u.Id, u.EmailConfirmed))
+                u.Id, u.EmailConfirmed, u.TotpEnabled))
             .ToList();
 
     /// <summary>Admin dashboard: students and teachers registered by the end of each of the last 6 months.</summary>

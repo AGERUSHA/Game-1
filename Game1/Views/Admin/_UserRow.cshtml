@@ -60,6 +60,12 @@
                             <button class="icon-btn" type="submit" title="@L.T("Подтвердить email вручную", "Email-ді қолмен растау", "Confirm email manually")">@Html.Icon("mail-check")</button>
                         </form>
                     }
+                    @if (Model.TwoFactor)
+                    {
+                        <form method="post" asp-action="ResetTwoFactor" asp-route-id="@Model.Id" data-confirm="@L.T("Сбросить двухфакторный вход? Сделайте это, только убедившись, что просит сам владелец.", "Екі факторлы кіруді тастау керек пе? Мұны тек иесінің өзі сұрағанына көз жеткізгенде жасаңыз.", "Reset two-factor sign-in? Only do this once you're sure the owner is asking.")" onsubmit="return confirm(this.dataset.confirm)">
+                            <button class="icon-btn" type="submit" title="@L.T("Сбросить 2FA", "2FA тастау", "Reset 2FA")">@Html.Icon("shield-off")</button>
+                        </form>
+                    }
                     <form method="post" asp-action="ToggleBlock" asp-route-id="@Model.Id">
                         <button class="icon-btn" type="submit" title="@(Model.Status == "blocked" ? L.T("Разблокировать", "Бұғаттан шығару", "Unblock") : L.T("Заблокировать", "Бұғаттау", "Block"))">@Html.Icon(Model.Status == "blocked" ? "unlock" : "ban")</button>
                     </form>

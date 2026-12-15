@@ -142,6 +142,20 @@ public class AdminController(IEduDataService data, AppDbContext db, IPasswordHas
         return Flash(L.T($"Email {user.Email} подтверждён — пользователь может войти.", $"{user.Email} расталды — пайдаланушы кіре алады.", $"{user.Email} confirmed — the user can sign in now."));
     }
 
+    /// <summary>Lost phone and recovery codes: after checking who the person is, the admin turns two-factor off;
+    /// the user signs in with the password and may set it up again. Other sessions are signed out.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetTwoFactor(int id)
+    {
+        var user = await db.Users.FindAsync(id);
+        if (user == null) return NotFound();
+        user.TotpEnabled = false; user.TotpSecret = null; user.TotpRecovery = null; user.TotpLastStep = 0;
+        user.SessionVersion++;
+        await db.SaveChangesAsync();
+        await audit.LogAsync("security", "2fa-reset-by-admin", null, user.Email, MyId, alert: true);
+        return Flash(L.T($"Двухфакторный вход для {user.Email} сброшен.", $"{user.Email} үшін екі факторлы кіру тасталды.", $"Two-factor sign-in for {user.Email} was reset."));
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteUser(int id)
     {
