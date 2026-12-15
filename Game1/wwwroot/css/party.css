@@ -358,5 +358,14 @@
 .lb-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
 .lb-card .btn-outline { color: #fff; border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); }
 .lb-card .btn-outline:hover { background: rgba(255, 255, 255, .14); color: #fff; }
-@media (max-width: 640px) { .lb-actions .btn { min-height: 44px; } .lb-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .party-stage:has(.lb-card) { padding: 0; background: transparent; border: 0; box-shadow: none; }   /* the lobby card is the panel itself */
+  .lb-card { padding: 14px 12px; border-radius: 20px; }
+  .lb-title { font-size: 15px; white-space: nowrap; padding-right: 18px; }
+  .lb-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lb-seat { padding: 8px 2px; }
+  .lb-ring .avatar { width: 44px; height: 44px; font-size: 15px; }
+  .lb-actions { width: 100%; }
+  .lb-actions .btn { min-height: 44px; flex: 1 1 140px; justify-content: center; }
+}
 @media (prefers-reduced-motion: reduce) { .lb-seat.is-speaking .lb-ring { animation: none; } }

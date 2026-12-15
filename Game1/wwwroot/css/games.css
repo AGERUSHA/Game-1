@@ -868,3 +868,8 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
   .r-chest.is-waiting, .r-chest.is-open .r-chest-glow { animation: none; }
   .r-chest-lid, .game-app .btn-primary { transition: none; }
 }
+@media (max-width: 640px) {
+  .game-result .btn { min-height: 44px; flex: 1 1 100%; justify-content: center; }
+  .gz-card .btn-jelly, .gz-card-foot .btn { min-height: 44px; padding-inline: 16px; }
+  .game-result .r-chest { transform: scale(.9); margin-top: 0; }
+}
