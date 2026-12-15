@@ -813,3 +813,14 @@ button.g-line:hover { background: rgba(167, 139, 250, .12); border-left-color: #
   .m3-node-n { font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) { .m3-node.next, .m3-card, .m3-card-wrap { animation: none !important; } }
+
+/* rarity frames by difficulty (prompt §5.1): common · rare · epic · legendary with a running shine */
+.gz-card.tier-rare { border: 2px solid #3B82F6; }
+.gz-card.tier-epic { border: 2px solid #A855F7; box-shadow: 0 0 18px -8px rgba(168, 85, 247, .7); }
+.gz-card.tier-legendary { border: 2px solid transparent; box-shadow: 0 0 22px -8px rgba(255, 196, 0, .75);
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #FFE38A, #F59E0B 40%, #FFD45C 60%, #B45309) border-box; }
+.gz-card.tier-rare:hover { border-color: #3B82F6; } .gz-card.tier-epic:hover { border-color: #A855F7; } .gz-card.tier-legendary:hover { border-color: transparent; }
+.gz-card.tier-legendary .gz-card-cover::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .5) 50%, transparent 65%); background-size: 250% 100%; animation: gz-shine 3.2s ease-in-out infinite; }
+@keyframes gz-shine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .gz-card.tier-legendary .gz-card-cover::after { animation: none; } }

@@ -1,0 +1,39 @@
+@model Game1.Controllers.WorldController.ArenaCard
+@{
+    var tiers = new[] { ("common", L.T("Обычная", "Қарапайым", "Common")), ("rare", L.T("Редкая", "Сирек", "Rare")), ("epic", L.T("Эпическая", "Эпикалық", "Epic")), ("legendary", L.T("Легендарная", "Аңызды", "Legendary")) };
+    var (tier, tierName) = tiers[Math.Clamp(Model.Tier, 0, 3)];
+    (string Icon, string Name) ModeOf(string m) => m switch
+    {
+        "duel" => ("swords", L.T("Дуэль", "Жекпе-жек", "Duel")),
+        "team" => ("shield", "3×3"),
+        "friends" => ("users", L.T("С друзьями", "Достармен", "Friends")),
+        "voice" => ("mic", L.T("Голос", "Дауыс", "Voice")),
+        _ => ("user-round", L.T("Соло", "Жеке", "Solo")),
+    };
+}
+<article class="ga-card tier-@tier cat-@Model.Cat">
+    <a class="ga-cover" href="@Model.Href" tabindex="-1" aria-hidden="true">
+        <span class="ga-cover-ico">@Html.Icon(Model.Icon)</span>
+        <span class="ga-tier">@tierName</span>
+        @if (Model.Stars > 0) { <span class="ga-stars">@(new string('★', Model.Stars))<span class="ga-stars-off">@(new string('★', Math.Max(0, 3 - Model.Stars)))</span></span> }
+    </a>
+    <div class="ga-body">
+        <h3><a href="@Model.Href">@Model.Title</a></h3>
+        <p>@Model.Text</p>
+        <ul class="ga-modes" aria-label="@L.T("Режимы", "Режимдер", "Modes")">
+            @foreach (var m in Model.Modes)
+            {
+                var (icon, name) = ModeOf(m);
+                <li title="@name">@Html.Icon(icon, "icon-sm")<span>@name</span></li>
+            }
+        </ul>
+        <div class="ga-meta"><span>@Html.Icon("users", "icon-sm") @Model.Players</span><span>@Html.Icon("clock", "icon-sm") @Model.Minutes @L.T("мин", "мин", "min")</span>@if (Model.Skill != null) { <span>@Model.Skill</span> }</div>
+        <div class="ga-foot">
+            <div class="ga-numbers">
+                @if (Model.XpUpTo is int xp) { <span class="ga-xp">@Html.Icon("zap", "icon-sm") @L.T("до", "дейін", "up to") <b>@xp</b> XP</span> }
+                @if (Model.Best is int best) { <span class="ga-best" title="@L.T("Рекорд", "Рекорд", "Best")">@Html.Icon("trophy", "icon-sm") <b>@UiHelpers.Num(best)</b></span> }
+            </div>
+            <a class="btn btn-jelly btn-sm" href="@Model.Href">@Html.Icon(Model.Room ? "door-open" : "play", "icon-sm") @(Model.Room ? L.T("В комнату", "Бөлмеге", "To a room") : L.T("Играть", "Ойнау", "Play"))</a>
+        </div>
+    </div>
+</article>

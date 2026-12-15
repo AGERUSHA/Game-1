@@ -79,6 +79,12 @@ public class WorldController(AppDbContext db, WorldService world, WalletService 
     public record ArenaModel(List<GameInfo> Solo, List<PartyGameInfo> Friends, List<PartyGameInfo> Teams, List<GameInfo> Code,
         Dictionary<string, GameStat> Stats, List<WorldService.Row> Cup, int CupTriesUsed, List<GameCourses.Course> Courses, List<GameInfo> All);
 
+    /// <summary>One game card of the arena: cover in the category colour, rarity frame by difficulty, mode icons.</summary>
+    /// <param name="Tier">0 common · 1 rare · 2 epic · 3 legendary (from the game's difficulty)</param>
+    /// <param name="Modes">any of solo, duel, team, friends, voice</param>
+    public record ArenaCard(string Href, string Icon, string Title, string Text, string Cat, int Tier, string[] Modes,
+        string Players, string Minutes, string? Skill, int? XpUpTo, int? Best, int Stars, bool Room);
+
     [HttpGet("/Arena")]
     public async Task<IActionResult> Arena()
     {

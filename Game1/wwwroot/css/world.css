@@ -77,14 +77,10 @@
 /* ---------- Game Arena ---------- */
 .ar-cats { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 6px; }
 .ga-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.ga-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--sh-xs); }
-.ga-card .ga-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
-.ga-card h3 { font-size: 16px; margin: 0; }
-.ga-card p { font-size: 13px; color: var(--text-2); flex: 1; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ga-meta { display: flex; gap: 6px; flex-wrap: wrap; }
-.ga-meta span { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .ga-sec { margin-top: 28px; }
 .ga-sec h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; margin-bottom: 4px; }
+.ga-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+.ga-meta span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .ga-cup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 860px) { .ga-cup { grid-template-columns: 1fr; } }
 
@@ -201,3 +197,84 @@ html.reduce-motion .wd-ava .wd-pet, html.reduce-motion .frame-aurora, html.reduc
 .fr-ava i { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #9CA3AF; border: 2px solid var(--surface, #fff); }
 .fr-ava i.on { background: #22C55E; }
 @media (max-width: 430px) { .fr-row .grow { flex-basis: calc(100% - 50px); } }
+
+/* ================= Game Arena: fantasy cards (prompt §5.1, §5.3.3, §5.4.3) ================= */
+/* category colours, the same as games.css (the arena doesn't load that file) */
+.cat-code { --ga: #7C3AED; --ga2: #A78BFA; --gsoft: rgba(124, 58, 237, .10); --gink: var(--primary-ink); }
+.cat-data { --ga: #0E9FB0; --ga2: #22D3EE; --gsoft: rgba(14, 159, 176, .12); --gink: #0B7F8C; }
+.cat-web  { --ga: #DB2777; --ga2: #F472B6; --gsoft: rgba(219, 39, 119, .10); --gink: #BE185D; }
+.cat-algo { --ga: #4F46E5; --ga2: #818CF8; --gsoft: rgba(79, 70, 229, .10); --gink: #4338CA; }
+.cat-sec  { --ga: #16A34A; --ga2: #4ADE80; --gsoft: rgba(22, 163, 74, .12); --gink: #15803D; }
+.cat-quiz { --ga: #D97706; --ga2: #FBBF24; --gsoft: rgba(245, 158, 11, .14); --gink: #B45309; }
+[data-theme="dark"] .cat-code { --gink: #C4B5FD; } [data-theme="dark"] .cat-data { --gink: #67E8F9; }
+[data-theme="dark"] .cat-web { --gink: #F9A8D4; } [data-theme="dark"] .cat-algo { --gink: #A5B4FC; }
+[data-theme="dark"] .cat-sec { --gink: #86EFAC; } [data-theme="dark"] .cat-quiz { --gink: #FCD34D; }
+.cat-party { --ga: #DB2777; --ga2: #22D3EE; --gink: #BE185D; }
+.cat-team  { --ga: #FF9F1C; --ga2: #FFD45C; --gink: #9A4A00; }
+[data-theme="dark"] .cat-party { --gink: #F9A8D4; } [data-theme="dark"] .cat-team { --gink: #FFD45C; }
+.ga-card { --tier: #94A3B8; --tier-glow: rgba(148, 163, 184, .0);
+  position: relative; display: flex; flex-direction: column; border-radius: 22px; background: var(--surface);
+  border: 2px solid color-mix(in srgb, var(--tier) 55%, transparent); box-shadow: var(--sh-xs), 0 0 0 0 var(--tier-glow);
+  transition: transform .18s ease, box-shadow .18s ease; }
+.ga-card:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 14px 30px -14px rgba(40, 20, 110, .45), 0 0 22px -4px var(--tier-glow); }
+.ga-card.tier-rare { --tier: #3B82F6; --tier-glow: rgba(59, 130, 246, .45); }
+.ga-card.tier-epic { --tier: #A855F7; --tier-glow: rgba(168, 85, 247, .5); }
+.ga-card.tier-legendary { --tier: #F5B400; --tier-glow: rgba(255, 196, 0, .55);
+  border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #FFE38A, #F59E0B 40%, #FFD45C 60%, #B45309) border-box; }
+/* cover: category gradient + big icon + light dot pattern, until real art exists */
+.ga-cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 7; border-radius: 20px 20px 0 0; overflow: hidden; color: #fff;
+  background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .22) 1px, transparent 1.6px) 0 0 / 14px 14px, linear-gradient(135deg, var(--ga, #7C3AED), var(--ga2, #A78BFA)); }
+.ga-cover::after { content: ""; position: absolute; inset: auto -20% -60% -20%; height: 90%; background: radial-gradient(closest-side, rgba(255, 255, 255, .28), transparent); }
+.ga-cover-ico { position: relative; z-index: 1; width: 62px; height: 62px; display: grid; place-items: center; border-radius: 18px;
+  background: rgba(255, 255, 255, .2); border: 1px solid rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 18px -8px rgba(0, 0, 0, .45); }
+.ga-cover-ico svg { width: 32px; height: 32px; }
+.ga-card:hover .ga-cover-ico { animation: ga-pop .5s ease; }
+@keyframes ga-pop { 40% { transform: translateY(-4px) scale(1.08); } }
+.tier-legendary .ga-cover::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .55) 50%, transparent 65%); background-size: 250% 100%; animation: ga-shine 3.2s ease-in-out infinite; }
+@keyframes ga-shine { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+.ga-tier { position: absolute; z-index: 3; top: 10px; left: 10px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  color: #fff; background: color-mix(in srgb, var(--tier) 80%, #000 20%); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.tier-common .ga-tier { background: rgba(30, 27, 75, .55); }
+.tier-legendary .ga-tier { color: #4A2600; background: linear-gradient(#FFE38A, #F59E0B); }
+.ga-stars { position: absolute; z-index: 3; top: 9px; right: 10px; font-size: 14px; letter-spacing: 1px; color: #FFD45C; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.ga-stars-off { color: rgba(255, 255, 255, .35); }
+.ga-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; flex: 1; }
+.ga-body h3 { font-family: var(--font-display); font-weight: 800; font-size: 16px; margin: 0; }
+.ga-body h3 a { color: inherit; }
+.ga-body p { font-size: 13px; color: var(--text-2); margin: 0 0 auto; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ga-modes { display: flex; gap: 4px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.ga-modes li { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 8px;
+  color: var(--gink, var(--primary-ink)); background: color-mix(in srgb, var(--ga, #7C3AED) 12%, transparent); }
+.ga-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.ga-numbers { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ga-numbers span { display: inline-flex; align-items: center; gap: 4px; }
+.ga-xp b { color: var(--gink, var(--primary-ink)); }
+
+/* ribbon headings: a purple → pink plaque with the icon on the left */
+.ga-ribbon { display: inline-flex !important; padding: 7px 18px 7px 12px; border-radius: 12px 4px 4px 12px; color: #fff; font-family: var(--font-display); font-weight: 800;
+  background: linear-gradient(90deg, #6D28D9, #DB2777); box-shadow: 0 3px 0 #4C1D95, 0 10px 20px -12px rgba(109, 40, 217, .8);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%); padding-right: 28px; }
+.ga-ribbon svg { width: 18px; height: 18px; }
+
+/* evening island: glass cards on the dark theme */
+[data-theme="dark"] .ga-card:not(.tier-legendary) { background: rgba(30, 16, 80, .55); backdrop-filter: blur(16px); }
+[data-theme="dark"] .ga-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), var(--sh-xs); }
+[data-theme="dark"] .ga-card.tier-legendary { background: linear-gradient(rgba(36, 20, 90, .9), rgba(36, 20, 90, .9)) padding-box, linear-gradient(135deg, #FFE38A, #F59E0B 40%, #FFD45C 60%, #B45309) border-box; }
+.ga-hero { background: radial-gradient(120% 140% at 100% 0, rgba(244, 114, 182, .35), transparent 55%), radial-gradient(90% 120% at 0 100%, rgba(34, 211, 238, .22), transparent 60%), linear-gradient(135deg, #140B3A, #2B1470 55%, #4C1D95); }
+
+/* phones: each section is a horizontal carousel, buttons at least 44 px tall (prompt §5.1) */
+@media (max-width: 640px) {
+  .ga-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain; padding: 4px 2px 12px; margin-inline: -2px; scrollbar-width: none; }
+  .ga-grid::-webkit-scrollbar { display: none; }
+  .ga-grid > .ga-card { scroll-snap-align: start; }
+  .ga-card:hover { transform: none; }
+  .ga-card .btn-jelly { min-height: 44px; padding-inline: 16px; }
+  .ga-ribbon { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ga-card { transition: none; }
+  .ga-card:hover { transform: none; }
+  .ga-card:hover .ga-cover-ico, .tier-legendary .ga-cover::before { animation: none; }
+}

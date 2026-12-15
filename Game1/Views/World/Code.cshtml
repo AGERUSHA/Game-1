@@ -12,10 +12,16 @@
     };
     var core = Model.Games.Where(g => concept.ContainsKey(g.Id)).ToList();
     var rest = Model.Games.Where(g => !concept.ContainsKey(g.Id)).ToList();
+    Game1.Controllers.WorldController.ArenaCard Card(GameInfo g)
+    {
+        var st = Model.Stats.GetValueOrDefault(g.Id);
+        return new($"/Games/Play/{g.Id}", g.Icon, concept.GetValueOrDefault(g.Id) ?? g.Title, g.Tagline, g.Category, Math.Clamp(g.Level.Id - 1, 0, 3),
+            ["solo"], "1", $"~{g.Minutes}", $"{g.Level.Icon} {g.Skill}", g.XpUpTo, st?.BestScore, st?.BestStars ?? 0, false);
+    }
 }
 @section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
 
-<section class="wd-hero">
+<section class="wd-hero ga-hero">
     <span class="badge wd-badge">@Html.Icon("code-2", "icon-sm") Programming Zone</span>
     <h1>@L.T("Программирование через мини-игры", "Мини-ойындар арқылы бағдарламалау", "Programming through mini-games")</h1>
     <p>@L.T("Короткие задания: сделайте действие, посмотрите результат и прочитайте объяснение. Ответы проверяет сервер, код пользователя на сервере не запускается.", "Қысқа тапсырмалар: әрекет жасап, нәтижені көріп, түсіндірмені оқыңыз. Жауаптарды сервер тексереді, пайдаланушы коды серверде іске қосылмайды.", "Short tasks: do something, see the result and read why it works. The server checks the answers; user code never runs on the server.")</p>
@@ -26,25 +32,14 @@
 </section>
 
 <section class="ga-sec">
-    <h2>@Html.Icon("cpu") @L.T("Мини-игры зоны", "Аймақтың мини-ойындары", "Zone mini-games")</h2>
+    <h2 class="ga-ribbon">@Html.Icon("cpu") @L.T("Мини-игры зоны", "Аймақтың мини-ойындары", "Zone mini-games")</h2>
     <div class="ga-grid mt-3">
-        @foreach (var g in core)
-        {
-            var st = Model.Stats.GetValueOrDefault(g.Id);
-            <article class="ga-card">
-                <span class="ga-ico">@Html.Icon(g.Icon)</span>
-                <h3>@concept[g.Id]</h3>
-                <p>@g.Tagline</p>
-                <div class="ga-meta"><span>@g.Level.Icon @g.Skill</span><span>⏱ ~@g.Minutes @L.T("мин", "мин", "min")</span>
-                    @if (st != null) { <span>🏅 @st.Wins / @st.Plays</span> <span class="c-warning">@(new string('★', st.BestStars))</span> }</div>
-                <a class="btn btn-primary btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @(st == null ? L.T("Начать", "Бастау", "Start") : L.T("Продолжить", "Жалғастыру", "Continue"))</a>
-            </article>
-        }
+        @foreach (var g in core) { <partial name="_ArenaCard" model="Card(g)" /> }
     </div>
 </section>
 
 <section class="ga-sec">
-    <h2>@Html.Icon("map") @L.T("Темы и уровни", "Тақырыптар мен деңгейлер", "Topics and levels")</h2>
+    <h2 class="ga-ribbon">@Html.Icon("map") @L.T("Темы и уровни", "Тақырыптар мен деңгейлер", "Topics and levels")</h2>
     <div class="grid cols-3 mt-3">
         @foreach (var (icon, title, text, ids) in tracks)
         {
@@ -66,18 +61,9 @@
 @if (rest.Count > 0)
 {
     <section class="ga-sec">
-        <h2>@Html.Icon("layers") @L.T("Ещё задачи по коду", "Кодқа арналған тағы есептер", "More coding challenges")</h2>
+        <h2 class="ga-ribbon">@Html.Icon("layers") @L.T("Ещё задачи по коду", "Кодқа арналған тағы есептер", "More coding challenges")</h2>
         <div class="ga-grid mt-3">
-            @foreach (var g in rest)
-            {
-                <article class="ga-card">
-                    <span class="ga-ico">@Html.Icon(g.Icon)</span>
-                    <h3>@g.Title</h3>
-                    <p>@g.Tagline</p>
-                    <div class="ga-meta"><span>@g.Level.Icon @g.Skill</span><span>⏱ ~@g.Minutes @L.T("мин", "мин", "min")</span></div>
-                    <a class="btn btn-outline btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</a>
-                </article>
-            }
+            @foreach (var g in rest) { <partial name="_ArenaCard" model="Card(g)" /> }
         </div>
     </section>
 }

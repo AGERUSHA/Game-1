@@ -47,7 +47,7 @@
         <h1>@L.T("Игровая зона", "Ойын аймағы", "Game zone")</h1>
         <p>@L.T("Короткие игры по программированию, SQL и алгоритмам. Каждый раунд — новые задания, а XP идут в уровень и лигу.", "Бағдарламалау, SQL және алгоритмдер бойынша қысқа ойындар. Әр раунд — жаңа тапсырмалар.", "Short games on programming, SQL and algorithms. Every round brings new tasks, and XP counts toward your level and league.")</p>
         <div class="flex gap-2 wrap mt-5">
-            <a class="btn btn-white btn-lg" href="/Games/Play/@god.Id">@Html.Icon("play") @L.T("Играть в игру дня", "Күн ойынын ойнау", "Play the game of the day")</a>
+            <a class="btn btn-jelly btn-gold btn-lg" href="/Games/Play/@god.Id">@Html.Icon("play") @L.T("Играть в игру дня", "Күн ойынын ойнау", "Play the game of the day")</a>
             <button class="btn gz-ghost btn-lg" type="button" data-random-game>@Html.Icon("shuffle") @L.T("Случайная", "Кездейсоқ", "Random")</button>
         </div>
     </div>
@@ -135,7 +135,7 @@
 <div class="gz-grid" id="gameGrid">
     @foreach (var g in Model)
     {
-        <article class="gz-card cat-@g.Category" data-tags="all @g.Category lvl@(g.Level.Id) @(g.Level.Id >= GameXp.HardLevel ? "challenge" : "") @CourseTags(g.Id)" data-game-id="@g.Id">
+        <article class="gz-card cat-@g.Category tier-@(new[] { "common", "rare", "epic", "legendary" }[Math.Clamp(g.Level.Id - 1, 0, 3)])" data-tags="all @g.Category lvl@(g.Level.Id) @(g.Level.Id >= GameXp.HardLevel ? "challenge" : "") @CourseTags(g.Id)" data-game-id="@g.Id">
             <a class="gz-card-cover" href="/Games/Play/@g.Id" aria-label="@g.Title">
                 <partial name="_GameCover" model="g" />
                 @if (g.Id == god.Id) { <span class="gz-x2">×2 XP</span> }
@@ -156,7 +156,7 @@
                         <small class="subtle">🏆 @L.T("Рекорд", "Рекорд", "Best"): <b>@UiHelpers.Num(st.BestScore)</b> · @st.Plays @L.T("игр", "ойын", "plays")</small>
                     }
                     else { <small class="subtle">@L.T("Ещё не играли", "Әлі ойналмаған", "Not played yet")</small> }
-                    <a class="btn btn-primary btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</a>
+                    <a class="btn btn-jelly btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</a>
                 </div>
             </div>
         </article>
