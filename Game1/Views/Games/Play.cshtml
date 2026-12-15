@@ -94,6 +94,7 @@
 <div class="modal-backdrop" id="gameResult">
     <div class="modal game-result">
         <div class="r-over" data-r-over hidden>@Html.Icon("skull") <b>@L.T("Игра окончена", "Ойын бітті", "Game over")</b></div>
+        <div class="r-chest" data-r-chest aria-hidden="true"><span class="r-chest-glow"></span><span class="r-chest-lid"></span><span class="r-chest-box"><i></i></span></div>
         <div class="r-stars" data-r-stars></div>
         <h2 data-r-title></h2>
         <p class="muted" data-r-text></p>
@@ -117,7 +118,7 @@
                 <a class="btn btn-outline" href="/Student/CourseDetails/@courseId">@Html.Icon("book-open") @L.T("Повторить тему", "Тақырыпты қайталау", "Review the topic")</a>
             }
             <a class="btn btn-outline" data-r-round hidden>@Html.Icon("list-checks") @L.T("Полный разбор", "Толық талдау", "Full review")</a>
-            <button class="btn btn-primary" type="button" data-game-again>@Html.Icon("rotate-ccw") @L.T("Ещё раз", "Тағы бір рет", "Play again")</button>
+            <button class="btn btn-jelly btn-gold" type="button" data-game-again>@Html.Icon("rotate-ccw") @L.T("Ещё раз", "Тағы бір рет", "Play again")</button>
         </div>
     </div>
 </div>

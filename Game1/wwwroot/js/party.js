@@ -93,11 +93,25 @@
   const head = (extra = "") => S.game?.round ? `<div class="pg-head"><span class="badge">${T.round} ${S.game.round} ${T.of} ${S.game.rounds}</span>${extra}</div>` : "";
   const question = q => q ? `<div class="pg-topic">${esc(q.topic)}</div><h2 class="pg-q">${esc(q.text)}</h2>` : "";
 
+  /** Lobby card (prompt §5.4.4): seats with a voice ring, n / max, "Ready", voice and start buttons. */
   function lobby() {
-    const isHost = S.hostId === ME;
-    return `<div class="pg-lobby"><div class="pg-code">${esc(CODE)}</div><p class="muted">${T.waiting}</p>
-      <div class="pg-avatars">${S.players.map(p => `<span class="avatar av-${(p.userId % 6 + 6) % 6 + 1} ${p.connected ? "" : "is-off"}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join("")}</div>
-      ${isHost ? `<button class="btn btn-primary btn-lg" type="button" data-start>${T.start}</button>` : `<p class="text-sm subtle">${T.onlyHost}</p>`}</div>`;
+    const isHost = S.hostId === ME, me = S.players.find(p => p.userId === ME);
+    const seated = S.players;
+    const max = S.max || seated.length, free = max <= 10 ? Math.max(0, max - seated.length) : 0;
+    const allReady = seated.length > 1 && seated.every(p => p.ready || p.userId === S.hostId);
+    const seat = p => `<li class="lb-seat ${p.connected ? "" : "is-off"} ${p.ready || p.userId === S.hostId ? "is-ready" : ""} ${Voice.speaking.has(p.userId) ? "is-speaking" : ""}" data-speak="${p.userId}">
+        <span class="lb-ring"><span class="avatar av-${(p.userId % 6 + 6) % 6 + 1}">${esc(initials(p.name))}</span>${p.voiceMuted ? `<i data-lucide="mic-off" class="lb-mute"></i>` : ""}</span>
+        <b class="truncate">${esc(p.name)}</b>
+        <small>${p.userId === S.hostId ? `👑 ${T.host}` : p.ready ? `✓ ${T.ready}` : T.notReady}</small></li>`;
+    return `<div class="pg-lobby lb-card">
+      <div class="lb-head"><span class="lb-title">${T.roomNo} <b>#${esc(CODE)}</b></span><span class="lb-count"><i data-lucide="users" class="icon-sm"></i> ${seated.length}/${max}</span></div>
+      <ul class="lb-seats" style="--cols:${max <= 4 ? max : max <= 6 ? 3 : max <= 8 ? 4 : 5}">${seated.map(seat).join("")}${`<li class="lb-seat is-free"><span class="lb-ring"><span class="avatar">+</span></span><b>${T.seatFree}</b><small>&nbsp;</small></li>`.repeat(free)}</ul>
+      <p class="muted text-sm">${allReady ? T.allReady : T.waiting}</p>
+      <div class="lb-actions">
+        ${WATCH ? "" : `<button class="btn btn-outline" type="button" data-lobby-voice ${S.voiceOff ? "hidden" : ""}><i data-lucide="mic" class="icon-sm"></i> ${T.voice}</button>`}
+        ${WATCH || isHost || !me ? "" : `<button class="btn ${me.ready ? "btn-outline" : "btn-jelly"}" type="button" data-ready="${me.ready ? 0 : 1}"><i data-lucide="${me.ready ? "x" : "check"}" class="icon-sm"></i> ${me.ready ? T.notReady : T.imReady}</button>`}
+        ${isHost ? `<button class="btn btn-jelly btn-gold btn-lg" type="button" data-start><i data-lucide="play" class="icon-sm"></i> ${T.start}</button>` : `<p class="text-sm subtle">${T.onlyHost}</p>`}
+      </div></div>`;
   }
 
   function final() {
@@ -400,6 +414,8 @@
   stage.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b || b.disabled) return;
     if (b.dataset.start !== undefined) { const r = await conn.invoke("Start"); if (!r.ok) err(r.error); }
+    else if (b.dataset.ready !== undefined) { b.disabled = true; await conn.invoke("Ready", b.dataset.ready === "1"); }
+    else if (b.dataset.lobbyVoice !== undefined) $("#pVoiceBtn").click();
     else if (b.dataset.vote !== undefined) act("vote", { index: +b.dataset.vote });
     else if (b.dataset.buzz !== undefined) { if (!reduce) b.classList.add("is-press"); act("buzz"); }
     else if (b.dataset.answer !== undefined) act("answer", { index: +b.dataset.answer });
@@ -453,7 +469,7 @@
       send(0, "state", { talking: open || talking });
       mark(ME, open || talking);
     }
-    function mark(uid, v) { if (v) speaking.add(uid); else speaking.delete(uid); document.querySelector(`.pp[data-uid="${uid}"]`)?.classList.toggle("is-speaking", v); }
+    function mark(uid, v) { if (v) speaking.add(uid); else speaking.delete(uid); document.querySelectorAll(`.pp[data-uid="${uid}"], .lb-seat[data-speak="${uid}"]`).forEach(x => x.classList.toggle("is-speaking", v)); }
 
     async function start() {
       if (!consented() && !confirm(T.consent)) return;

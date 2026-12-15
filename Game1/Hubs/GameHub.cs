@@ -252,6 +252,21 @@ public class GameHub(PartyRooms rooms, AppDbContext db, PresenceFeed presence) :
         return new { ok = true };
     }
 
+    /// <summary>"Ready" in the lobby (prompt §5.4.4), so the host sees when to start.</summary>
+    public async Task<object> Ready(bool on)
+    {
+        if (Seat() is not { } s) return new { ok = false };
+        var (room, p) = s;
+        lock (room.Gate)
+        {
+            if (room.Status != "lobby") return new { ok = false };
+            p.Ready = on;
+            room.Changed();
+        }
+        await rooms.PushAsync(room);
+        return new { ok = true };
+    }
+
     /// <summary>Report a player (goes to the moderation queue of Admin → Moderation).</summary>
     public async Task<object> Report(int target, string kind, string? text)
     {

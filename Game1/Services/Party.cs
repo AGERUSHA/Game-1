@@ -20,6 +20,8 @@ public class PartyPlayer
     public bool Connected => Connections.Count > 0 || Ghost != null;
     public bool ChatMuted { get; set; }
     public bool VoiceMuted { get; set; }
+    /// <summary>"Ready" mark in the lobby: only a hint for the host, the start isn't blocked by it. Ghosts are always ready.</summary>
+    public bool Ready { get; set; }
     public DateTime LastSeen { get; set; } = DateTime.UtcNow;
     /// <summary>Messages in the current 5-second window (rate limit of the hub).</summary>
     public int Burst { get; set; }

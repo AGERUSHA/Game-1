@@ -101,6 +101,7 @@
   const sfx = {
     ok: () => tone([660, 880]), bad: () => tone([220, 150], .16, "triangle"), combo: () => tone([660, 880, 1175], .08),
     win: () => tone([523, 659, 784, 1047], .15), lose: () => tone([392, 330, 262], .18, "triangle"), click: () => tone([900], .03, "square", .02),
+    coin: () => tone([1319, 1760], .05, "sine", .04),
   };
   function renderSound() {
     $$("[data-game-sound]").forEach(b => {
@@ -325,6 +326,7 @@
       m.querySelector("[data-r-stats]").innerHTML = (o.stats || []).map(s => `<div><small>${esc(s.label)}</small><b>${esc(s.value)}</b></div>`).join("");
       m.querySelector("[data-r-lines]").innerHTML = `<li class="r-saving"><span>${esc(T.saving || "…")}</span><b>…</b></li>`;
       m.querySelector("[data-r-xp]").textContent = "…";
+      const chest = m.querySelector("[data-r-chest]"); if (chest) chest.className = "r-chest " + (o.win === false || o.over ? "is-lost" : "is-waiting");
       m.querySelector("[data-r-cap]").hidden = true;
       const hist = m.querySelector("[data-r-round]"); if (hist) hist.hidden = true;
       renderReview(m, o, steps);
@@ -371,7 +373,8 @@
       if (res.coins > 0) {   // Coins of the digital world (WalletService), granted by the server for a fair win
         m.querySelector("[data-r-lines]").insertAdjacentHTML("beforeend", `<li class="r-coins"><span>🪙 Coins</span><b>+${Number(res.coins) | 0}</b></li>`);
       }
-      if (o.win !== false && res.total > 0) setTimeout(() => window.eduCelebrate?.({ xp: res.total }), 250);
+      if (o.win !== false && res.total > 0) { openChest(m, res.total, Number(res.coins) | 0); setTimeout(() => window.eduCelebrate?.({ xp: res.total }), 250); }
+      else { const c = m.querySelector("[data-r-chest]"); if (c) c.className = "r-chest is-lost"; }
       return res;
     }).catch(() => {
       if (m) {
@@ -382,6 +385,39 @@
     });
     beginRound();   // the next level / round is timed from now
     return done;
+  }
+
+  /**
+   * Reward chest (prompt §5.4.7): it opens, coins fly from it into the XP total and the number counts up.
+   * Only decoration — the numbers already came from the server. Skipped with "reduce motion".
+   */
+  function openChest(m, xp, coins) {
+    const chest = m.querySelector("[data-r-chest]"), total = m.querySelector("[data-r-xp]");
+    if (!chest || !total) return;
+    chest.className = "r-chest is-open";
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = chest.getBoundingClientRect(), to = total.getBoundingClientRect();
+    const n = Math.min(12, 3 + Math.ceil((xp + coins) / 25));
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement("span");
+      c.className = "r-fly"; c.textContent = "🪙";
+      c.style.left = from.left + from.width / 2 - 11 + "px"; c.style.top = from.top + from.height / 3 + "px";
+      document.body.appendChild(c);
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top - from.top - from.height / 3;
+      const spread = (Math.random() - .5) * 140;
+      c.animate([
+        { transform: "translate(0,0) scale(.4)", opacity: 0 },
+        { transform: `translate(${spread}px,-70px) scale(1.1)`, opacity: 1, offset: .35 },
+        { transform: `translate(${dx}px,${dy}px) scale(.6)`, opacity: .9 },
+      ], { duration: 900, delay: 250 + i * 70, easing: "cubic-bezier(.3,.7,.4,1)", fill: "both" })
+        .finished.then(() => { c.remove(); total.classList.remove("bump"); void total.offsetWidth; total.classList.add("bump"); sfx.coin(); });
+    }
+    const t0 = performance.now() + 250, dur = 250 + n * 70 + 700;
+    (function count(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      total.textContent = "+" + Math.round(xp * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(count);
+    })(performance.now());
   }
 
   /** Review: per-step cards (right answer, the student's answer, why) or the game's own html lines. */

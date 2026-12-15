@@ -327,3 +327,36 @@
 .wa-q { flex: 1 1 220px; font-weight: 600; }
 .wa-tally { display: flex; gap: 8px; font-size: 13px; } .wa-tally b { font-weight: 700; }
 .wa-reply { display: flex; gap: 6px; width: 100%; } .wa-reply .btn { flex: 1; }
+
+/* ================= Lobby card (prompt §5.4.4): seats with a voice ring, n / max, ready, voice and start ================= */
+.lb-card { width: 100%; max-width: 640px; margin: 0 auto; padding: 18px; border-radius: 24px; gap: 16px;
+  background: radial-gradient(120% 120% at 100% 0, rgba(244, 114, 182, .18), transparent 55%), linear-gradient(160deg, #2B1470, #140B3A); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 40px -20px rgba(20, 11, 58, .8); }
+.lb-card .muted, .lb-card .subtle { color: #c7d2fe; }
+.lb-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; }
+.lb-title { font-family: var(--font-display); font-weight: 800; font-size: 18px; padding: 6px 22px 6px 12px; border-radius: 10px 4px 4px 10px;
+  background: linear-gradient(90deg, #7C3AED, #DB2777); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
+.lb-title b { font-family: var(--font-mono); letter-spacing: .12em; }
+.lb-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); }
+.lb-seats { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 12px; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+.lb-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 4px; border-radius: 16px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); transition: border-color .2s, background .2s; }
+.lb-seat b { font-size: 13px; max-width: 100%; }
+.lb-seat small { font-size: 11.5px; font-weight: 700; color: #a5b4fc; }
+.lb-seat.is-ready { border-color: rgba(74, 222, 128, .55); background: rgba(74, 222, 128, .08); }
+.lb-seat.is-ready small { color: #86EFAC; }
+.lb-seat.is-off { opacity: .5; }
+.lb-seat.is-free { border-style: dashed; background: transparent; }
+.lb-seat.is-free .avatar { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .5); font-size: 20px; }
+.lb-seat.is-free b { color: rgba(255, 255, 255, .5); font-weight: 600; }
+.lb-ring { position: relative; padding: 3px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.lb-ring .avatar { width: 52px; height: 52px; font-size: 18px; border: 2px solid #1B0F4A; }
+.lb-seat.is-speaking .lb-ring { background: conic-gradient(#22D3EE, #4ADE80, #22D3EE); animation: lb-talk .9s ease-in-out infinite; }
+@keyframes lb-talk { 50% { box-shadow: 0 0 0 5px rgba(34, 211, 238, .25); } }
+.lb-mute { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: #E11D48; color: #fff; }
+.lb-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.lb-card .btn-outline { color: #fff; border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); }
+.lb-card .btn-outline:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+@media (max-width: 640px) { .lb-actions .btn { min-height: 44px; } .lb-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .lb-seat.is-speaking .lb-ring { animation: none; } }

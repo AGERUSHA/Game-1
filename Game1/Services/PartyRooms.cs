@@ -74,7 +74,8 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
         phaseEnds = room.Game?.PhaseEnds,
         now = DateTime.UtcNow,
         host = room.Game?.Host,
-        players = room.Players.Select(p => new { p.UserId, p.Name, p.Team, p.Score, p.Connected, p.IsTeacher, p.ChatMuted, p.VoiceMuted, ghost = p.Ghost != null }),
+        players = room.Players.Select(p => new { p.UserId, p.Name, p.Team, p.Score, p.Connected, p.IsTeacher, p.ChatMuted, p.VoiceMuted, ready = p.Ready || p.Ghost != null, ghost = p.Ghost != null }),
+        max = PartyCatalog.Find(room.GameId)?.MaxPlayers,
         chat = room.Chat.Where(c => room.Game?.CanSee(c, me) ?? (c.Channel == "all" || (me != null && c.Team == me.Team))).TakeLast(60)
             .Select(c => new { c.UserId, c.Name, c.Text, c.Phrase, c.Channel, at = c.At }),
         game = room.Game?.View(me),
