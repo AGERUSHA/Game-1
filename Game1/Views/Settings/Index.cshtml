@@ -169,6 +169,62 @@
                 <div><button class="btn btn-primary" type="submit">@Html.Icon("lock", "icon-sm") @(hasPassword ? L.T("Обновить пароль", "Құпиясөзді жаңарту", "Update password") : L.T("Создать пароль", "Құпиясөз жасау", "Create password"))</button></div>
             </form>
             <hr />
+            @{
+                var totpOn = ViewData["TotpOn"] as bool? ?? false;
+                var totpKey = ViewData["TotpKey"] as string;
+                var totpUri = ViewData["TotpUri"] as string;
+                var recovery = (TempData["RecoveryCodes"] as string)?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            }
+            <div class="card-title mb-2">@Html.Icon("smartphone", "icon-sm") @L.T("Двухфакторный вход", "Екі факторлы кіру", "Two-factor sign-in")</div>
+            @if (recovery is { Length: > 0 })
+            {
+                <div class="callout callout-warning totp-recovery mb-3" role="alert">
+                    <b>@L.T("Резервные коды — сохраните их сейчас, больше они не покажутся:", "Резервтік кодтар — оларды қазір сақтаңыз, қайта көрсетілмейді:", "Recovery codes — save them now, they won't be shown again:")</b>
+                    <ul class="totp-codes">@foreach (var c in recovery) { <li><code>@c</code></li> }</ul>
+                    <small>@L.T("Каждый код открывает вход один раз, если телефона нет под рукой.", "Әр код телефон жанында болмаса бір рет кіруге мүмкіндік береді.", "Each code lets you in once when your phone isn't at hand.")</small>
+                </div>
+            }
+            @if (totpOn)
+            {
+                <p class="text-sm muted mb-3"><span class="badge badge-success">@L.T("Включён", "Қосулы", "On")</span> @L.T("При входе нужен код из приложения-аутентификатора.", "Кіргенде аутентификатор қолданбасының коды керек.", "Signing in needs a code from your authenticator app.") @L.T("Резервных кодов осталось:", "Қалған резервтік кодтар:", "Recovery codes left:") <b>@ViewData["TotpLeft"]</b></p>
+                <div class="flex gap-3 wrap">
+                    <form method="post" asp-action="TwoFactorRecovery" class="flex gap-2 items-end wrap">
+                        <input class="input" name="code" inputmode="numeric" maxlength="11" required autocomplete="one-time-code" placeholder="@L.T("Код", "Код", "Code")" aria-label="@L.T("Код из приложения", "Қолданбадағы код", "Code from the app")" style="width:130px" />
+                        <button class="btn btn-outline" type="submit">@Html.Icon("refresh-cw", "icon-sm") @L.T("Новые резервные коды", "Жаңа резервтік кодтар", "New recovery codes")</button>
+                    </form>
+                    <form method="post" asp-action="TwoFactorDisable" class="flex gap-2 items-end wrap">
+                        <input class="input" name="code" inputmode="numeric" maxlength="11" required autocomplete="one-time-code" placeholder="@L.T("Код", "Код", "Code")" aria-label="@L.T("Код из приложения", "Қолданбадағы код", "Code from the app")" style="width:130px" />
+                        <button class="btn btn-ghost" type="submit">@Html.Icon("shield-off", "icon-sm") @L.T("Выключить", "Өшіру", "Turn off")</button>
+                    </form>
+                </div>
+            }
+            else if (totpKey != null && totpUri != null)
+            {
+                <div class="totp-setup">
+                    <div id="totp-qr" class="totp-qr" role="img" aria-label="@L.T("QR-код для приложения-аутентификатора", "Аутентификатор қолданбасына арналған QR-код", "QR code for the authenticator app")"></div>
+                    <div class="col gap-3">
+                        <p class="text-sm">@L.T("1. Отсканируйте QR-код в Google Authenticator, Microsoft Authenticator или другом приложении. Или введите ключ вручную:", "1. QR-кодты Google Authenticator, Microsoft Authenticator немесе басқа қолданбада сканерлеңіз. Не кілтті қолмен енгізіңіз:", "1. Scan the QR code with Google Authenticator, Microsoft Authenticator or another app. Or type the key in by hand:")</p>
+                        <code class="totp-key">@string.Join(" ", totpKey.Chunk(4).Select(c => new string(c)))</code>
+                        <form method="post" asp-action="TwoFactorEnable" class="flex gap-2 items-end wrap">
+                            <div class="field"><label class="label" for="totp-code">@L.T("2. Код из приложения", "2. Қолданбадағы код", "2. Code from the app")</label>
+                                <input class="input" id="totp-code" name="code" inputmode="numeric" maxlength="7" required autocomplete="one-time-code" placeholder="123456" style="width:140px" /></div>
+                            <button class="btn btn-primary" type="submit">@Html.Icon("shield-check", "icon-sm") @L.T("Включить", "Қосу", "Turn on")</button>
+                        </form>
+                        <form method="post" asp-action="TwoFactorDisable"><button class="btn btn-ghost btn-sm" type="submit">@L.T("Отменить", "Болдырмау", "Cancel")</button></form>
+                    </div>
+                </div>
+                <script src="~/lib/qrcode/qrcode.js"></script>
+                <script>
+                  (() => { const q = qrcode(0, "M"); q.addData(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(totpUri))); q.make();
+                    document.getElementById("totp-qr").innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); })();
+                </script>
+            }
+            else
+            {
+                <p class="text-sm muted mb-3">@L.T("Кроме пароля при входе будет нужен код из приложения на телефоне. Даже если пароль украдут, без телефона в аккаунт не войти.", "Құпиясөзден бөлек кіргенде телефондағы қолданбаның коды керек болады. Құпиясөз ұрланса да, телефонсыз аккаунтқа кіру мүмкін емес.", "Besides the password, signing in will need a code from an app on your phone. Even with a stolen password nobody gets in without the phone.")</p>
+                <form method="post" asp-action="TwoFactorSetup"><button class="btn btn-outline" type="submit">@Html.Icon("smartphone", "icon-sm") @L.T("Настроить", "Баптау", "Set up")</button></form>
+            }
+            <hr />
             <div class="card-title mb-2">@L.T("Способы входа", "Кіру тәсілдері", "Sign-in methods")</div>
             <div class="list">
                 <div class="list-item"><span class="ibox ibox-sm">@Html.Icon("mail")</span><div class="grow"><div class="list-title">Email + @L.T("пароль", "құпиясөз", "password")</div><div class="list-meta">@Model.Email</div></div><span class="badge @(hasPassword ? "badge-success" : "")">@(hasPassword ? L.T("Включён", "Қосулы", "On") : L.T("Нет пароля", "Құпиясөз жоқ", "No password"))</span></div>

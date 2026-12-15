@@ -15,7 +15,7 @@ namespace Game1.Controllers;
 /// <summary>Account settings: profile, photo, password, delete account — saved to SQL Server.</summary>
 [Authorize]
 public class SettingsController(IEduDataService data, AppDbContext db, IPasswordHasher<User> hasher,
-    LangService L, IWebHostEnvironment env, AssignmentStore assignments) : Controller
+    LangService L, IWebHostEnvironment env, AssignmentStore assignments, TwoFactor twoFactor, AuditLog audit) : Controller
 {
     private const long MaxAvatarBytes = 2 * 1024 * 1024;
 
@@ -24,6 +24,17 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
         var user = await CurrentUserAsync();
         ViewData["HasPassword"] = !string.IsNullOrEmpty(user?.PasswordHash);
         ViewData["NotifyOff"] = user?.NotifyOff ?? "";
+        if (user != null)
+        {
+            ViewData["TotpOn"] = user.TotpEnabled;
+            ViewData["TotpLeft"] = Totp.RecoveryLeft(user.TotpRecovery);
+            // setup started but not confirmed yet: show the QR code and the key
+            if (!user.TotpEnabled && twoFactor.SecretOf(user) is { } secret)
+            {
+                ViewData["TotpKey"] = secret;
+                ViewData["TotpUri"] = Totp.Uri(secret, user.Email);
+            }
+        }
         ViewData["Providers"] = user == null ? new List<string>()
             : await db.ExternalLogins.Where(l => l.UserId == user.Id).Select(l => l.Provider).ToListAsync();
         return View(data.GetStudent());
@@ -54,6 +65,82 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
         user.Prefs = json;
         await db.SaveChangesAsync();
         return Json(new { ok = true });
+    }
+
+    // ------------------------------------------------------------------ two-factor sign-in
+
+    /// <summary>Step 1: a new secret for the authenticator app (two-factor stays off until a code proves it works).</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> TwoFactorSetup()
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        if (user.TotpEnabled) return Done("security", L.T("Двухфакторный вход уже включён.", "Екі факторлы кіру қосулы.", "Two-factor sign-in is already on."));
+        user.TotpSecret = twoFactor.Protect(Totp.NewSecret());
+        user.TotpLastStep = 0;
+        await db.SaveChangesAsync();
+        TempData["Tab"] = "security";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Step 2: the first code from the app turns two-factor on and shows the recovery codes once.</summary>
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> TwoFactorEnable(string? code)
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        var secret = twoFactor.SecretOf(user);
+        if (user.TotpEnabled || secret == null) return Done("security", L.T("Начните настройку заново.", "Баптауды қайта бастаңыз.", "Please start the setup again."), error: true);
+        if (Totp.Verify(secret, code, DateTime.UtcNow, user.TotpLastStep) is not long step)
+            return Done("security", L.T("Код не подошёл. Проверьте, что время на телефоне точное.", "Код сәйкес келмеді. Телефондағы уақыттың дәлдігін тексеріңіз.", "That code didn't match. Make sure the phone's clock is right."), error: true);
+        var (plain, stored) = Totp.NewRecoveryCodes();
+        user.TotpEnabled = true; user.TotpLastStep = step; user.TotpRecovery = stored;
+        await db.SaveChangesAsync();
+        await audit.LogAsync("security", "2fa-on", null, user.Email, user.Id);
+        TempData["RecoveryCodes"] = string.Join(' ', plain);
+        return Done("security", L.T("Двухфакторный вход включён. Сохраните резервные коды.", "Екі факторлы кіру қосылды. Резервтік кодтарды сақтаңыз.", "Two-factor sign-in is on. Save your recovery codes."));
+    }
+
+    /// <summary>New recovery codes (the old ones stop working); needs a current code.</summary>
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> TwoFactorRecovery(string? code)
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        if (!user.TotpEnabled || !twoFactor.Check(user, code))
+        {
+            await db.SaveChangesAsync();
+            return Done("security", L.T("Неверный код.", "Код қате.", "Wrong code."), error: true);
+        }
+        var (plain, stored) = Totp.NewRecoveryCodes();
+        user.TotpRecovery = stored;
+        await db.SaveChangesAsync();
+        await audit.LogAsync("security", "2fa-recovery-codes", null, user.Email, user.Id);
+        TempData["RecoveryCodes"] = string.Join(' ', plain);
+        return Done("security", L.T("Новые резервные коды готовы, старые больше не работают.", "Жаңа резервтік кодтар дайын, ескілері енді жұмыс істемейді.", "New recovery codes are ready; the old ones no longer work."));
+    }
+
+    /// <summary>Turns two-factor off; needs a current code (or a recovery code) so a borrowed session can't do it.</summary>
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> TwoFactorDisable(string? code)
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        if (!user.TotpEnabled)
+        {
+            user.TotpSecret = null;   // an unfinished setup is simply cancelled
+            await db.SaveChangesAsync();
+            return Done("security", L.T("Настройка отменена.", "Баптау тоқтатылды.", "Setup cancelled."));
+        }
+        if (!twoFactor.Check(user, code))
+        {
+            await db.SaveChangesAsync();
+            return Done("security", L.T("Неверный код.", "Код қате.", "Wrong code."), error: true);
+        }
+        user.TotpEnabled = false; user.TotpSecret = null; user.TotpRecovery = null; user.TotpLastStep = 0;
+        await db.SaveChangesAsync();
+        await audit.LogAsync("security", "2fa-off", null, user.Email, user.Id, alert: true);
+        return Done("security", L.T("Двухфакторный вход выключен.", "Екі факторлы кіру өшірілді.", "Two-factor sign-in is off."));
     }
 
     [HttpPost, ValidateAntiForgeryToken]

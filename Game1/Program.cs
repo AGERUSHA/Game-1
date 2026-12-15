@@ -95,6 +95,7 @@ builder.Services.AddScoped<FriendService>();
 
 // Admin audit log (Admin → Audit). Platform settings live in the static PlatformSettings, loaded below.
 builder.Services.AddScoped<AuditLog>();
+builder.Services.AddSingleton<TwoFactor>();
 // Secret links for calendar subscriptions (Student → Calendar → Subscribe).
 builder.Services.AddSingleton<CalendarFeedTokens>();
 // Teacher reports and exports (Teacher → Reports).

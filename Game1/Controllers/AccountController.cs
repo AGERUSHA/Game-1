@@ -16,7 +16,7 @@ namespace Game1.Controllers;
 /// Passwords are hashed with PasswordHasher (PBKDF2 + salt) and never stored in plain text.
 /// </summary>
 public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, LangService L, IAuthenticationSchemeProvider schemes,
-    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env, AuditLog audit, InviteService invites) : Controller
+    EmailSender emailSender, PasswordResetTokens resetTokens, EmailCodes emailCodes, ILogger<AccountController> log, IWebHostEnvironment env, AuditLog audit, InviteService invites, TwoFactor twoFactor) : Controller
 {
     [HttpGet]
     public IActionResult Login(string? returnUrl)
@@ -130,6 +130,13 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             ViewData["Error"] = InactiveMessage(user);
             model.Password = "";
             return View(model);
+        }
+
+        if (user.TotpEnabled)   // right password: the authenticator code is the second step
+        {
+            await db.SaveChangesAsync();
+            twoFactor.Begin(HttpContext, user, model.RememberMe, "password");
+            return RedirectToAction(nameof(TwoFactorCode), new { returnUrl = model.ReturnUrl });
         }
 
         user.LastLoginAt = DateTime.UtcNow;
@@ -502,6 +509,11 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
             TempData["Error"] = InactiveMessage(user);
             return RedirectToAction(nameof(Login));
         }
+        if (user.TotpEnabled)
+        {
+            twoFactor.Begin(HttpContext, user, remember: true, provider ?? "external");
+            return RedirectToAction(nameof(TwoFactorCode), new { returnUrl });
+        }
         user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await SignInAsync(user, rememberMe: true);
@@ -542,6 +554,57 @@ public class AccountController(AppDbContext db, IPasswordHasher<User> hasher, La
     {
         model.Password = model.ConfirmPassword = "";
         return model;
+    }
+
+    // ------------------------------------------------------------------ two-factor step
+
+    /// <summary>Second step of sign-in for accounts with two-factor on: a code from the authenticator app or a recovery code.</summary>
+    [HttpGet("/Account/TwoFactor")]
+    public IActionResult TwoFactorCode(string? returnUrl)
+    {
+        if (twoFactor.Read(HttpContext) == null) return Expired();
+        ViewData["ReturnUrl"] = returnUrl;
+        return View("TwoFactor");
+    }
+
+    [HttpPost("/Account/TwoFactor"), ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> TwoFactorCode(string? code, string? returnUrl)
+    {
+        var p = twoFactor.Read(HttpContext);
+        var user = p == null ? null : await db.Users.FindAsync(p.UserId);
+        // the session version changes with a new password or a sign-out everywhere: an old pending step is void then
+        if (p == null || user == null || !user.TotpEnabled || user.Status != "active" || user.SessionVersion != p.SessionVersion) return Expired();
+        ViewData["ReturnUrl"] = returnUrl;
+        if (PasswordGuard.IsLocked(user))
+        {
+            ViewData["Error"] = L.T($"Слишком много неверных попыток. Подождите {PasswordGuard.MinutesLeft(user)} мин.", $"Қате әрекеттер тым көп. {PasswordGuard.MinutesLeft(user)} мин. күтіңіз.", $"Too many wrong attempts. Wait {PasswordGuard.MinutesLeft(user)} min.");
+            return View("TwoFactor");
+        }
+        if (!twoFactor.Check(user, code))
+        {
+            var locked = PasswordGuard.Failed(user);
+            await db.SaveChangesAsync();
+            await audit.LogAsync("security", "2fa-failed", p.Method, user.Email, user.Id, alert: locked);
+            ViewData["Error"] = L.T("Неверный код. Проверьте время на телефоне или введите резервный код.", "Код қате. Телефондағы уақытты тексеріңіз немесе резервтік кодты енгізіңіз.", "Wrong code. Check the time on your phone or use a recovery code.");
+            return View("TwoFactor");
+        }
+        PasswordGuard.Reset(user);
+        user.LastLoginAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        TwoFactor.End(HttpContext);
+        await SignInAsync(user, p.Remember);
+        await audit.LogAsync("auth", "login", p.Method + " + 2fa", user.Email, user.Id);
+        if (Totp.RecoveryLeft(user.TotpRecovery) <= 2)
+            TempData["Error"] = L.T("Резервных кодов почти не осталось — создайте новые в настройках.", "Резервтік кодтар аз қалды — баптауларда жаңасын жасаңыз.", "You're almost out of recovery codes — make new ones in Settings.");
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
+        return RedirectToDashboard(user.Role);
+    }
+
+    private IActionResult Expired()
+    {
+        TwoFactor.End(HttpContext);
+        TempData["Error"] = L.T("Время для кода вышло. Войдите ещё раз.", "Код уақыты бітті. Қайта кіріңіз.", "The time for the code ran out. Please sign in again.");
+        return RedirectToAction(nameof(Login));
     }
 
     private Task SignInAsync(User user, bool rememberMe) => UserSession.SignInAsync(HttpContext, user, rememberMe);

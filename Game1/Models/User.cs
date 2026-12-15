@@ -47,6 +47,13 @@ public class User
     /// <summary>Notification categories the user turned off, comma-separated (see Notifier.Category).</summary>
     [MaxLength(100)] public string? NotifyOff { get; set; }
 
+    /// <summary>Two-factor sign-in: authenticator secret (encrypted with Data Protection), whether it is on,
+    /// the last used 30-second step (no replay) and hashed one-time recovery codes.</summary>
+    [MaxLength(300)] public string? TotpSecret { get; set; }
+    public bool TotpEnabled { get; set; }
+    public long TotpLastStep { get; set; }
+    [MaxLength(600)] public string? TotpRecovery { get; set; }
+
     /// <summary>Browser preferences synced between devices: JSON with theme, interface and sound settings
     /// (localStorage keys edu_theme / edu_ui / edu_audio) plus the time of the last change.</summary>
     [MaxLength(2000)] public string? Prefs { get; set; }

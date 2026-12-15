@@ -1,0 +1,24 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = L.T("Код подтверждения", "Растау коды", "Verification code");
+    var returnUrl = ViewData["ReturnUrl"] as string;
+}
+<div class="auth-card">
+    <partial name="_Mascot" />
+    <h2>@L.T("Двухфакторный вход", "Екі факторлы кіру", "Two-factor sign-in")</h2>
+    <p class="sub">@L.T("Откройте приложение-аутентификатор и введите 6-значный код для EDU AI.", "Аутентификатор қолданбасын ашып, EDU AI үшін 6 таңбалы кодты енгізіңіз.", "Open your authenticator app and enter the 6-digit code for EDU AI.")</p>
+
+    <form class="auth-form" method="post" action="/Account/TwoFactor">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <partial name="_FormError" />
+        <div class="field">
+            <label class="label" for="code">@L.T("Код", "Код", "Code")</label>
+            <div class="input-group">@Html.Icon("smartphone")<input class="input" id="code" name="code" type="text" inputmode="numeric" maxlength="11" placeholder="123456" autocomplete="one-time-code" required autofocus /></div>
+            <small class="hint">@L.T("Нет телефона? Введите один из резервных кодов (вида abcde-fghij) — каждый работает один раз.", "Телефон жоқ па? Резервтік кодтардың бірін енгізіңіз (abcde-fghij түрінде) — әрқайсысы бір рет жұмыс істейді.", "No phone? Enter one of your recovery codes (like abcde-fghij) — each works once.")</small>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">@L.T("Войти", "Кіру", "Sign in") @Html.Icon("arrow-right")</button>
+    </form>
+
+    <p class="auth-foot"><a class="fw-600" href="/Account/Login">@Html.Icon("arrow-left", "icon-sm") @L.T("Вернуться ко входу", "Кіруге оралу", "Back to sign in")</a></p>
+</div>
