@@ -67,6 +67,8 @@ builder.Services.AddSingleton<PartyRooms>();
 builder.Services.AddSingleton<Matchmaker>();
 builder.Services.AddHostedService<PartyTicker>();
 builder.Services.AddHostedService<Housekeeping>();
+builder.Services.AddSingleton<PresenceFeed>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PresenceFeed>());
 builder.Services.AddScoped<TournamentService>();
 builder.Services.AddSingleton<InviteMailer>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<InviteMailer>());
@@ -154,7 +156,8 @@ auth.AddCookie(o =>
                 ctx.RejectPrincipal();
                 await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             }
-            else Presence.Touch(user.Id);   // "online" for friends lists
+            else if (Presence.Touch(user.Id))   // "online" for friends lists; friends hear about it live
+                _ = ctx.HttpContext.RequestServices.GetRequiredService<PresenceFeed>().AnnounceAsync(user.Id, true);
         };
     });
 

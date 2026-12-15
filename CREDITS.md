@@ -20,8 +20,9 @@
 |---|---|---|
 | Inter | Rasmus Andersson | SIL Open Font License 1.1 |
 | JetBrains Mono | JetBrains | SIL Open Font License 1.1 |
+| Nunito (ExtraBold, заголовки мира) | Vernon Adams, Cyreal | SIL Open Font License 1.1 |
 
-Шрифты подключаются с Google Fonts. Если интернета нет, используется системный шрифт.
+Шрифты лежат в проекте (`wwwroot/fonts`, woff2: латиница, кириллица и казахские буквы) и работают без интернета.
 
 ## Иконки и иллюстрации
 

@@ -47,6 +47,10 @@ public class User
     /// <summary>Notification categories the user turned off, comma-separated (see Notifier.Category).</summary>
     [MaxLength(100)] public string? NotifyOff { get; set; }
 
+    /// <summary>Browser preferences synced between devices: JSON with theme, interface and sound settings
+    /// (localStorage keys edu_theme / edu_ui / edu_audio) plus the time of the last change.</summary>
+    [MaxLength(2000)] public string? Prefs { get; set; }
+
     /// <summary>House for the semester score: burkit | barys | tulpar | uki (null = not chosen yet).</summary>
     [MaxLength(20)] public string? House { get; set; }
 

@@ -2397,6 +2397,10 @@ namespace Game1.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<string>("Prefs")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<bool>("ReduceMotion")
                         .HasColumnType("bit");
 

@@ -5,13 +5,51 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Game1.Services;
 
-/// <summary>Who is on the site right now: touched on every signed-in request (Program.cs), kept in memory.</summary>
+/// <summary>Who is on the site right now: touched on every signed-in request (Program.cs) and held while a
+/// live connection to GameHub is open. Kept in memory; PresenceFeed tells friends when someone comes or goes.</summary>
 public static class Presence
 {
     private static readonly ConcurrentDictionary<int, DateTime> seen = new();
+    private static readonly ConcurrentDictionary<int, int> live = new();
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(3);
-    public static void Touch(int userId) => seen[userId] = DateTime.UtcNow;
-    public static bool IsOnline(int userId) => seen.TryGetValue(userId, out var t) && DateTime.UtcNow - t < Window;
+
+    /// <summary>Marks the user as seen; true when they were offline a moment ago.</summary>
+    public static bool Touch(int userId)
+    {
+        var wasOnline = IsOnline(userId);
+        seen[userId] = DateTime.UtcNow;
+        return !wasOnline;
+    }
+
+    public static bool Connect(int userId)
+    {
+        var wasOnline = IsOnline(userId);
+        live.AddOrUpdate(userId, 1, (_, n) => n + 1);
+        seen[userId] = DateTime.UtcNow;
+        return !wasOnline;
+    }
+
+    public static void Disconnect(int userId)
+    {
+        live.AddOrUpdate(userId, 0, (_, n) => Math.Max(0, n - 1));
+        seen[userId] = DateTime.UtcNow;
+    }
+
+    public static bool IsOnline(int userId) =>
+        (live.TryGetValue(userId, out var n) && n > 0) || (seen.TryGetValue(userId, out var t) && DateTime.UtcNow - t < Window);
+
+    /// <summary>Forgets users who left (no live connection, not seen for the window) and returns them.</summary>
+    public static List<int> Expire()
+    {
+        var gone = new List<int>();
+        foreach (var (id, t) in seen)
+            if (DateTime.UtcNow - t >= Window && !(live.TryGetValue(id, out var n) && n > 0) && seen.TryRemove(id, out _))
+            {
+                live.TryRemove(id, out _);
+                gone.Add(id);
+            }
+        return gone;
+    }
 }
 
 /// <summary>

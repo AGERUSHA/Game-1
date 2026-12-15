@@ -1,4 +1,6 @@
 @* Shared <head> content for every layout *@
+@inject Game1.Data.AppDbContext PrefsDb
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>@ViewData["Title"] · @PlatformSettings.Current.PlatformName</title>
@@ -12,9 +14,42 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="EDU AI" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238B5CF6'/%3E%3Cstop offset='1' stop-color='%235B21B6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 12l7-4 7 4-7 4z M12 14.5v4c0 1.5 2 2.5 4 2.5s4-1 4-2.5v-4' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap&subset=cyrillic,cyrillic-ext" rel="stylesheet" />
+@* Fonts are self-hosted so the site looks the same offline (wwwroot/fonts) *@
+<link rel="preload" href="/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
+@if (User.Identity?.IsAuthenticated == true && int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var prefsUserId))
+{
+    var serverPrefs = PrefsDb.Users.Where(u => u.Id == prefsUserId).Select(u => u.Prefs).FirstOrDefault();
+    var prefsToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    <script>
+      // Theme, interface and sound settings follow the user between devices: the newer copy wins
+      // (server copy in User.Prefs, local copy in localStorage + edu_prefs_t), changes are sent back to the server.
+      (function () {
+        var KEYS = { edu_theme: "theme", edu_ui: "ui", edu_audio: "audio" }, srv = @Html.Raw(serverPrefs ?? "null"), timer;
+        try {
+          var set = Storage.prototype.setItem, local = +localStorage.getItem("edu_prefs_t") || 0;
+          if (srv && srv.t > local) {
+            for (var k in KEYS) { if (srv[k] != null) set.call(localStorage, k, srv[k]); }
+            set.call(localStorage, "edu_prefs_t", String(srv.t));
+          }
+          var push = function () {
+            var body = new URLSearchParams({ t: localStorage.getItem("edu_prefs_t"), __RequestVerificationToken: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(prefsToken)) });
+            for (var k in KEYS) { var v = localStorage.getItem(k); if (v != null) body.set(KEYS[k], v); }
+            fetch("/Settings/SavePrefs", { method: "POST", body: body, keepalive: true }).catch(function () { });
+          };
+          Storage.prototype.setItem = function (k, v) {
+            var before = this.getItem(k);
+            set.call(this, k, v);
+            if (this === localStorage && KEYS[k] && before !== String(v)) {
+              set.call(localStorage, "edu_prefs_t", String(Date.now()));
+              clearTimeout(timer); timer = setTimeout(push, 1200);
+            }
+          };
+        } catch (e) { }
+      })();
+    </script>
+}
 <script>
   // Apply saved theme before first paint (no flash)
   (function () { try { var m = localStorage.getItem("edu_theme") || "light"; var d = m === "dark" || (m === "system" && matchMedia("(prefers-color-scheme: dark)").matches); document.documentElement.setAttribute("data-theme", d ? "dark" : "light"); } catch (e) { } })();

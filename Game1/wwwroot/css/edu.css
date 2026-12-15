@@ -65,6 +65,7 @@
   /* Typography */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-display: "Nunito", var(--font); /* rounded headings for the game world */
 
   /* Layout */
   --sidebar-w: 268px;
@@ -1566,3 +1567,6 @@ button.perm:disabled { cursor: default; opacity: 1; }
 .compact .page-head, .compact .wd-hero { margin-bottom: 12px; }
 .compact .table td, .compact .table th { padding-block: 6px; }
 [data-quick] .spinner { border-color: var(--primary-200); border-top-color: var(--primary); }
+
+/* ---------- world headings: rounded display font (Nunito ExtraBold, self-hosted) ---------- */
+.wd-hero h1, .wd-hero h2, .isl-head h1, .alty-hero h1, .alty-hero h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.01em; }

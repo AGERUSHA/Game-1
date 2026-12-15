@@ -43,6 +43,19 @@ public class SettingsController(IEduDataService data, AppDbContext db, IPassword
         return Redirect("/Settings?tab=notifications");
     }
 
+    /// <summary>Theme, interface and sound settings from the browser, so they follow the user to other devices.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SavePrefs(long t, string? theme, string? ui, string? audio)
+    {
+        var user = await CurrentUserAsync();
+        if (user == null) return NotFound();
+        var json = UserPrefs.Build(t, theme, ui, audio);
+        if (json == null) return BadRequest();
+        user.Prefs = json;
+        await db.SaveChangesAsync();
+        return Json(new { ok = true });
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveProfile(string? firstName, string? lastName)
     {

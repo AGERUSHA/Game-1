@@ -117,11 +117,20 @@
       wait = L.T("Ищем соперника… {s} с", "Қарсылас іздеп жатырмыз… {s} с", "Looking for an opponent… {s} s"),
       found = L.T("Соперник найден! Переходим в комнату…", "Қарсылас табылды! Бөлмеге өтеміз…", "Opponent found! Going to the room…"),
       timeout = L.T("Сейчас никого нет. Создайте комнату и позовите друзей — или попробуйте позже.", "Қазір ешкім жоқ. Бөлме құрып, достарыңызды шақырыңыз — не кейінірек көріңіз.", "Nobody is around. Create a room and invite friends, or try later."),
+      solo = L.T("Сыграть соло, пока ждёте", "Күткенше жалғыз ойнау", "Play solo meanwhile"),
       error = L.T("Не получилось начать поиск: в курсе мало вопросов?", "Іздеуді бастау мүмкін болмады: курста сұрақ аз ба?", "Couldn't start: too few questions in the course?"),
   }));
   const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
   const wait = box.querySelector("[data-quick-wait]"), text = box.querySelector("[data-quick-text]"), btns = box.querySelector("[data-quick-buttons]");
-  let timer = 0;
+  // Nobody found in 60 s → offer the solo game closest to the duel (memory → pairs, run → blitz)
+  const SOLO = { memory: "pairs", run: "blitz" };
+  let timer = 0, game = "";
+  const offerSolo = () => {
+    const id = SOLO[game]; if (!id || box.querySelector("[data-quick-solo]")) return;
+    const a = document.createElement("a");
+    a.className = "btn btn-primary mt-2"; a.href = "/Games/Play/" + id; a.textContent = T.solo; a.dataset.quickSolo = "";
+    wait.after(a);
+  };
   const stop = msg => { clearInterval(timer); timer = 0; wait.hidden = !msg; btns.hidden = false; box.querySelector(".spinner").hidden = true; if (msg) text.textContent = msg; };
   const go = code => { stop(T.found); location.href = "/Party/Room/" + code; };
   const poll = async () => {
@@ -129,11 +138,12 @@
     if (!r) return;
     if (r.state === "matched") go(r.code);
     else if (r.state === "waiting") text.textContent = T.wait.replace("{s}", r.waited);
-    else stop(T.timeout);
+    else { stop(T.timeout); offerSolo(); }
   };
   box.addEventListener("click", async e => {
     const b = e.target.closest("[data-quick-game]");
     if (b) {
+      game = b.dataset.quickGame; box.querySelector("[data-quick-solo]")?.remove();
       const courseId = document.querySelector('select[name="courseId"]')?.value;
       const body = new URLSearchParams({ game: b.dataset.quickGame, courseId, __RequestVerificationToken: token });
       const r = await fetch("/Party/Quick", { method: "POST", body }).then(r => r.ok ? r.json() : null).catch(() => null);

@@ -14,7 +14,7 @@ namespace Game1.Hubs;
 /// Rate limit: 20 messages per 5 seconds per player; the rest are dropped.
 /// </summary>
 [Authorize]
-public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
+public class GameHub(PartyRooms rooms, AppDbContext db, PresenceFeed presence) : Hub
 {
     private int Me => int.Parse(Context.User!.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsStaff => Context.User!.IsInRole("teacher") || Context.User!.IsInRole("admin");
@@ -128,8 +128,15 @@ public class GameHub(PartyRooms rooms, AppDbContext db) : Hub
         await rooms.PushAsync(room);
     }
 
+    public override async Task OnConnectedAsync()
+    {
+        if (Presence.Connect(Me)) await presence.AnnounceAsync(Me, true);
+        await base.OnConnectedAsync();
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        Presence.Disconnect(Me);
         if (Context.Items["room"] is string code && rooms.Get(code) is { } room)
         {
             lock (room.Gate)

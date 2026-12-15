@@ -87,9 +87,9 @@
     <ul class="fr-list">
         @foreach (var f in o.Friends)
         {
-            <li class="fr-row">
+            <li class="fr-row" data-presence="@f.Id">
                 <span class="fr-ava">@Initials(f.Name)<i class="@(f.Online ? "on" : "")"></i></span>
-                <div class="grow"><b>@f.Name</b><small class="muted"> @(f.Online ? L.T("в сети", "желіде", "online") : f.Group)</small></div>
+                <div class="grow"><b>@f.Name</b><small class="muted" data-group="@f.Group"> @(f.Online ? L.T("в сети", "желіде", "online") : f.Group)</small></div>
                 <a class="btn btn-secondary btn-sm" href="/Island/Visit/@f.Id">@Html.Icon("palmtree", "icon-sm") @L.T("Остров", "Арал", "Island")</a>
                 @if (Model.RoomCode != null)
                 {
@@ -127,4 +127,25 @@
             </ul>
         }
     </section>
+}
+
+@if (o.Friends.Count > 0)
+{
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+      // Live "online" dots: the server sends ("presence", userId, online) when a friend comes or goes.
+      (() => {
+        if (!window.signalR) return;
+        const online = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("в сети", "желіде", "online")));
+        const conn = new signalR.HubConnectionBuilder().withUrl("/hubs/game").withAutomaticReconnect().configureLogging(signalR.LogLevel.Warning).build();
+        conn.on("presence", (id, on) => {
+          const row = document.querySelector(`[data-presence="${Number(id)}"]`);
+          if (!row) return;
+          row.querySelector(".fr-ava i")?.classList.toggle("on", !!on);
+          const label = row.querySelector("small[data-group]");
+          if (label) label.textContent = " " + (on ? online : label.dataset.group);
+        });
+        conn.start().catch(() => { });
+      })();
+    </script>
 }
