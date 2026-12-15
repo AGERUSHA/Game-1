@@ -55,7 +55,8 @@
 
             <section class="card" data-quick>
                 <div class="card-head"><div class="card-title">@Html.Icon("zap", "c-primary") @L.T("Быстрая дуэль", "Жылдам дуэль", "Quick duel")</div></div>
-                <p class="text-sm muted">@L.T("Сервер подберёт соперника с близким рейтингом на выбранном выше курсе. Игра начнётся сама, как только вы оба войдёте.", "Сервер жоғарыда таңдалған курс бойынша рейтингі жақын қарсылас табады. Екеуіңіз кірген соң ойын өзі басталады.", "The server finds an opponent with a close rating on the course picked above. The game starts by itself once you're both in.")</p>
+                <p class="text-sm muted">@L.T("Сервер подберёт соперника с близким рейтингом на выбранном выше курсе. Игра начнётся сама, как только вы оба войдёте.", "Сервер жоғарыда таңдалған курс бойынша рейтингі жақын қарсылас табады. Екеуіңіз кірген соң ойын өзі басталады.", "The server finds an opponent with a close rating on the course picked above. The game starts by itself once you're both in.")
+                    @L.T("Code Battle 3×3 собирает две команды по трое.", "Code Battle 3×3 үш адамнан екі команда жинайды.", "Code Battle 3×3 gathers two teams of three.")</p>
                 <div class="flex gap-2 wrap mt-3" data-quick-buttons>
                     @foreach (var id in Matchmaker.Games)
                     {
@@ -119,20 +120,21 @@
       timeout = L.T("Сейчас никого нет. Создайте комнату и позовите друзей — или попробуйте позже.", "Қазір ешкім жоқ. Бөлме құрып, достарыңызды шақырыңыз — не кейінірек көріңіз.", "Nobody is around. Create a room and invite friends, or try later."),
       solo = L.T("Сыграть соло, пока ждёте", "Күткенше жалғыз ойнау", "Play solo meanwhile"),
       ghost = L.T("Дуэль с призраком", "Елеспен жекпе-жек", "Duel a ghost"),
+      ghostTeam = L.T("Начать, свободные места займут призраки", "Бастау, бос орындарға елестер отырады", "Start now, ghosts take the empty seats"),
       ghostHint = L.T("Призрак повторяет темп и точность лучшей записанной партии другого студента. XP начисляется, рейтинг не меняется.", "Елес басқа студенттің ең жақсы жазылған ойынының қарқыны мен дәлдігін қайталайды. XP беріледі, рейтинг өзгермейді.", "The ghost copies the pace and accuracy of another student's best recorded match. You get XP; the rating doesn't change."),
       error = L.T("Не получилось начать поиск: в курсе мало вопросов?", "Іздеуді бастау мүмкін болмады: курста сұрақ аз ба?", "Couldn't start: too few questions in the course?"),
   }));
   const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || "";
   const wait = box.querySelector("[data-quick-wait]"), text = box.querySelector("[data-quick-text]"), btns = box.querySelector("[data-quick-buttons]");
   // Nobody found in 60 s → offer a duel with a ghost, or the solo game closest to the duel (memory → pairs, run → blitz)
-  const SOLO = { memory: "pairs", run: "blitz" };
+  const SOLO = { memory: "pairs", run: "blitz", battle: "blitz" };
   let timer = 0, game = "";
   const offerSolo = () => {
     const id = SOLO[game]; if (!id || box.querySelector("[data-quick-solo]")) return;
     const wrap = document.createElement("div");
     wrap.className = "col gap-2 mt-2"; wrap.dataset.quickSolo = "";
     const ghost = document.createElement("button");
-    ghost.type = "button"; ghost.className = "btn btn-primary"; ghost.textContent = "👻 " + T.ghost; ghost.title = T.ghostHint;
+    ghost.type = "button"; ghost.className = "btn btn-primary"; ghost.textContent = "👻 " + (game === "battle" ? T.ghostTeam : T.ghost); ghost.title = T.ghostHint;
     ghost.addEventListener("click", async () => {
       ghost.disabled = true;
       const courseId = document.querySelector('select[name="courseId"]')?.value;

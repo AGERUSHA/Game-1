@@ -186,7 +186,7 @@ public partial class PartyRooms(IServiceScopeFactory scopes, IHubContext<GameHub
             bool drop;
             lock (r.Gate)
                 drop = (r.Status == "finished" && now - r.LastActivity > TimeSpan.FromMinutes(15))
-                    || (!r.Players.Any(p => p.Connected) && now - r.LastActivity > TimeSpan.FromMinutes(10))
+                    || (!r.Players.Any(p => p.Connections.Count > 0) && now - r.LastActivity > TimeSpan.FromMinutes(10))
                     || now - r.CreatedAt > TimeSpan.FromHours(6);
             if (drop && rooms.TryRemove(code, out _))
                 foreach (var p in r.Players) Untrack(p.UserId, code);

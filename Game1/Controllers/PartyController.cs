@@ -84,7 +84,8 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
             .Select(f => f.UserId == MyId ? f.FriendId : f.UserId).ToListAsync()).ToHashSet();
         var status = matchmaker.Enqueue(me, (host, guest) =>
             rooms.Create(game!, host.UserId, courseId, title, lang, questions, allowed: [host.UserId, guest.UserId], autoStart: true).Code,
-            DateTime.UtcNow, other => !blocked.Contains(other));
+            DateTime.UtcNow, other => !blocked.Contains(other),
+            group => rooms.Create(game!, group[0], courseId, title, lang, questions, allowed: [.. group], autoStart: true).Code);
         return Json(status);
     }
 
@@ -105,9 +106,25 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
         var lang = courseLang.For(courseId);
         var questions = await rooms.QuestionsAsync(courseId, lang);
         if (questions.Count < 3) return BadRequest(new { error = "questions" });
-        matchmaker.Cancel(MyId);
         var profile = await Ghost.FindAsync(db, game!, courseId, MyId);
-        var room = rooms.Create(game!, MyId, courseId, courses.First(c => c.Id == courseId).Title, lang, questions, allowed: [MyId], autoStart: true);
+        var title = courses.First(c => c.Id == courseId).Title;
+        if (Matchmaker.SizeOf(game!) > 2)
+        {
+            // 3×3: everyone still waiting for this battle comes along, ghosts take the empty seats
+            var blocked = (await db.Friendships.Where(f => f.Status == "blocked" && (f.UserId == MyId || f.FriendId == MyId))
+                .Select(f => f.UserId == MyId ? f.FriendId : f.UserId).ToListAsync()).ToHashSet();
+            var code = matchmaker.TakeGroup(MyId, game!, courseId, DateTime.UtcNow, group =>
+            {
+                var r = rooms.Create(game!, MyId, courseId, title, lang, questions, allowed: [.. group], autoStart: true);
+                lock (r.Gate)
+                    for (var seat = group.Count; seat < Matchmaker.SizeOf(game!); seat++)
+                        r.Players.Add(Ghost.Player(profile, lang, Ghost.UserId - (seat - group.Count)));
+                return r.Code;
+            }, other => !blocked.Contains(other));
+            return Json(new { code, ghost = profile.SourceName });
+        }
+        matchmaker.Cancel(MyId);
+        var room = rooms.Create(game!, MyId, courseId, title, lang, questions, allowed: [MyId], autoStart: true);
         lock (room.Gate) room.Players.Add(Ghost.Player(profile, lang));
         return Json(new { code = room.Code, ghost = profile.SourceName });
     }

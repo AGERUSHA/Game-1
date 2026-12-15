@@ -143,6 +143,17 @@ public class CodeBattleGame(PartyRoom room) : PartyGame(room)
     private readonly int[] lastGain = [0, 0];
 
     private PartyQuestion Q => rounds[round];
+    private readonly Dictionary<int, DateTime> ghostAt = [];
+
+    /// <summary>A ghost teammate answers each round once, after its own recorded delay.</summary>
+    public override bool GhostTick(PartyPlayer ghost, DateTime now)
+    {
+        if (Phase != "answer" || answers.ContainsKey(ghost.UserId)) { ghostAt.Remove(ghost.UserId); return false; }
+        if (!ghostAt.TryGetValue(ghost.UserId, out var at)) ghostAt[ghost.UserId] = at = now + Ghost.Delay(ghost.Ghost!);
+        if (now < at) return false;
+        var pick = Random.Shared.NextDouble() < ghost.Ghost!.Accuracy ? Q.Correct : (Q.Correct + 1 + Rnd(Q.Options.Length - 1)) % Q.Options.Length;
+        return Intent(ghost, "answer", JsonSerializer.SerializeToElement(new { index = pick })) == null;
+    }
 
     public override void Start()
     {

@@ -18,18 +18,21 @@ public static class Ghost
     public const int UserId = -1;
     public static readonly GhostProfile Default = new(7, .7, "");
 
-    /// <summary>The ghost from the best recent match of this game and course played by someone else.</summary>
+    /// <summary>The ghost from the best recent match of this game and course played by someone else
+    /// (never by someone in a block with me); only the first name is shown.</summary>
     public static async Task<GhostProfile> FindAsync(AppDbContext db, string game, int courseId, int me)
     {
+        var blocked = (await db.Friendships.AsNoTracking().Where(f => f.Status == "blocked" && (f.UserId == me || f.FriendId == me))
+            .Select(f => f.UserId == me ? f.FriendId : f.UserId).ToListAsync()).ToHashSet();
         var recent = await db.PartyMatches.AsNoTracking()
             .Where(m => m.GameId == game && m.CourseId == courseId && m.TournamentMatchId == null)
             .OrderByDescending(m => m.FinishedAt).Take(30).Select(m => new { m.Results, m.Replay }).ToListAsync();
         GhostProfile? best = null; var bestScore = -1;
         foreach (var m in recent)
         {
-            var top = PartyResults.Parse(m.Results).FirstOrDefault(r => r.UserId > 0 && r.UserId != me);
+            var top = PartyResults.Parse(m.Results).FirstOrDefault(r => r.UserId > 0 && r.UserId != me && !blocked.Contains(r.UserId));
             if (top == null || top.Score <= bestScore) continue;
-            if (FromReplay(game, m.Replay, top.UserId) is { } p) { best = p with { SourceName = top.Name }; bestScore = top.Score; }
+            if (FromReplay(game, m.Replay, top.UserId) is { } p) { best = p with { SourceName = top.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "" }; bestScore = top.Score; }
         }
         return best ?? Default;
     }
@@ -61,13 +64,13 @@ public static class Ghost
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
     }
 
-    public static PartyPlayer Player(GhostProfile p, string lang) => new()
+    public static PartyPlayer Player(GhostProfile p, string lang, int id = UserId) => new()
     {
-        UserId = UserId,
+        UserId = id,
         Ghost = p,
-        Name = p.SourceName == ""
+        Name = (p.SourceName == ""
             ? (lang == "kk" ? "Елес" : lang == "en" ? "Ghost" : "Призрак")
-            : (lang == "kk" ? $"Елес · {p.SourceName}" : lang == "en" ? $"Ghost · {p.SourceName}" : $"Призрак · {p.SourceName}"),
+            : (lang == "kk" ? $"Елес · {p.SourceName}" : lang == "en" ? $"Ghost · {p.SourceName}" : $"Призрак · {p.SourceName}")) + (id == UserId ? "" : $" {UserId - id + 1}"),
     };
 
     /// <summary>Random jitter of ±30 % around the recorded pace, so the ghost doesn't tick like a metronome.</summary>

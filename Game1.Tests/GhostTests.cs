@@ -78,4 +78,51 @@ public class GhostTests
         Assert.Null(Ghost.FromReplay("run", "not json", 7));
         Assert.Null(Ghost.FromReplay("run", replay, 99));
     }
+
+    [Fact]
+    public void Team_queue_makes_a_room_of_six_and_take_group_fills_with_whoever_waits()
+    {
+        var mm = new Matchmaker();
+        var t0 = DateTime.UtcNow;
+        List<int>? made = null;
+        string Group(List<int> ids) { made = ids; return "TEAM23"; }
+        string Pair(Matchmaker.Ticket a, Matchmaker.Ticket b) => "PAIR23";
+        for (var u = 1; u <= 5; u++)
+            Assert.Equal("waiting", mm.Enqueue(new(u, "battle", 5, 1500 + u * 300, t0), Pair, t0, null, Group).State);
+        var sixth = mm.Enqueue(new(6, "battle", 5, 900, t0), Pair, t0, null, Group);
+        Assert.Equal("matched", sixth.State);
+        Assert.Equal(6, made!.Count);   // ratings don't split a team game
+        Assert.Equal("matched", mm.Poll(1, t0).State);
+
+        // two wait, the third starts now: both come along, the rest are ghosts (the create callback adds them)
+        mm.Enqueue(new(10, "battle", 5, 1500, t0), Pair, t0, null, Group);
+        mm.Enqueue(new(11, "battle", 7, 1500, t0), Pair, t0, null, Group);   // another course stays
+        var code = mm.TakeGroup(12, "battle", 5, t0, Group);
+        Assert.Equal("TEAM23", code);
+        Assert.Equal([12, 10], made);
+        Assert.Equal("matched", mm.Poll(10, t0).State);
+        Assert.Equal("waiting", mm.Poll(11, t0).State);
+    }
+
+    [Fact]
+    public void Ghost_teammates_finish_a_code_battle()
+    {
+        var room = new PartyRoom { Code = "BAT234", GameId = "battle", HostId = 1, Questions = Questions, Status = "playing" };
+        var me = new PartyPlayer { UserId = 1, Name = "Me" };
+        me.Connections.Add("c1");
+        room.Players.Add(me);
+        for (var i = 0; i < 5; i++) room.Players.Add(Ghost.Player(Ghost.Default, "ru", Ghost.UserId - i));
+        Assert.Equal(5, room.Players.Select(p => p.Name).Where(n => n.Contains("Призрак")).Distinct().Count());
+        var g = PartyGame.Create(room);
+        room.Game = g;
+        g.Start();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 4000 && !g.Finished; i++, now = now.AddMilliseconds(250))
+        {
+            foreach (var ghost in room.Players.Where(p => p.Ghost != null)) g.GhostTick(ghost, now);
+            g.Tick(now);
+        }
+        Assert.True(g.Finished);
+        Assert.True(room.Players.Where(p => p.Ghost != null).Sum(p => p.Score) > 0);
+    }
 }

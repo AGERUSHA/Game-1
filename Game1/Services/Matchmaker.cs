@@ -5,10 +5,14 @@ namespace Game1.Services;
 /// are close; the allowed gap grows every 10 seconds of waiting, so nobody waits forever. After
 /// <see cref="GiveUp"/> the client offers to play solo or with friends instead. The pair gets a private room
 /// (only the two of them may join) that starts by itself once both are in.
+/// Code Battle 3×3 queues teams: six waiting players make a room; after the wait the ones in the queue may start
+/// together and the empty seats are filled with ghosts (see <see cref="TakeGroup"/>).
 /// </summary>
 public class Matchmaker
 {
-    public static readonly string[] Games = ["memory", "run"];
+    public static readonly string[] Games = ["memory", "run", "battle"];
+    /// <summary>Players in one match of the game (3×3 for Code Battle).</summary>
+    public static int SizeOf(string game) => game == "battle" ? 6 : 2;
     public static readonly TimeSpan GiveUp = TimeSpan.FromSeconds(60);
     public const double BaseGap = 100, GapPer10s = 100;
 
@@ -25,12 +29,25 @@ public class Matchmaker
     /// Puts me in the queue, or pairs me with the closest waiting player. <paramref name="createRoom"/> is
     /// called with (host, guest) and returns the room code.
     /// </summary>
-    public Status Enqueue(Ticket me, Func<Ticket, Ticket, string> createRoom, DateTime now, Func<int, bool>? canPair = null)
+    public Status Enqueue(Ticket me, Func<Ticket, Ticket, string> createRoom, DateTime now, Func<int, bool>? canPair = null,
+        Func<List<int>, string>? createGroup = null)
     {
         lock (gate)
         {
             matched.Remove(me.UserId);
             queue.RemoveAll(t => t.UserId == me.UserId);
+            if (SizeOf(me.Game) > 2)
+            {
+                // team games fill up in arrival order: ratings only matter for duels
+                var others = queue.Where(t => t.Game == me.Game && t.CourseId == me.CourseId && (canPair == null || canPair(t.UserId)))
+                    .OrderBy(t => t.Since).Take(SizeOf(me.Game) - 1).ToList();
+                if (others.Count < SizeOf(me.Game) - 1 || createGroup == null) { queue.Add(me); return new("waiting"); }
+                foreach (var t in others) queue.Remove(t);
+                var group = others.Select(t => t.UserId).Prepend(me.UserId).ToList();
+                var gcode = createGroup(group);
+                foreach (var id in group) matched[id] = (gcode, now);
+                return new("matched", gcode);
+            }
             var best = queue.Where(t => t.Game == me.Game && t.CourseId == me.CourseId && (canPair == null || canPair(t.UserId)))
                 .Select(t => (t, gap: Math.Abs(t.Rating - me.Rating)))
                 .Where(x => x.gap <= Math.Max(Gap(now - x.t.Since), Gap(TimeSpan.Zero)))
@@ -54,6 +71,25 @@ public class Matchmaker
             if (t == null) return new("none");
             if (now - t.Since > GiveUp) { queue.Remove(t); return new("timeout"); }
             return new("waiting", null, (int)(now - t.Since).TotalSeconds);
+        }
+    }
+
+    /// <summary>
+    /// Starts a team game now with me and whoever waits for the same game and course (up to the full size);
+    /// <paramref name="create"/> gets the players and fills the rest of the seats itself.
+    /// </summary>
+    public string TakeGroup(int me, string game, int courseId, DateTime now, Func<List<int>, string> create, Func<int, bool>? canPair = null)
+    {
+        lock (gate)
+        {
+            queue.RemoveAll(t => t.UserId == me);
+            var others = queue.Where(t => t.Game == game && t.CourseId == courseId && (canPair == null || canPair(t.UserId)))
+                .OrderBy(t => t.Since).Take(SizeOf(game) - 1).ToList();
+            foreach (var t in others) queue.Remove(t);
+            var group = others.Select(t => t.UserId).Prepend(me).ToList();
+            var code = create(group);
+            foreach (var id in others) matched[id.UserId] = (code, now);
+            return code;
         }
     }
 
