@@ -1,0 +1,49 @@
+@model List<CohortStats.Row>
+@{
+    ViewData["Title"] = L.T("Студенты факультета", "Факультет студенттері", "Faculty students");
+    ViewData["Nav"] = "d-students";
+    ViewData["Role"] = User.IsInRole("admin") ? "admin" : "dean";
+    var faculties = ViewData["Faculties"] as List<Faculty> ?? [];
+    var faculty = ViewData["Faculty"] as int?;
+    var group = ViewData["Group"] as int?;
+    var riskOnly = ViewData["RiskOnly"] as bool? == true;
+}
+<div class="page-head">
+    <div><h1>@ViewData["Title"]</h1><p>@L.T("Прогресс, баллы, активность и причины риска по каждому студенту.", "Әр студенттің прогресі, балдары, белсенділігі және қауіп себептері.", "Progress, scores, activity and risk reasons for every student.")</p></div>
+    <a class="btn btn-outline" href="/Dean/Report.csv?riskOnly=@riskOnly.ToString().ToLower()@(faculty != null ? "&faculty=" + faculty : "")">@Html.Icon("download") CSV</a>
+</div>
+<section class="card card-flush">
+    <form method="get" class="toolbar" style="padding:14px 16px;margin:0;border-bottom:1px solid var(--border)">
+        <div class="input-group search">@Html.Icon("search")<input class="input input-sm" type="search" placeholder="@L.T("Поиск…", "Іздеу…", "Search…")" data-search-target="#deanTable" /></div>
+        <select class="select select-sm" name="faculty" style="width:auto" onchange="this.form.submit()" aria-label="@L.T("Факультет", "Факультет", "Faculty")"><option value="">@L.T("Все факультеты", "Барлық факультеттер", "All faculties")</option>@foreach (var f in faculties) { <option value="@f.Id" selected="@(faculty == f.Id)">@f.Name</option> }</select>
+        <select class="select select-sm" name="group" style="width:auto" onchange="this.form.submit()" aria-label="@L.T("Группа", "Топ", "Group")"><option value="">@L.T("Все группы", "Барлық топтар", "All groups")</option>@foreach (var g in faculties.Where(f => faculty == null || f.Id == faculty).SelectMany(f => f.Groups).OrderBy(g => g.Name)) { <option value="@g.Id" selected="@(group == g.Id)">@g.Name</option> }</select>
+        <label class="check ml-auto"><input type="checkbox" name="risk" value="true" checked="@riskOnly" onchange="this.form.submit()" /> <span>@L.T("Только риск", "Тек қауіп", "At risk only")</span></label>
+    </form>
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("users", L.T("Никого не нашли", "Ешкім табылмады", "Nobody found"), L.T("Измените фильтры или добавьте студентов в группы.", "Сүзгілерді өзгертіңіз немесе студенттерді топтарға қосыңыз.", "Change the filters or add students to groups."))' />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-stack" id="deanTable">
+                <thead><tr><th>@L.T("Студент", "Студент", "Student")</th><th>@L.T("Группа", "Топ", "Group")</th><th class="num">@L.T("Курсы", "Курстар", "Courses")</th><th class="num">@L.T("Прогресс", "Прогресс", "Progress")</th><th class="num">@L.T("Ср. балл", "Орт. балл", "Avg")</th><th class="num">XP 30</th><th class="num">@L.T("Просрочено", "Мерзімі өткен", "Overdue")</th><th>@L.T("Риск", "Қауіп", "Risk")</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td class="cell-main"><b>@r.Name</b><div class="text-xs subtle">@r.Email · @(r.LastLogin?.ToLocalTime().ToString("dd.MM.yyyy") ?? L.T("не входил", "кірмеген", "never"))</div></td>
+                            <td data-label="@L.T("Группа", "Топ", "Group")">@r.Group</td>
+                            <td class="num" data-label="@L.T("Курсы", "Курстар", "Courses")">@r.Courses</td>
+                            <td class="num" data-label="@L.T("Прогресс", "Прогресс", "Progress")">@r.Progress%</td>
+                            <td class="num" data-label="@L.T("Ср. балл", "Орт. балл", "Avg")">@(r.AvgScore?.ToString() ?? "—")@(r.AvgScore != null ? "%" : "")</td>
+                            <td class="num" data-label="XP 30">@r.Xp30</td>
+                            <td class="num" data-label="@L.T("Просрочено", "Мерзімі өткен", "Overdue")">@r.Overdue</td>
+                            <td data-label="@L.T("Риск", "Қауіп", "Risk")">@foreach (var why in r.Reasons) { <span class="badge badge-warning">@CohortStats.ReasonText(why, L)</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

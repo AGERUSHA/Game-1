@@ -1,0 +1,100 @@
+@model Game1.Controllers.DeanController.DashboardModel
+@{
+    ViewData["Title"] = L.T("Деканат", "Деканат", "Dean's office");
+    ViewData["Nav"] = "d-dashboard";
+    ViewData["Role"] = "dean";
+    var s = Model.Students;
+    var atRisk = s.Where(r => r.Risk).OrderByDescending(r => r.Reasons.Count).ThenBy(r => r.Progress).ToList();
+    var scored = s.Where(r => r.AvgScore != null).ToList();
+    var avgProgress = s.Count == 0 ? 0 : (int)Math.Round(s.Average(r => r.Progress));
+    int? avgScore = scored.Count == 0 ? null : (int)Math.Round(scored.Average(r => r.AvgScore!.Value));
+    var active = s.Count == 0 ? 0 : s.Count(r => r.ActiveDays14 > 0) * 100 / s.Count;
+    string Heat(int? v) => v switch { null => "", < 40 => "heat-0", < 60 => "heat-1", < 80 => "heat-2", _ => "heat-3" };
+    var chart = new ChartSpec("line", Model.ActivityLabels, [new(L.T("Активные студенты", "Белсенді студенттер", "Active students"), Model.Activity)]);
+    var title = Model.FacultyId is int fid ? Model.Faculties.FirstOrDefault(f => f.Id == fid)?.Name : Model.Faculties.Count == 1 ? Model.Faculties[0].Name : L.T("Все факультеты", "Барлық факультеттер", "All faculties");
+}
+<div class="page-head">
+    <div>
+        <span class="badge badge-warning mb-2">@Html.Icon("landmark") @L.T("Деканат", "Деканат", "Dean's office")</span>
+        <h1>@title</h1>
+        <p>@L.T("Успеваемость и активность групп, студенты в зоне риска, отчёты.", "Топтардың үлгерімі мен белсенділігі, қауіп аймағындағы студенттер, есептер.", "Group performance and activity, at-risk students, reports.")
+            @if (Model.Semester != null) { <span> · @Model.Semester.Name</span> }</p>
+    </div>
+    <div class="flex gap-2 wrap">
+        @if (Model.Faculties.Count > 1)
+        {
+            <form method="get" action="/Dean"><select class="select" name="faculty" onchange="this.form.submit()" aria-label="@L.T("Факультет", "Факультет", "Faculty")"><option value="">@L.T("Все факультеты", "Барлық факультеттер", "All faculties")</option>@foreach (var f in Model.Faculties) { <option value="@f.Id" selected="@(Model.FacultyId == f.Id)">@f.Name</option> }</select></form>
+        }
+        <a class="btn btn-outline" href="/Structure">@Html.Icon("network") @L.T("Группы", "Топтар", "Groups")</a>
+        <a class="btn btn-primary" href="/Dean/Reports@(Model.FacultyId != null ? "?faculty=" + Model.FacultyId : "")">@Html.Icon("file-down") @L.T("Отчёт", "Есеп", "Report")</a>
+    </div>
+</div>
+
+@if (Model.Faculties.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("landmark", L.T("Факультет не назначен", "Факультет тағайындалмаған", "No faculty assigned"), L.T("Администратор назначает деканат факультету в разделе «Структура». После этого здесь появятся группы и студенты.", "Әкімші деканатты факультетке «Құрылым» бөлімінде тағайындайды. Содан кейін мұнда топтар мен студенттер шығады.", "An administrator assigns the dean’s office to a faculty under “Structure”. Groups and students appear here after that."))' />
+}
+else
+{
+<div class="grid cols-4 mb-6 stagger">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Студенты", "Студенттер", "Students")</span><span class="ibox">@Html.Icon("graduation-cap")</span></div><div class="stat-value" data-count="@s.Count">@s.Count</div><div class="text-xs subtle">@Model.Groups.Count @L.T("групп", "топ", "groups") · @Model.Courses @L.T("курсов", "курс", "courses") · @Model.Teachers @L.T("преп.", "оқыт.", "teachers")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">@avgProgress<small>%</small></div>@Html.Progress(avgProgress, "progress-sm")</div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний балл тестов", "Тесттердің орташа балы", "Avg test score")</span><span class="ibox">@Html.Icon("clipboard-check")</span></div><div class="stat-value">@(avgScore?.ToString() ?? "—")<small>@(avgScore != null ? "%" : "")</small></div><div class="text-xs subtle">@L.T("активны за 14 дней", "14 күнде белсенді", "active in 14 days"): @active%</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В зоне риска", "Қауіп аймағында", "At risk")</span><span class="ibox ibox-warning">@Html.Icon("alert-triangle")</span></div><div class="stat-value">@atRisk.Count</div><a class="text-xs card-link" href="/Dean/Students?risk=true@(Model.FacultyId != null ? "&faculty=" + Model.FacultyId : "")">@L.T("Открыть список", "Тізімді ашу", "Open the list")</a></div>
+</div>
+
+<div class="grid cols-main-side mb-6">
+    <section class="card">
+        <div class="card-head"><div><div class="card-title">@L.T("Активность по неделям", "Апталар бойынша белсенділік", "Weekly activity")</div><div class="card-sub">@L.T("Студенты, которые учились или играли хотя бы раз за неделю", "Аптасына кемінде бір рет оқыған немесе ойнаған студенттер", "Students who studied or played at least once a week")</div></div></div>
+        <div class="chart-box"><canvas data-chart="@UiHelpers.ChartJson(chart)" aria-label="@L.T("Активность по неделям", "Апталар бойынша белсенділік", "Weekly activity")"></canvas></div>
+    </section>
+    <section class="card">
+        <div class="card-head"><div class="card-title">@Html.Icon("alert-triangle", "icon-sm") @L.T("Кто выпадает и почему", "Кім қалып барады және неге", "Who is falling behind and why")</div></div>
+        @if (atRisk.Count == 0)
+        {
+            <p class="text-sm subtle">@L.T("Студентов в зоне риска нет.", "Қауіп аймағында студенттер жоқ.", "No students at risk.")</p>
+        }
+        else
+        {
+            <ul class="risk-list" style="list-style:none;margin:0;padding:0">
+                @foreach (var r in atRisk.Take(8))
+                {
+                    <li><span class="avatar avatar-sm av-@(r.Id % 6 + 1)">@string.Concat(r.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]))</span>
+                        <div class="grow"><b class="text-sm">@r.Name</b><div class="list-meta">@r.Group · @string.Join(", ", r.Reasons.Select(x => CohortStats.ReasonText(x, L)))</div></div></li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+<section class="card card-flush">
+    <div class="card-head" style="padding:18px 20px 0"><div class="card-title">@L.T("Группы", "Топтар", "Groups")</div></div>
+    @if (Model.Groups.Count == 0)
+    {
+        <partial name="_EmptyState" model='new EmptyState("users", L.T("Групп нет", "Топтар жоқ", "No groups"), L.T("Создайте группы в разделе «Структура» или импортируйте факультет.", "«Құрылым» бөлімінде топтар жасаңыз немесе факультетті импорттаңыз.", "Create groups under “Structure” or import a faculty."), null, L.T("Структура", "Құрылым", "Structure"), "/Structure")' />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-stack">
+                <thead><tr><th>@L.T("Группа", "Топ", "Group")</th><th>@L.T("Поток", "Ағын", "Cohort")</th><th class="num">@L.T("Студ.", "Студ.", "Stud.")</th><th class="num">@L.T("Прогресс", "Прогресс", "Progress")</th><th class="num">@L.T("Ср. балл", "Орт. балл", "Avg score")</th><th class="num">@L.T("Активны", "Белсенді", "Active")</th><th class="num">@L.T("Риск", "Қауіп", "Risk")</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var g in Model.Groups.OrderByDescending(g => g.AtRisk).ThenBy(g => g.Name))
+                    {
+                        <tr>
+                            <td class="cell-main"><b>@g.Name</b><div class="text-xs subtle">@g.Faculty</div></td>
+                            <td data-label="@L.T("Поток", "Ағын", "Cohort")">@(g.Year > 0 ? g.Year.ToString() : "—")</td>
+                            <td class="num" data-label="@L.T("Студ.", "Студ.", "Stud.")">@g.Students</td>
+                            <td class="num" data-label="@L.T("Прогресс", "Прогресс", "Progress")"><span class="heat-cell @Heat(g.Progress)">@g.Progress%</span></td>
+                            <td class="num" data-label="@L.T("Ср. балл", "Орт. балл", "Avg score")"><span class="heat-cell @Heat(g.AvgScore)">@(g.AvgScore?.ToString() ?? "—")@(g.AvgScore != null ? "%" : "")</span></td>
+                            <td class="num" data-label="@L.T("Активны", "Белсенді", "Active")">@g.ActivePct%</td>
+                            <td class="num" data-label="@L.T("Риск", "Қауіп", "Risk")">@if (g.AtRisk > 0) { <span class="badge badge-warning">@g.AtRisk</span> } else { <span class="subtle">0</span> }</td>
+                            <td><a class="btn btn-ghost btn-sm" href="/Dean/Students?group=@g.Id">@L.T("Студенты", "Студенттер", "Students")</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+}

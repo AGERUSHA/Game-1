@@ -1,0 +1,43 @@
+@model GameStatsPanel
+@{
+    ViewData["Title"] = L.T("Статистика игр", "Ойын статистикасы", "Game statistics");
+    ViewData["Nav"] = "a-games";
+    var days = ViewData["Days"] as int? ?? 30;
+    var leaders = ViewData["Leaders"] as List<GameService.Leader> ?? [];
+}
+
+<div class="page-head">
+    <div>
+        <h1>@L.T("Статистика игр", "Ойын статистикасы", "Game statistics")</h1>
+        <p>@L.T("Сколько играют, насколько успешно, где ошибаются и какие результаты сервер не засчитал.", "Қанша ойнайды, қаншалықты сәтті, қай жерде қателеседі және сервер қай нәтижелерді есептемеді.", "How much students play, how well, where they slip and which results the server rejected.")</p>
+    </div>
+    <div class="segmented">
+        @foreach (var d in new[] { 7, 30, 90, 365 })
+        {
+            <a class="@(d == days ? "active" : null)" href="/Admin/Games?days=@d">@d @L.T("дн.", "күн", "d")</a>
+        }
+    </div>
+</div>
+
+<div class="grid cols-4 mb-6 stagger">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Раундов", "Раунд", "Rounds")</span><span class="ibox">@Html.Icon("gamepad-2")</span></div><div class="stat-value">@UiHelpers.Num(Model.Rows.Sum(r => r.Plays))</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Выдано XP", "Берілген XP", "XP granted")</span><span class="ibox ibox-warning">@Html.Icon("zap")</span></div><div class="stat-value">+@UiHelpers.Num(Model.Rows.Sum(r => r.Xp))</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Побед", "Жеңіс", "Wins")</span><span class="ibox ibox-success">@Html.Icon("trophy")</span></div><div class="stat-value">@(Model.Rows.Sum(r => r.Plays) == 0 ? 0 : Model.Rows.Sum(r => r.Wins) * 100 / Model.Rows.Sum(r => r.Plays))%</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Отклонено", "Қабылданбады", "Rejected")</span><span class="ibox" style="color:var(--error-ink)">@Html.Icon("shield-alert")</span></div><div class="stat-value">@Model.Rows.Sum(r => r.Flagged)</div></div>
+</div>
+
+<div class="grid cols-main-side" style="align-items:start">
+    <div><partial name="~/Views/Games/_StatsPanel.cshtml" model="Model" /></div>
+    <aside class="card">
+        <div class="card-head"><div class="card-title">@Html.Icon("trophy", "icon-sm") @L.T("Турнир недели", "Апта турнирі", "Weekly tournament")</div></div>
+        @if (leaders.Count == 0) { <p class="text-sm muted">@L.T("На этой неделе ещё не играли.", "Бұл аптада әлі ойнаған жоқ.", "No games this week yet.")</p> }
+        <ol class="list" style="list-style:none;padding:0;margin:0">
+            @{ var rank = 0; }
+            @foreach (var p in leaders)
+            {
+                rank++;
+                <li class="list-item"><b class="tabular" style="width:22px">@rank</b><div class="grow"><div class="list-title">@p.Name</div><div class="list-meta">@(p.Group ?? "—") · @p.Rounds @L.T("игр", "ойын", "rounds")</div></div><span class="xp-chip">+@p.Xp</span></li>
+            }
+        </ol>
+    </aside>
+</div>

@@ -1,0 +1,53 @@
+@model List<CourseInvite>
+@inject ContentText Content
+@{
+    ViewData["Title"] = L.T("Мои приглашения", "Менің шақыруларым", "My invitations");
+    ViewData["Nav"] = "invites";
+    ViewData["Role"] = "student";
+    var inviters = ViewData["Inviters"] as Dictionary<int, string> ?? [];
+}
+<div class="page-head">
+    <div><h1>@ViewData["Title"]</h1><p>@L.T("Приглашения на курсы и ваши заявки.", "Курстарға шақырулар және өтінімдеріңіз.", "Course invitations and your join requests.")</p></div>
+    <a class="btn btn-primary" href="/join">@Html.Icon("key-round") @L.T("Ввести код курса", "Курс кодын енгізу", "Enter a course code")</a>
+</div>
+@if (Model.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("key-round", L.T("Приглашений нет", "Шақырулар жоқ", "No invitations"), L.T("Когда преподаватель пригласит вас на курс, приглашение появится здесь. Курс можно открыть и по коду с экрана.", "Оқытушы сізді курсқа шақырғанда, шақыру осында шығады. Курсты экрандағы код арқылы да ашуға болады.", "When a teacher invites you to a course it shows up here. You can also join with the code from the screen."), null, L.T("Ввести код", "Код енгізу", "Enter a code"), "/join")' />
+}
+else
+{
+    <div class="col gap-3 stagger">
+        @foreach (var i in Model)
+        {
+            var (cls, label) = i.Status switch
+            {
+                CourseInvite.Accepted => ("badge-success", L.T("Принято", "Қабылданды", "Accepted")),
+                CourseInvite.Declined => ("", L.T("Отклонено", "Бас тартылды", "Declined")),
+                CourseInvite.Expired => ("", L.T("Истекло", "Мерзімі өтті", "Expired")),
+                CourseInvite.Pending => ("badge-warning", L.T("Ждёт одобрения", "Мақұлдауды күтуде", "Awaiting approval")),
+                CourseInvite.Rejected => ("badge-error", L.T("Заявка отклонена", "Өтінім қабылданбады", "Request declined")),
+                _ => ("badge-primary", L.T("Новое", "Жаңа", "New")),
+            };
+            <div class="card flex items-center gap-4 wrap">
+                <span class="ibox">@Html.Icon(i.Status == CourseInvite.Pending ? "hourglass" : "mail-plus")</span>
+                <div class="grow" style="min-width:200px">
+                    <div class="list-title">@Content.X(i.Course.Title, L.Current)</div>
+                    <div class="list-meta">@inviters.GetValueOrDefault(i.InvitedById, "")@if (i.Section != null) { <span> · @i.Section.Name</span> } · @i.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</div>
+                </div>
+                <span class="badge @cls">@label</span>
+                @if (InviteService.IsOpen(i))
+                {
+                    <form method="post" action="/join/i/@i.Token" class="flex gap-2">
+                        @Html.AntiForgeryToken()
+                        <button class="btn btn-primary btn-sm" name="accept" value="true">@Html.Icon("check", "icon-sm") @L.T("Принять", "Қабылдау", "Accept")</button>
+                        <button class="btn btn-ghost btn-sm" name="accept" value="false">@L.T("Отклонить", "Бас тарту", "Decline")</button>
+                    </form>
+                }
+                else if (i.Status == CourseInvite.Accepted)
+                {
+                    <a class="btn btn-outline btn-sm" href="/Student/CourseDetails/@i.CourseId">@L.T("Открыть", "Ашу", "Open")</a>
+                }
+            </div>
+        }
+    </div>
+}

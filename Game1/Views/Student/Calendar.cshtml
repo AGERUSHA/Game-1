@@ -32,7 +32,10 @@
         <h1>@L.T("Календарь", "Күнтізбе", "Calendar")</h1>
         <p>@L.T("Дедлайны, тесты, занятия и консультации на одном экране.", "Мерзімдер, тесттер, сабақтар және кеңестер бір экранда.", "Deadlines, tests, classes and consultations on one screen.")</p>
     </div>
-    <button class="btn btn-outline" type="button" data-toast="@L.T("Синхронизация с Google Calendar появится вместе с бэкендом", "Google Calendar-мен синхрондау бэкендпен бірге қосылады", "Google Calendar sync arrives with the backend")" data-toast-icon="info">@Html.Icon("refresh-cw") Google Calendar</button>
+    <div class="flex gap-2 wrap">
+        <a class="btn btn-ghost" href="/Student/CalendarIcs" download>@Html.Icon("download") .ics</a>
+        <button class="btn btn-outline" type="button" data-modal-open="#feedModal">@Html.Icon("refresh-cw") @L.T("Подписаться в календаре", "Күнтізбеге жазылу", "Subscribe in a calendar")</button>
+    </div>
 </div>
 
 <div class="grid cols-main-side" style="align-items:start">
@@ -121,4 +124,21 @@
             <a class="btn btn-secondary btn-sm mt-4" href="/Settings">@L.T("Настроить", "Баптау", "Configure")</a>
         </section>
     </aside>
+</div>
+
+@{ var feedUrl = ViewData["FeedUrl"] as string ?? ""; var webcal = System.Text.RegularExpressions.Regex.Replace(feedUrl, "^https?://", "webcal://"); }
+<div class="modal-backdrop" id="feedModal">
+    <div class="modal">
+        <div class="flex items-center justify-between mb-4"><h2>@Html.Icon("calendar-clock") @L.T("Подписка на дедлайны", "Мерзімдерге жазылу", "Deadline subscription")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        <p class="text-sm muted">@L.T("Добавьте эту ссылку в Google Calendar, Outlook или календарь iPhone — новые дедлайны и тесты будут появляться там сами (календари обновляют подписку раз в несколько часов).", "Бұл сілтемені Google Calendar, Outlook немесе iPhone күнтізбесіне қосыңыз — жаңа мерзімдер мен тесттер өздігінен шығады (күнтізбелер жазылымды бірнеше сағат сайын жаңартады).", "Add this link to Google Calendar, Outlook or the iPhone calendar — new deadlines and tests show up there by themselves (calendars refresh subscriptions every few hours).")</p>
+        <div class="flex gap-2 mt-4">
+            <input class="input grow mono text-xs" readonly value="@feedUrl" data-feed-url onclick="this.select()" aria-label="@L.T("Ссылка подписки", "Жазылым сілтемесі", "Subscription link")" />
+            <button class="btn btn-secondary" type="button" onclick="navigator.clipboard.writeText(document.querySelector('[data-feed-url]').value); this.textContent = this.dataset.done" data-done="@L.T("Скопировано", "Көшірілді", "Copied")">@L.T("Копировать", "Көшіру", "Copy")</button>
+        </div>
+        <div class="flex gap-2 wrap mt-4">
+            <a class="btn btn-primary" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=@Uri.EscapeDataString(webcal)">@Html.Icon("chrome", "icon-sm") Google Calendar</a>
+            <a class="btn btn-outline" href="@webcal">@Html.Icon("calendar", "icon-sm") Outlook / Apple</a>
+        </div>
+        <p class="text-xs subtle mt-4">@Html.Icon("lock", "icon-sm") @L.T("Ссылка личная — не делитесь ею. Google может забрать календарь только с опубликованного сайта (https), не с localhost.", "Сілтеме жеке — ешкімге бермеңіз. Google күнтізбені тек жарияланған сайттан (https) ала алады, localhost-тан емес.", "The link is personal — don't share it. Google can only fetch it from a published site (https), not from localhost.")</p>
+    </div>
 </div>

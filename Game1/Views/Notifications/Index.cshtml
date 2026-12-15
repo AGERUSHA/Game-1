@@ -11,7 +11,7 @@
         ("yesterday", L.T("Вчера", "Кеше", "Yesterday")),
         ("earlier", L.T("Ранее", "Бұрынырақ", "Earlier")),
     };
-    string Tone(string cat) => cat switch { "grades" => "ibox-success", "deadlines" => "ibox-error", "ai" => "ibox-primary", _ => "ibox-warning" };
+    string Tone(string cat) => cat switch { "grades" => "ibox-success", "deadlines" => "ibox-error", "ai" => "ibox-primary", "system" => "ibox-info", _ => "ibox-warning" };
 }
 
 <div class="page-head">
@@ -20,7 +20,9 @@
         <p>@L.T("Оценки, дедлайны, советы AI и награды — всё в одном месте.", "Бағалар, мерзімдер, AI кеңестері және марапаттар — бәрі бір жерде.", "Grades, deadlines, AI tips and rewards in one place.")</p>
     </div>
     <div class="flex gap-2 wrap">
-        <button class="btn btn-outline" type="button" data-mark-all-read @(unread == 0 ? "disabled" : "")>@Html.Icon("check-check") @L.T("Прочитать все", "Барлығын оқу", "Mark all as read")</button>
+        <form method="post" asp-action="ReadAll">
+            <button class="btn btn-outline" type="submit" @(unread == 0 ? "disabled" : "")>@Html.Icon("check-check") @L.T("Прочитать все", "Барлығын оқу", "Mark all as read")</button>
+        </form>
         <a class="btn btn-ghost btn-icon" href="/Settings" title="@L.T("Настройки уведомлений", "Хабарландыру баптаулары", "Notification settings")" aria-label="@L.T("Настройки уведомлений", "Хабарландыру баптаулары", "Notification settings")">@Html.Icon("settings")</a>
     </div>
 </div>
@@ -33,6 +35,10 @@
         <button class="tab" data-filter="deadlines">@L.T("Дедлайны", "Мерзімдер", "Deadlines") <span class="count">@C("deadlines")</span></button>
         <button class="tab" data-filter="ai">AI <span class="count">@C("ai")</span></button>
         <button class="tab" data-filter="achievements">@L.T("Достижения", "Жетістіктер", "Achievements") <span class="count">@C("achievements")</span></button>
+        @if (C("system") > 0)
+        {
+            <button class="tab" data-filter="system">@L.T("Система", "Жүйе", "System") <span class="count">@C("system")</span></button>
+        }
     </div>
 
     <div id="feed">
@@ -65,20 +71,3 @@
     </div>
     <partial name="_EmptyState" model='new EmptyState("bell-off", L.T("Здесь пусто", "Мұнда бос", "Nothing here"), L.T("В этой категории нет уведомлений.", "Бұл санатта хабарландыру жоқ.", "No notifications in this category."), "#feed", Mood: "is-blink")' />
 </section>
-
-@section Scripts {
-<script>
-    // Visual only for now: mark everything as read on this page
-    document.querySelector("[data-mark-all-read]")?.addEventListener("click", (e) => {
-        document.querySelectorAll(".feed-item.is-unread").forEach(i => {
-            i.classList.remove("is-unread");
-            i.dataset.tags = i.dataset.tags.replace(" unread", "");
-            i.querySelector(".feed-dot")?.remove();
-        });
-        document.querySelector("[data-unread-badge]")?.remove();
-        document.querySelector("[data-unread-count]").textContent = "0";
-        e.currentTarget.disabled = true;
-        window.eduToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Все уведомления прочитаны", "Барлық хабарландырулар оқылды", "All notifications marked as read"))), "check-check");
-    });
-</script>
-}

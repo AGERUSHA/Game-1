@@ -2,7 +2,7 @@ namespace Game1.Models;
 
 // ------------------------------------------------------------------
 // Domain models for the UI prototype.
-// They intentionally mirror future SQL Server tables, so the mock data
+// They intentionally mirror future SQL Server tables, so the data
 // service can later be replaced with a real repository without touching views.
 // ------------------------------------------------------------------
 
@@ -39,10 +39,12 @@ public record Material(string Title, string Type, string Course, string Meta, st
 
 /// <summary>Lesson page: the lesson, where it sits in the course, and its neighbours.</summary>
 public record LessonPage(Course Course, string Module, Lesson Lesson, string Body, string? VideoEmbed,
-    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null);
+    int? PrevId, int? NextId, int Number, int Total, int? TestId = null, int? AssignmentId = null, bool ForeignVideo = false,
+    string Locale = "ru", bool Untranslated = false);
 
 /// <summary>Material page: text / video / file of one library item.</summary>
-public record MaterialPage(Material Material, int CourseId, string Body, string? VideoEmbed, string? FileUrl);
+/// <summary>ForeignVideo: the video is not in the viewer's language (no own-language video was added), so captions are on.</summary>
+public record MaterialPage(Material Material, int CourseId, string Body, string? VideoEmbed, string? FileUrl, bool ForeignVideo = false);
 
 /// <summary>Status: available | passed | retake | locked. LastAttemptId → result page of the latest finished attempt.</summary>
 public record TestItem(int Id, string Title, string Course, int Questions, int Minutes, int? BestScore, string Status, int Attempts, string Difficulty,
@@ -71,19 +73,18 @@ public record Achievement(string Emoji, string Title, string Description, bool U
 
 public record XpEvent(string Title, string Source, int Amount, string Date, string Icon);
 
-public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive);
+/// <param name="IdleDays">Days since the student last studied; -1 when unknown.</param>
+public record StudentRow(int Id, string Name, string Email, string Group, int Courses, int Progress, int AvgScore, int Xp, string Status, string LastActive, int IdleDays = -1);
 
-public record ReportItem(string Key, string Icon, string Title, string Description, string Updated, string[] Formats);
 
-public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true);
+public record AdminUser(string Name, string Email, string Role, string Status, string Joined, string LastSeen, int Id = 0, bool EmailConfirmed = true, bool TwoFactor = false);
 
-public record Notification(string Icon, string Title, string Time, bool Unread, string Kind);
+public record Notification(string Icon, string Title, string Time, bool Unread, string Kind, int Id = 0);
 
 /// <summary>Notifications page item. Category: grades | deadlines | ai | achievements. Day: today | yesterday | earlier.</summary>
 public record FeedItem(string Category, string Icon, string Label, string Title, string Text, string Time, bool Unread,
-    string Day, string? Action = null, string? Href = null, int Xp = 0);
+    string Day, string? Action = null, string? Href = null, int Xp = 0, int Id = 0);
 
-public record ChatMessage(string Author, string Text, string Time); // "ai" | "user"
 
 public record TopicScore(string Topic, int Score);
 
@@ -94,20 +95,28 @@ public record LeagueRow(int Rank, string Name, string Group, int WeekXp, int Cha
 }
 
 // ---- Study modules: flashcards, calendar, quests, shop ----
-public record Deck(int Id, string Title, string Course, int Total, int Learned, int Due, string Icon);
-public record Flashcard(string Front, string Back, string Topic, string? Code = null);
+public record Deck(int Id, string Title, string Course, int Total, int Learned, int Due, string Icon, bool Personal = false);
+public record Flashcard(string Front, string Back, string Topic, string? Code = null, int Id = 0);
 /// <summary>Kind: assignment | test | lesson | consult. Day = day of the current month.</summary>
 public record CalendarEvent(int Day, string Time, string Kind, string Title, string Course, string? Href = null);
 public record Quest(string Icon, string Title, string Text, int Done, int Goal, int Xp);
 /// <summary>Kind: boost | owl | theme. State: owned | equipped | buy.</summary>
-public record ShopItem(string Icon, string Kind, string Title, string Text, int Price, string State, string Tone);
+public record ShopItem(string Icon, string Kind, string Title, string Text, int Price, string State, string Tone, string Key = "", int Count = 0);
 
 // ---- Teacher: grading queue ----
 /// <summary>Kind: lab | course | test. Status: new | review | returned | graded.</summary>
 public record Submission(int Id, string Student, string Initials, string Group, string Title, string Course, string Kind,
     string SubmittedAgo, int AiMatch, string Status, bool Late, int MaxScore = 100);
-public record SubmissionDetail(Submission Info, string FileName, string Language, string Code, string AiSummary,
-    int Plagiarism, string[] Files, string? StudentComment);
+/// <summary>
+/// One work open for grading. Everything the teacher does not have yet is null and hides its block:
+/// the code window only appears for a text file we can read, the AI check only once there is a real one.
+/// </summary>
+public record SubmissionDetail(Submission Info, List<SubmittedFile> Files, string? StudentComment,
+    string? FileName = null, string? Language = null, string? Code = null, string? AiSummary = null,
+    int? Score = null, string? Feedback = null, int Xp = 0);
+
+/// <summary>Header of the grading page: how many works wait, how fast they get graded, the cohort average.</summary>
+public record ReviewStats(int Pending, double? TurnaroundHours, int? CohortAverage);
 
 // ---- Chart payload consumed by wwwroot/js/edu.js ----
 public record ChartSeries(string Label, int[] Data, string Color = "primary");
@@ -119,3 +128,9 @@ public record ChartSpec(string Type, string[] Labels, ChartSeries[] Series, bool
 /// </summary>
 public record EmptyState(string Icon, string Title, string Text, string? For = null,
     string? ActionText = null, string? ActionHref = null, string Mood = "is-thinking");
+
+// ---- Course studio translations (Views/Studio/_I18nPanes.cshtml) ----
+/// <summary>Kazakh and English versions of a studio form: the entity's I18n JSON and the translatable fields.</summary>
+public record I18nForm(string? Json, params I18nField[] Fields);
+/// <summary>Input: form input name without the language suffix; Field: key in the I18n JSON; Rows: 0 = single-line input.</summary>
+public record I18nField(string Input, string Field, string Label, int Rows = 0, bool Mono = false);

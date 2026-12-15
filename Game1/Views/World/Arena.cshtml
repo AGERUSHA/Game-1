@@ -1,0 +1,120 @@
+@model Game1.Controllers.WorldController.ArenaModel
+@{
+    ViewData["Title"] = "Game Arena";
+    ViewData["Nav"] = "arena";
+    var meId = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var scoreLabel = L.T("Очки", "Ұпай", "Score");
+    // Names of the "Digital world" concept next to the platform's own game names, and a typical match length
+    var alias = new Dictionary<string, string> { ["dark"] = "Mafia", ["spy"] = "Code Spy", ["battle"] = "Code Battle 3v3", ["run"] = "Code Run", ["memory"] = "Memory Duel", ["secret"] = "Secret Word", ["whoami"] = "Who Am I?" };
+    var minutes = new Dictionary<string, string> { ["fake"] = "6–10", ["buzz"] = "5–8", ["traitor"] = "6–10", ["spy"] = "5–10", ["dark"] = "10–20", ["run"] = "3–5", ["battle"] = "5–8", ["memory"] = "2–4", ["secret"] = "3–7", ["whoami"] = "5–8", ["taboo"] = "8–12" };
+    var cats = new[]
+    {
+        ("solo", "user-round", L.T("Одиночные", "Жеке", "Solo")),
+        ("friends", "users", L.T("С друзьями", "Достармен", "With friends")),
+        ("team", "shield", L.T("Командные", "Командалық", "Team")),
+        ("code", "code-2", L.T("Логика и код", "Логика және код", "Logic & code")),
+    };
+    // Solo games that also have a live duel (quick duel: pairs ↔ memory, blitz ↔ run)
+    var duels = new HashSet<string> { "pairs", "blitz", "kodl" };
+    int TierOf(GameInfo g) => Math.Clamp(g.Level.Id - 1, 0, 3);
+    Game1.Controllers.WorldController.ArenaCard Solo(GameInfo g)
+    {
+        var st = Model.Stats.GetValueOrDefault(g.Id);
+        return new($"/Games/Play/{g.Id}", g.Icon, g.Title, g.Tagline, g.Category, TierOf(g),
+            duels.Contains(g.Id) ? ["solo", "duel"] : ["solo"], "1", $"~{g.Minutes}", $"{g.Level.Icon} {g.Skill}", g.XpUpTo, st?.BestScore, st?.BestStars ?? 0, false);
+    }
+    Game1.Controllers.WorldController.ArenaCard Party(PartyGameInfo g) => new("/Party", g.Icon,
+        L.T(g.Title[0], g.Title[1], g.Title[2]) + (alias.TryGetValue(g.Id, out var a) && a != g.Title[2] ? $" · {a}" : ""),
+        L.T(g.Rules[0], g.Rules[1], g.Rules[2]), g.Teams ? "team" : "party",
+        g.Teams ? 2 : g.MaxPlayers >= 6 ? 1 : 0,
+        [.. (g.Id == "battle" ? new[] { "team" } : g.Teams ? ["friends"] : Game1.Services.Matchmaker.Games.Contains(g.Id) ? ["duel", "friends"] : ["friends"]), "voice"],
+        $"{g.MinPlayers}–{g.MaxPlayers}", minutes.GetValueOrDefault(g.Id, "5–10"), Mode(g.Teams), null, null, 0, true);
+    string Mode(bool teams) => teams ? L.T("Команды", "Командалар", "Teams") : L.T("Каждый за себя", "Әркім өзі үшін", "Free for all");
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+<section class="wd-hero ga-hero">
+    <span class="badge wd-badge">@Html.Icon("gamepad-2", "icon-sm") Game Arena</span>
+    <h1>@L.T("Игротека", "Ойынхана", "Game library")</h1>
+    <p>@L.T("Одиночные игры, комнаты с друзьями по короткому коду и командные матчи. Каждая партия — 2–10 минут, очки и награды считает сервер.", "Жеке ойындар, қысқа кодпен достармен бөлмелер және командалық матчтар. Әр ойын — 2–10 минут, ұпай мен марапатты сервер есептейді.", "Solo games, rooms with friends joined by a short code and team matches. Each game takes 2–10 minutes; the server keeps the score and the rewards.")</p>
+    <div class="wd-actions">
+        <a class="btn btn-jelly btn-gold" href="/Party">@Html.Icon("plus") @L.T("Создать комнату", "Бөлме құру", "Create a room")</a>
+        <a class="btn wd-ghost" href="/Party">@Html.Icon("key-round") @L.T("Войти по коду", "Кодпен кіру", "Join with a code")</a>
+        <a class="btn wd-ghost" href="/Games/Play/match3?cup=1">🏆 Daily Cup</a>
+    </div>
+</section>
+
+<nav class="ar-cats" aria-label="@L.T("Категории", "Санаттар", "Categories")">
+    @foreach (var (key, icon, label) in cats)
+    {
+        <a class="chip" href="#cat-@key">@Html.Icon(icon, "icon-sm") @label</a>
+    }
+    <a class="chip" href="#courses">@Html.Icon("book-open", "icon-sm") @L.T("По курсам", "Курстар бойынша", "By course")</a>
+</nav>
+
+@* ---------- Games by course (GameCourses) ---------- *@
+<section class="ga-sec" id="courses">
+    <h2 class="ga-ribbon">@Html.Icon("book-open") @L.T("Игры по курсам", "Курстар бойынша ойындар", "Games by course")</h2>
+    <p class="text-sm muted">@L.T("Игры, которые тренируют именно этот курс. Командные игры берут вопросы из банка выбранного курса.", "Дәл осы курсты жаттықтыратын ойындар. Командалық ойындар таңдалған курстың сұрақ банкінен алынады.", "Games that train this very course. Party games take their questions from the chosen course's bank.")</p>
+    <div class="ga-courses mt-3">
+        @foreach (var c in Model.Courses)
+        {
+            var mine = Model.All.Where(g => GameCourses.Special(g.Id, c.Title)).ToList();
+            <article class="ga-course">
+                <div class="flex items-center gap-2"><span class="ga-ico">@Html.Icon("book-marked")</span><h3 class="grow">@c.Title</h3><a class="btn btn-ghost btn-sm" href="/Student/CourseDetails/@c.Id" aria-label="@L.T("Курс", "Курс", "Course")">@Html.Icon("arrow-up-right", "icon-sm")</a></div>
+                <div class="ga-course-games">
+                    @foreach (var g in mine)
+                    {
+                        <a class="ga-pill" href="/Games/Play/@g.Id">@Html.Icon(g.Icon, "icon-sm") @g.Title @(Model.Stats.GetValueOrDefault(g.Id)?.Wins > 0 ? "✓" : "")</a>
+                    }
+                    <a class="ga-pill soft" href="/Games/Play/blitz">@Html.Icon("zap", "icon-sm") @L.T("Блиц и викторины", "Блиц және викториналар", "Blitz & quizzes")</a>
+                    <a class="ga-pill team" href="/Party">@Html.Icon("users", "icon-sm") @L.T("Командная игра по курсу", "Курс бойынша командалық ойын", "Team game on this course")</a>
+                </div>
+            </article>
+        }
+    </div>
+</section>
+
+<section class="ga-sec" id="cat-solo">
+    <h2 class="ga-ribbon">@Html.Icon("user-round") @L.T("Одиночные", "Жеке", "Solo")</h2>
+    <div class="ga-grid mt-3">
+        @foreach (var g in Model.Solo) { <partial name="_ArenaCard" model="Solo(g)" /> }
+    </div>
+</section>
+
+<section class="ga-sec" id="cat-friends">
+    <h2 class="ga-ribbon">@Html.Icon("users") @L.T("С друзьями", "Достармен", "With friends")</h2>
+    <p class="text-sm muted">@L.T("Создайте комнату, отправьте друзьям код из 6 символов и запустите игру, когда все готовы. Секретные роли и слова видит только тот, кому они положены.", "Бөлме құрып, достарыңызға 6 таңбалы кодты жіберіп, бәрі дайын болғанда ойынды бастаңыз. Құпия рөлдер мен сөздерді тек иесі көреді.", "Create a room, send friends the 6-character code and start when everyone is ready. Secret roles and words are only shown to whoever they belong to.")</p>
+    <div class="ga-grid mt-3">
+        @foreach (var g in Model.Friends) { <partial name="_ArenaCard" model="Party(g)" /> }
+    </div>
+</section>
+
+<section class="ga-sec" id="cat-team">
+    <h2 class="ga-ribbon">@Html.Icon("shield") @L.T("Командные", "Командалық", "Team")</h2>
+    <div class="ga-grid mt-3">
+        @foreach (var g in Model.Teams) { <partial name="_ArenaCard" model="Party(g)" /> }
+    </div>
+</section>
+
+<section class="ga-sec" id="cat-code">
+    <div class="flex items-center justify-between gap-3 wrap">
+        <h2 class="ga-ribbon">@Html.Icon("code-2") @L.T("Логика и код", "Логика және код", "Logic & code")</h2>
+        <a class="btn btn-outline btn-sm" href="/Code">Programming Zone @Html.Icon("arrow-right", "icon-sm")</a>
+    </div>
+    <div class="ga-grid mt-3">
+        @foreach (var g in Model.Code.Take(6)) { <partial name="_ArenaCard" model="Solo(g)" /> }
+    </div>
+</section>
+
+<section class="ga-sec ga-cup" id="cup">
+    <div class="card card-lg">
+        <h2 class="h-section">🏆 Daily Cup · Puzzle Masters</h2>
+        <p class="text-sm muted mt-1">@L.T($"Сегодня у всех один уровень Match-3 (№{WorldService.CupLevel(Progression.Today)}) и одинаковое поле. Считаются первые {WorldService.CupTries} попытки, результат проверяет сервер по вашим ходам.", $"Бүгін бәрінде бір Match-3 деңгейі (№{WorldService.CupLevel(Progression.Today)}) және бірдей өріс. Алғашқы {WorldService.CupTries} әрекет есептеледі, нәтижені сервер жүрістеріңіз бойынша тексереді.", $"Today everyone gets the same Match-3 level (#{WorldService.CupLevel(Progression.Today)}) and the same board. Your first {WorldService.CupTries} tries count; the server checks the result from your moves.")</p>
+        <a class="btn btn-jelly btn-gold mt-4" href="/Games/Play/match3?cup=1">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play") · @Math.Max(0, WorldService.CupTries - Model.CupTriesUsed)/@WorldService.CupTries</a>
+    </div>
+    <div class="card card-lg">
+        <h2 class="h-section">@L.T("Таблица дня", "Күн кестесі", "Today's table")</h2>
+        <partial name="_WorldTable" model="(Model.Cup, meId, scoreLabel)" />
+    </div>
+</section>

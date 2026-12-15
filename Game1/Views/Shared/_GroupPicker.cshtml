@@ -1,0 +1,32 @@
+@* Tree of faculties → groups with checkboxes (name="groups"). With Faculties = true a faculty checkbox posts name="faculties"
+   (the server expands it to every group, optionally of one intake year); otherwise it only ticks its groups. *@
+@model (List<Faculty> Tree, Dictionary<int, int> Sizes, HashSet<int> Selected, bool Faculties)
+@if (Model.Tree.Count == 0)
+{
+    <p class="text-xs subtle">@L.T("Групп пока нет — их создаёт администратор в разделе «Структура».", "Топтар әлі жоқ — оларды әкімші «Құрылым» бөлімінде жасайды.", "No groups yet — an administrator creates them under “Structure”.")</p>
+}
+else
+{
+    <div class="group-picker">
+        <div class="field-label-row"><span class="label">@L.T("Группы", "Топтар", "Groups")</span>
+            <input class="input input-sm gp-search" type="search" data-gp-search placeholder="@L.T("Найти группу", "Топты іздеу", "Find a group")" aria-label="@L.T("Найти группу", "Топты іздеу", "Find a group")" /></div>
+        <div class="gp-scroll">
+            @foreach (var f in Model.Tree)
+            {
+                var students = f.Groups.Sum(g => Model.Sizes.GetValueOrDefault(g.Id));
+                <div class="gp-faculty">
+                    <label class="check gp-head">
+                        <input type="checkbox" data-gp-faculty @(Model.Faculties ? Html.Raw($"name=\"faculties\" value=\"{f.Id}\"") : null) checked="@(f.Groups.Count > 0 && f.Groups.All(g => Model.Selected.Contains(g.Id)))" />
+                        <span><b>@f.Name</b> <small class="subtle">@f.Groups.Count @L.T("гр.", "топ", "groups") · @students @L.T("студ.", "студ.", "students")</small></span>
+                    </label>
+                    <div class="gp-groups">
+                        @foreach (var g in f.Groups)
+                        {
+                            <label class="check gp-group"><input type="checkbox" name="groups" value="@g.Id" data-gp-group checked="@Model.Selected.Contains(g.Id)" /> <span>@g.Name <small class="subtle">@(g.Year > 0 ? g.Year + " · " : "")@Model.Sizes.GetValueOrDefault(g.Id)</small></span></label>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}

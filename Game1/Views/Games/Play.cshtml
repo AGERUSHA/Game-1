@@ -1,15 +1,24 @@
 @model GameInfo
+@inject GameCatalog Catalog
 @{
+    var noGames = new EmptyState("gamepad-2", L.T("Вы ещё не играли", "Әлі ойнаған жоқсыз", "You haven't played yet"), L.T("Начните первую игру — здесь появятся ваши результаты.", "Алғашқы ойынды бастаңыз — нәтижелеріңіз осында шығады.", "Start your first game — your results will show up here."));
     Layout = "_FocusLayout";
     ViewData["Title"] = Model.Title;
     var god = ViewData["GameOfDay"] as bool? ?? false;
+    var history = ViewData["History"] as List<Game1.Models.GameSession> ?? [];
+    var stat = ViewData["Stat"] as Game1.Models.GameStat;
     string J(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+    string When(DateTime utc) => utc.ToLocalTime().ToString("dd.MM HH:mm");
+    string Dur(int s) => s >= 60 ? $"{s / 60}:{s % 60:00}" : $"0:{s:00}";
+    // Score of the last rounds, oldest first, for the small chart
+    var chartRounds = history.Where(h => h.Flag == null).Take(12).Reverse().ToList();
 }
 @section Head {
     <link rel="stylesheet" href="~/css/games.css" asp-append-version="true" />
 }
 
 <div class="game-app cat-@Model.Category" data-game="@Model.Id">
+    @Html.AntiForgeryToken()
     <header class="game-bar">
         <a class="btn btn-ghost btn-sm" href="/Games" aria-label="@L.T("К играм", "Ойындарға", "Back to games")">@Html.Icon("arrow-left") <span class="hide-sm">@L.T("Игры", "Ойындар", "Games")</span></a>
         <div class="game-name">
@@ -24,22 +33,68 @@
             <span class="hud hud-combo" data-hud="combo" hidden>🔥 <b>×2</b></span>
             <span class="hud hud-score" data-hud="score" hidden>@Html.Icon("star", "icon-sm") <b>0</b></span>
         </div>
+        <button class="btn btn-ghost btn-sm game-hint" type="button" data-game-hint hidden
+                aria-label="@L.T("Подсказка", "Кеңес", "Hint")">@Html.Icon("lightbulb", "icon-sm") <span class="hide-sm">@L.T("Подсказка", "Кеңес", "Hint")</span> <b>0</b></button>
+        <button class="icon-btn" type="button" data-game-music title="@L.T("Музыка в этой игре", "Осы ойындағы музыка", "Music in this game")" aria-label="@L.T("Музыка", "Музыка", "Music")"></button>
         <button class="icon-btn" type="button" data-game-sound title="@L.T("Звук", "Дыбыс", "Sound")" aria-label="@L.T("Звук", "Дыбыс", "Sound")"></button>
     </header>
 
     <main class="game-main">
+        <p class="game-hintbox" data-game-hintbox role="status" hidden></p>
         <partial name="~/Views/Games/Stages/_@(Model.Id).cshtml" model="Model" />
+
+        @* ---------- My history (server): shown with the intro screen, hidden while playing ---------- *@
+        <section class="card game-history mt-6" aria-labelledby="ghTitle">
+            <div class="card-head">
+                <div><div class="card-title" id="ghTitle">@Html.Icon("history", "icon-sm") @L.T("Моя история", "Менің тарихым", "My history")</div>
+                    <div class="card-sub">@L.T("Сохраняется на сервере — видна с любого устройства", "Серверде сақталады — кез келген құрылғыдан көрінеді", "Saved on the server — visible from any device")</div></div>
+                <a class="btn btn-ghost btn-sm" href="/Games/History?game=@Model.Id">@L.T("Вся история", "Барлық тарих", "Full history") @Html.Icon("arrow-right", "icon-sm")</a>
+            </div>
+            @if (stat == null || history.Count == 0)
+            {
+                <partial name="_EmptyState" model="noGames" />
+            }
+            else
+            {
+                <div class="gh-stats">
+                    <div><small>@L.T("Игр", "Ойын", "Played")</small><b>@stat.Plays</b></div>
+                    <div><small>@L.T("Побед", "Жеңіс", "Wins")</small><b>@stat.Wins</b></div>
+                    <div><small>@L.T("Рекорд", "Рекорд", "Best")</small><b>@UiHelpers.Num(stat.BestScore)</b></div>
+                    <div><small>@L.T("Звёзды", "Жұлдыз", "Stars")</small><b class="c-warning">@(new string('★', stat.BestStars))<span class="subtle">@(new string('★', 3 - stat.BestStars))</span></b></div>
+                    <div><small>XP</small><b>+@UiHelpers.Num(stat.TotalXp)</b></div>
+                    <div><small>@L.T("Время", "Уақыт", "Time")</small><b>@(stat.TotalSeconds / 60) @L.T("мин", "мин", "min")</b></div>
+                </div>
+                @if (chartRounds.Count >= 2)
+                {
+                    <div class="chart-box gh-chart"><canvas data-chart="@UiHelpers.ChartJson(new ChartSpec("line", chartRounds.Select(h => h.FinishedAt!.Value.ToLocalTime().ToString("dd.MM")).ToArray(), [new ChartSeries(L.T("Очки", "Ұпай", "Score"), chartRounds.Select(h => h.Score).ToArray())]))" aria-label="@L.T("Очки по раундам", "Раунд бойынша ұпай", "Score per round")"></canvas></div>
+                }
+                <ul class="gh-list">
+                    @foreach (var h in history.Take(8))
+                    {
+                        <li>
+                            <span class="gh-res @(h.Flag != null ? "flag" : h.Win ? "win" : "lose")">@Html.Icon(h.Flag != null ? "shield-alert" : h.Win ? "trophy" : "rotate-ccw", "icon-sm")</span>
+                            <div class="grow"><b>@UiHelpers.Num(h.Score)</b> <span class="c-warning">@(new string('★', h.Stars))</span>
+                                <div class="text-xs subtle">@When(h.FinishedAt!.Value) · @Dur(h.DurationSec)@(h.Steps > 0 ? $" · {h.Correct}/{h.Steps}" : "")</div></div>
+                            <span class="xp-chip">+@h.XpAwarded</span>
+                            @if (h.Steps > 0) { <a class="btn btn-ghost btn-sm" href="/Games/Round/@h.Id" aria-label="@L.T("Разбор", "Талдау", "Review")">@Html.Icon("list-checks", "icon-sm")</a> }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
     </main>
 
     <div class="game-owl" data-game-owl data-owl aria-hidden="true">
         <span class="owl-bubble above"></span>
-        <partial name="_Owl" model="8" />
+        <partial name="_Kitten" model="8" />
     </div>
 </div>
 
 @* ---------- Shared result dialog ---------- *@
 <div class="modal-backdrop" id="gameResult">
     <div class="modal game-result">
+        <div class="r-over" data-r-over hidden>@Html.Icon("skull") <b>@L.T("Игра окончена", "Ойын бітті", "Game over")</b></div>
+        <div class="r-chest" data-r-chest aria-hidden="true"><span class="r-chest-glow"></span><span class="r-chest-lid"></span><span class="r-chest-box"><i></i></span></div>
         <div class="r-stars" data-r-stars></div>
         <h2 data-r-title></h2>
         <p class="muted" data-r-text></p>
@@ -53,12 +108,17 @@
             <div class="r-bar"><i data-r-todaybar style="width:0"></i></div>
         </div>
         <div class="r-review" data-r-review hidden>
-            <span class="label-caps">@L.T("Разбор ошибок", "Қателерді талдау", "Mistake review")</span>
+            <div class="flex items-center justify-between"><span class="label-caps">@L.T("Разбор", "Талдау", "Review")</span><b class="text-sm" data-r-review-score></b></div>
             <ul></ul>
         </div>
         <div class="flex gap-2 wrap justify-center mt-6">
             <a class="btn btn-outline" href="/Games">@Html.Icon("layout-grid") @L.T("Другая игра", "Басқа ойын", "Another game")</a>
-            <button class="btn btn-primary" type="button" data-game-again>@Html.Icon("rotate-ccw") @L.T("Ещё раз", "Тағы бір рет", "Play again")</button>
+            @if (Catalog.Guide(Model.Id)?.CourseId is int courseId)
+            {
+                <a class="btn btn-outline" href="/Student/CourseDetails/@courseId">@Html.Icon("book-open") @L.T("Повторить тему", "Тақырыпты қайталау", "Review the topic")</a>
+            }
+            <a class="btn btn-outline" data-r-round hidden>@Html.Icon("list-checks") @L.T("Полный разбор", "Толық талдау", "Full review")</a>
+            <button class="btn btn-jelly btn-gold" type="button" data-game-again>@Html.Icon("rotate-ccw") @L.T("Ещё раз", "Тағы бір рет", "Play again")</button>
         </div>
     </div>
 </div>
@@ -67,18 +127,38 @@
 <script>
     window.GAME_OF_DAY = @(god ? "true" : "false");
     window.GAME_T = @Html.Raw(J(new {
-        xpBase = L.T("Очки за игру", "Ойын ұпайы", "Round points"),
-        xpPerfect = L.T("Без ошибок +50%", "Қатесіз +50%", "Perfect +50%"),
-        xpFirstWin = L.T("Первая победа дня", "Күннің алғашқы жеңісі", "First win today"),
-        xpGameOfDay = L.T("Игра дня ×2", "Күн ойыны ×2", "Game of the day ×2"),
-        xpRepeat = L.T("Повтор: {p}% XP", "Қайталау: {p}% XP", "Repeat: {p}% XP"),
-        xpCap = L.T("Дневной лимит", "Күндік шек", "Daily cap"),
         win = L.T("Отличная игра!", "Керемет ойын!", "Great game!"),
         lose = L.T("В следующий раз получится!", "Келесі жолы шығады!", "You'll get it next time!"),
+        saving = L.T("Сохраняем результат…", "Нәтиже сақталуда…", "Saving the result…"),
+        hintLeft = L.T("Подсказка-намёк: осталось {n} (клавиша H). Ответ не покажем — только направление", "Кеңес-ишара: {n} қалды (H пернесі). Жауапты көрсетпейміз — тек бағытын", "A nudge, not the answer: {n} left (key H)"),
+        hintNone = L.T("Подсказки закончились — дальше только своей головой!", "Кеңестер бітті — әрі қарай өз ақылыңмен!", "No hints left — you're on your own now!"),
+        hintStepUsed = L.T("На это задание подсказка уже была — пробуйте сами", "Бұл тапсырмаға кеңес берілді — өзіңіз көріңіз", "You've already had a hint here — give it a try"),
+        over = L.T("Игра окончена", "Ойын бітті", "Game over"),
+        overText = L.T("Продолжать больше нечем — но попытка засчитана. Попробуйте ещё раз!", "Жалғастыруға мүмкіндік қалмады — бірақ әрекет есептелді. Тағы көріңіз!", "Nothing left to continue with — but the attempt counts. Try again!"),
+        overLives = L.T("Жизни закончились", "Өмірлер бітті", "Out of lives"),
+        overTries = L.T("Попытки закончились", "Әрекеттер бітті", "Out of attempts"),
+        overTime = L.T("Время вышло", "Уақыт бітті", "Time's up"),
+        overStuck = L.T("Ходов больше нет", "Жүріс қалмады", "No moves left"),
+        offline = L.T("Нет связи с сервером — результат не сохранён", "Сервермен байланыс жоқ — нәтиже сақталмады", "No connection — the result wasn't saved"),
+        flagged = L.T("Результат не засчитан: слишком быстро или вне правил", "Нәтиже есептелмеді: тым жылдам немесе ережеден тыс", "Result not counted: too fast or out of the rules"),
+        yourAnswer = L.T("Ваш ответ:", "Сіздің жауабыңыз:", "Your answer:"),
+        rightAnswer = L.T("Верно:", "Дұрысы:", "Right:"),
+        askAi = L.T("Спросить AI", "AI-дан сұрау", "Ask AI"),
+        toCards = L.T("В карточки", "Карточкаға", "To flashcards"),
+        cardAdded = L.T("Добавлено", "Қосылды", "Added"),
+        cardsAuto = L.T("Ошибки добавлены в карточки: {n}", "Қателер карточкаларға қосылды: {n}", "Mistakes added to flashcards: {n}"),
+        practiceStart = L.T("Пробный раунд: пробуйте смело, очки не считаются", "Сынақ раунды: батыл көріңіз, ұпай есептелмейді", "Practice round: try freely, nothing is scored"),
+        practiceDone = L.T("Пробный раунд — без очков. Теперь можно играть по-настоящему!", "Сынақ раунды — ұпайсыз. Енді шынымен ойнауға болады!", "Practice round — not scored. Now play for real!"),
+        no3d = L.T("Ваше устройство не поддерживает 3D — включён лёгкий режим", "Құрылғыңыз 3D-ді қолдамайды, жеңіл режим қосылды", "Your device doesn't support 3D — light mode is on"),
         cheers = new[] { L.T("Точно!", "Дәл!", "Spot on!"), L.T("Так держать!", "Осылай жалғастыр!", "Keep it up!"), L.T("Ух ты, быстро!", "Ой, жылдам!", "Whoa, fast!"), L.T("Красиво!", "Әдемі!", "Nice one!"), L.T("Сеньорский уровень!", "Сеньор деңгейі!", "Senior-level!") },
         oops = new[] { L.T("Почти! Смотри внимательнее", "Сәл қалды! Мұқият қара", "Almost! Look closer"), L.T("Ничего, это опыт", "Оқасы жоқ, бұл тәжірибе", "No worries, that's experience"), L.T("Хитрый случай!", "Қулық жағдай!", "Tricky one!") },
     }));
 </script>
+<script type="module" src="~/js/games/edu3d.js" asp-append-version="true"></script>
+<script src="~/js/audio.js" asp-append-version="true"></script>
+<script>window.EduAudio?.setScene("@Model.Id");</script>
 <script src="~/js/games.js" asp-append-version="true"></script>
+<script src="~/js/games/terms.js" asp-append-version="true"></script>
 <script src="~/js/games/@(Model.Id).js" asp-append-version="true"></script>
+<script type="module" src="~/js/games/games3d.js" asp-append-version="true"></script>
 }

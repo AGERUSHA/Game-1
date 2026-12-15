@@ -1,0 +1,34 @@
+@model GameInfo
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("shuffle", L.T("Прочитайте определение и соберите термин из перепутанных букв.", "Анықтаманы оқып, араласқан әріптерден терминді құраңыз.", "Read the definition and build the term from the mixed-up letters.")),
+        ("mouse-pointer-click", L.T("Нажмите букву — она встанет в следующую клетку. Нажмите клетку — буква вернётся.", "Әріпті басыңыз — ол келесі ұяшыққа тұрады. Ұяшықты бассаңыз — әріп қайтады.", "Tap a letter to place it; tap a slot to send it back.")),
+        ("heart", L.T("Три сердечка. Неверное слово — котёнок покажет правильное.", "Үш жүрек. Сөз қате болса, мысық дұрысын көрсетеді.", "Three hearts. A wrong word — the kitten shows the right one.")),
+        ("lightbulb", L.T("Подсказка ставит следующую букву на место.", "Кеңес келесі әріпті орнына қояды.", "A hint puts the next letter in place.")),
+        ("keyboard", L.T("Можно печатать буквы с клавиатуры, Backspace стирает.", "Әріптерді пернетақтадан теруге болады, Backspace өшіреді.", "You can type the letters; Backspace erases.")),
+    };
+    ViewData["OptionTitles"] = new Dictionary<string, string> { ["topic"] = L.T("Тема", "Тақырып", "Topic") };
+    ViewData["Options"] = new (string, string, string)[]
+    {
+        ("topic", "all", L.T("Все темы", "Барлық тақырыптар", "All topics")),
+        ("topic", "code", L.T("Программирование", "Бағдарламалау", "Programming")),
+        ("topic", "data", "SQL"),
+        ("topic", "web", L.T("Веб", "Веб", "Web")),
+        ("topic", "cs", L.T("Алгоритмы", "Алгоритмдер", "Algorithms")),
+    };
+}
+<partial name="_GameIntro" model="Model" />
+
+<section class="scr-stage" data-game-stage hidden>
+    <div class="scr-card">
+        <span class="g-tag" data-scr-topic></span>
+        <p class="scr-def" data-scr-def></p>
+    </div>
+    <div class="scr-slots" data-scr-slots></div>
+    <div class="scr-tiles" data-scr-tiles></div>
+    <div class="flex justify-center mt-3"><button class="btn btn-ghost btn-sm" type="button" data-scr-clear>@Html.Icon("eraser", "icon-sm") @L.T("Стереть", "Өшіру", "Clear")</button></div>
+    <p class="sg-explain" data-sg-explain hidden></p>
+</section>
+
+<partial name="~/Views/Games/Stages/_SimpleText.cshtml" />

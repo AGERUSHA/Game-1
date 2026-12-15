@@ -49,22 +49,39 @@
     mc("cs", { ru: "Сколько бит в IPv4-адресе?", kk: "IPv4 мекенжайында неше бит?", en: "How many bits are in an IPv4 address?" }, "32", ["64", "128", "16"]),
   ];
 
-  const SECONDS = 60;
-  let queue, q, score, combo, answered, correct, shownAt, clock, review, over;
+  const SECONDS = 60, LIVES = 3;
+  let queue, q, score, combo, answered, correct, shownAt, clock, review, over, steps, lives;
 
   function start() {
     const topic = G.option("topic") || "all";
     queue = G.shuffle(topic === "all" ? BANK : BANK.filter(b => b.topic === topic));
-    score = 0; combo = 0; answered = 0; correct = 0; review = []; over = false;
-    G.hud.score(0); G.hud.combo(0);
-    clock?.stop(); clock = G.timer(SECONDS, (l, t) => G.hud.timer(l, t), finish).start();
+    score = 0; combo = 0; answered = 0; correct = 0; review = []; over = false; steps = []; lives = LIVES;
+    G.hud.score(0); G.hud.combo(0); G.hud.lives(lives, LIVES);
+    G.hints.setup({ max: 2, perStep: 1, provider: hint });
+    clock?.stop(); clock = G.timer(SECONDS, (l, t) => G.hud.timer(l, t), () => finish(T.overTime)).start();
     next();
+  }
+
+  /** A nudge: the area to think about, then one wrong option struck out. Never the answer. */
+  function hint(level) {
+    if (!q) return null;
+    const live = Array.from(document.querySelectorAll("[data-v]:not(:disabled)"));
+    // True/false has nothing to strike out, so it gets the "test it on an edge case" nudge
+    if (q.tf) return level === 1 ? T.nudgeAny : (T.nudges[q.topic] || T.nudgeAny);
+    if (level === 1 || live.length <= 2) return T.nudges[q.topic] || T.nudgeAny;
+    const wrong = live.filter(b => b.dataset.v !== String(q.a) && !b.classList.contains("out"));
+    if (!wrong.length) return T.nudges[q.topic] || T.nudgeAny;
+    const drop = wrong[Math.floor(Math.random() * wrong.length)];
+    drop.classList.add("out"); drop.disabled = true;
+    return T.nudgeDrop;
   }
 
   function next() {
     if (over) return;
+    G.hints.step();
     if (!queue.length) queue = G.shuffle(BANK);
     q = queue.pop(); shownAt = Date.now();
+    G.emit("blitz:question", { n: answered + 1 });
     $("[data-bz-topic]").textContent = T.topics[q.topic];
     $("[data-bz-q]").textContent = G.tr(q.q);
     const card = $("[data-bz-card]"); card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
@@ -78,6 +95,8 @@
     if (over || !btn) return;
     const ok = btn.dataset.v === String(q.a);
     answered++;
+    G.emit(ok ? "good" : "bad");
+    steps.push({ q: G.tr(q.q), answer: btn.querySelector("span:last-child")?.textContent || btn.dataset.v, right: q.tf ? (q.a ? T.yes : T.no) : q.a, ok, ms: Date.now() - shownAt });
     btn.classList.add(ok ? "ok" : "no");
     if (ok) {
       correct++; combo++;
@@ -87,22 +106,29 @@
       combo % 5 === 0 ? G.sfx.combo() : G.sfx.ok();
       if (combo % 5 === 0) G.owl.good();
     } else {
-      combo = 0; G.hud.combo(0); clock.add(-3); G.floatText(btn, "−3s", "bad"); G.sfx.bad(); G.shake($("[data-bz-card]"));
+      combo = 0; lives--; G.hud.combo(0); G.hud.lives(lives, LIVES);
+      clock.add(-3); G.floatText(btn, "−3s", "bad"); G.sfx.bad(); G.shake($("[data-bz-card]"));
       review.push(`${G.esc(G.tr(q.q))} → <b>${G.esc(q.tf ? (q.a ? T.yes : T.no) : q.a)}</b>`);
     }
     document.querySelectorAll("[data-v]").forEach(b => b.disabled = true);
+    if (lives <= 0) return setTimeout(() => finish(T.overLives), 900);   // three mistakes and the blitz is over
     setTimeout(next, ok ? 260 : 650);
   }
 
-  function finish() {
+  /** reason — set when the round ended because the player couldn't go on (time or lives). */
+  function finish(reason) {
     if (over) return; over = true; clock.stop();
     const acc = answered ? Math.round(correct / answered * 100) : 0;
+    const outOfLives = lives <= 0;
+    const hinted = G.hints.used;
     G.finish("blitz", {
-      win: correct >= 5, score, base: Math.min(60, correct * 3), perfect: correct >= 10 && correct === answered,
-      stars: correct >= 20 ? 3 : correct >= 12 ? 2 : correct >= 5 ? 1 : 0,
-      title: T.done, text: `${correct} ✓ · ${acc}%`,
-      stats: [{ label: T.answered, value: answered }, { label: T.correct, value: correct }, { label: T.score, value: score }],
-      review: review.slice(0, 6),
+      win: !outOfLives && correct >= 5, over: outOfLives, score, base: Math.min(60, correct * 3),
+      perfect: correct >= 10 && correct === answered && !hinted,
+      stars: outOfLives ? Math.min(1, correct >= 12 ? 1 : 0) : correct >= 20 && !hinted ? 3 : correct >= 12 ? 2 : correct >= 5 ? 1 : 0,
+      title: outOfLives ? T.overLives : T.done, text: `${correct} ✓ · ${acc}%` + (reason && outOfLives ? ` · ${reason}` : ""),
+      stats: [{ label: T.answered, value: answered }, { label: T.correct, value: correct }, { label: T.score, value: score },
+              ...(hinted ? [{ label: T.hints, value: hinted }] : [])],
+      review: review.slice(0, 6), steps,
     });
   }
 

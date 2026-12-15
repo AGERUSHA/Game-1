@@ -19,6 +19,8 @@ public class CourseEntity
 
     /// <summary>"What you'll learn" — one item per line.</summary>
     [MaxLength(2000)] public string Outcomes { get; set; } = "";
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 
     /// <summary>Author account; null for the demo courses seeded on first start.</summary>
     public int? TeacherId { get; set; }
@@ -34,6 +36,10 @@ public class CourseEntity
 
     [MaxLength(20)] public string Status { get; set; } = "published";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Last change made in the course studio. A demo course edited there is no longer overwritten by CourseSeed.</summary>
+    public DateTime? EditedAt { get; set; }
+    /// <summary>Why the admin sent the course back to draft; shown to the author until the next submission.</summary>
+    [MaxLength(1000)] public string? ReviewNote { get; set; }
 
     public List<ModuleEntity> Modules { get; set; } = [];
     public List<MaterialEntity> Materials { get; set; } = [];
@@ -45,6 +51,8 @@ public class ModuleEntity
     public int CourseId { get; set; }
     public CourseEntity Course { get; set; } = null!;
     [MaxLength(200)] public string Title { get; set; } = "";
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
     public int Order { get; set; }
     public List<LessonEntity> Lessons { get; set; } = [];
 }
@@ -64,6 +72,8 @@ public class LessonEntity
     public string Body { get; set; } = "";
     /// <summary>YouTube / video link for video lessons.</summary>
     [MaxLength(500)] public string? VideoUrl { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 }
 
 /// <summary>Library item of a course. Type: video | pdf | article | presentation.</summary>
@@ -78,6 +88,8 @@ public class MaterialEntity
     [MaxLength(50)] public string Meta { get; set; } = "";
     public string Body { get; set; } = "";
     [MaxLength(500)] public string? VideoUrl { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
     /// <summary>Uploaded file under wwwroot/uploads/materials (null until the teacher uploads one).</summary>
     [MaxLength(300)] public string? FileUrl { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -92,6 +104,9 @@ public class Enrollment
     public int CourseId { get; set; }
     public CourseEntity Course { get; set; } = null!;
     public int? Rating { get; set; }
+    /// <summary>Section of the course the student studies in (null = the course has no sections).</summary>
+    public int? SectionId { get; set; }
+    public CourseSection? Section { get; set; }
     public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
     /// <summary>Last lesson opened or completed — "Continue" on the dashboard goes to the most recent course.</summary>
     public DateTime LastActivityAt { get; set; } = DateTime.UtcNow;
@@ -105,6 +120,22 @@ public class LessonCompletion
     public int LessonId { get; set; }
     public LessonEntity Lesson { get; set; } = null!;
     public DateTime CompletedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// The content language a user picked for one course (kk | ru | en) — independent of the UI language.
+/// One row per user and course; visitors who are not signed in keep the choice in a cookie.
+/// </summary>
+public class CourseLanguage
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    public int CourseId { get; set; }
+    public CourseEntity Course { get; set; } = null!;
+    /// <summary>kk | ru | en</summary>
+    [MaxLength(5)] public string Locale { get; set; } = "ru";
+    public DateTime ChosenAt { get; set; } = DateTime.UtcNow;
 }
 
 /// <summary>Student × material: opened at least once ("studied") and / or bookmarked.</summary>
@@ -152,6 +183,8 @@ public class QuestionEntity
     [MaxLength(2000)] public string? Code { get; set; }
     /// <summary>Why the right answer is right — shown in the review after the test.</summary>
     [MaxLength(2000)] public string? Explanation { get; set; }
+    /// <summary>Kazakh / English versions of the texts: {"kk":{"Title":"…"},"en":{…}} (see Services/ContentText).</summary>
+    public string? I18n { get; set; }
 }
 
 /// <summary>

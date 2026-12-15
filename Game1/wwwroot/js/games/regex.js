@@ -45,8 +45,34 @@
         <b>${i + 1}</b><small>${st[i] ? "★".repeat(st[i]) : unlocked(i) ? "·" : "🔒"}</small></button>`).join("");
   }
 
+  /**
+   * Level 1 points at one example the expression still gets wrong; level 2 names the regex tool the
+   * level needs (anchor, escape, quantifier, backreference…). The pattern itself is never written out —
+   * "Сдаться" is the only way to see it, and it ends the round.
+   */
+  function hint(level) {
+    const L = LEVELS[lvl], src = $("[data-rx-input]").value;
+    if (solvedNow || givenUp) return null;
+    let re = null; try { re = src ? new RegExp(src) : null; } catch { re = null; }
+    if (level === 1) {
+      if (!re) return T.nudgeEmpty.replace("{w}", L.left[0]);
+      const missed = L.left.find(w => !re.test(w));
+      if (missed) return T.nudgeMissed.replace("{w}", missed);
+      const caught = L.right.find(w => re.test(w));
+      if (caught) return T.nudgeCaught.replace("{w}", caught);
+      return T.nudgeShort.replace("{n}", L.sol.length);
+    }
+    const sol = L.sol;
+    const tool = /\\1/.test(sol) ? "backref" : /^\^.*\$$/.test(sol) ? "anchors" : /\\\./.test(sol) ? "escape"
+      : /\{\d/.test(sol) ? "repeat" : /\|/.test(sol) ? "alt" : /\[/.test(sol) ? "cls"
+      : /\$$/.test(sol) ? "end" : /^\^/.test(sol) ? "start" : "quant";
+    return T.tools[tool] + " " + T.nudgeShort.replace("{n}", sol.length);
+  }
+
   function load() {
+    if (lvl == null || !LEVELS[lvl]) lvl = 0;   // e.g. "again" after the tutorial, before a level was picked
     const L = LEVELS[lvl]; solvedNow = false; givenUp = false;
+    G.hints.setup({ max: 2, perStep: 0, provider: hint });
     renderLevels();
     G.hud.progress(lvl + 1, LEVELS.length);
     $("[data-rx-title]").textContent = `${T.level} ${lvl + 1}. ${G.tr(L.t)}`;
@@ -58,6 +84,7 @@
   }
 
   function test() {
+    if (lvl == null || !LEVELS[lvl]) return;   // nothing to check before the first level opens
     const L = LEVELS[lvl], src = $("[data-rx-input]").value;
     $("[data-rx-len]").textContent = src.length;
     let re = null, err = "";
@@ -72,6 +99,9 @@
     };
     $("[data-rx-left]").innerHTML = L.left.map(w => row(w, true)).join("");
     $("[data-rx-right]").innerHTML = L.right.map(w => row(w, false)).join("");
+    G.emit("regex:test", {
+      left: L.left.map(w => ({ w, ok: re ? re.test(w) : null })), right: L.right.map(w => ({ w, ok: re ? !re.test(w) : null })), error: !!err,
+    });
     const all = re && L.left.every(w => re.test(w)) && L.right.every(w => !re.test(w));
     if (all && !solvedNow && !givenUp) win(src);
   }
@@ -88,21 +118,32 @@
     G.sfx.win(); G.owl.good();
     if (lvl < LEVELS.length - 1) $("[data-rx-next]").hidden = false;
     const total = Object.values(stars()).reduce((x, y) => x + y, 0), solved = Object.keys(stars()).length;
+    const hinted = G.hints.used;
     G.finish("regex", {
-      win: true, score: total * 10, base: 10 + s * 5, perfect: s === 3, stars: s,
+      steps: [{ q: `${G.tr(L.t)} — ${G.plain(G.tr(L.d))}`, answer: src, right: L.sol, ok: true, explain: "" }],
+      win: true, score: total * 10, base: 10 + s * 5, perfect: s === 3 && !hinted, stars: s,
       title: lvl === LEVELS.length - 1 ? T.allDone : `${T.level} ${lvl + 1} ✓`, text: `/${src}/`,
-      stats: [{ label: T.solvedCount, value: `${solved}/${LEVELS.length}` }, { label: T.stars, value: `★ ${total}` }],
+      stats: [{ label: T.solvedCount, value: `${solved}/${LEVELS.length}` }, { label: T.stars, value: `★ ${total}` },
+              ...(hinted ? [{ label: T.hints, value: hinted }] : [])],
     });
   }
 
+  /** Giving up is the one way to see the pattern — and it closes the round without stars. */
   function giveUp() {
-    givenUp = true; const L = LEVELS[lvl];
+    if (lvl == null || !LEVELS[lvl]) return;   // nothing to check before the first level opens
+    givenUp = true; const L = LEVELS[lvl], src = $("[data-rx-input]").value;
     $("[data-rx-input]").value = L.sol; test();
     const e = $("[data-rx-done]"); e.hidden = false; e.innerHTML = T.given.replace("{r}", `<code>/${G.esc(L.sol)}/</code>`);
     $("[data-rx-give]").disabled = true; $("[data-rx-input]").disabled = true;
     G.patch(s => { s.rxSeen ??= {}; s.rxSeen[lvl] = 1; }); renderLevels();
     if (lvl < LEVELS.length - 1) $("[data-rx-next]").hidden = false;
-    G.owl.think();
+    const total = Object.values(stars()).reduce((x, y) => x + y, 0);
+    G.gameOver("regex", {
+      steps: [{ q: `${G.tr(L.t)} — ${G.plain(G.tr(L.d))}`, answer: src, right: L.sol, ok: false, explain: G.plain(G.tr(L.d)) }],
+      score: total * 10, base: 0, stars: 0,
+      title: T.gaveUp, text: T.gaveUpText,
+      stats: [{ label: T.stars, value: `★ ${total}` }, ...(G.hints.used ? [{ label: T.hints, value: G.hints.used }] : [])],
+    });
   }
 
   document.addEventListener("input", e => { if (e.target.matches("[data-rx-input]")) test(); });

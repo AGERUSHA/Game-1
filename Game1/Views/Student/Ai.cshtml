@@ -2,87 +2,89 @@
 @{
     ViewData["Title"] = "AI Learning Assistant";
     ViewData["Nav"] = "ai";
-    var chat = Model.GetChat();
+    var history = ViewData["History"] as List<AiMessage> ?? [];
+    var aiOn = ViewData["AiOn"] as bool? == true;
+    var student = Model.GetStudent();
+    var courses = Model.GetCourses().Count(c => c.Enrolled);
     var topics = Model.GetTopicScores().Where(t => t.Score < 80).ToList();
-    string J(string s) => System.Text.Json.JsonSerializer.Serialize(s);
 }
 
 <div class="page-head">
     <div>
         <h1>@Html.Icon("sparkles", "icon-xl c-primary") AI Learning Assistant</h1>
-        <p>@L.T("Персональный AI-наставник: объясняет темы, анализирует ошибки и строит план обучения.", "Жеке AI-тәлімгер: тақырыптарды түсіндіреді, қателерді талдайды және оқу жоспарын құрады.", "Your personal AI mentor: explains topics, analyzes mistakes and builds a study plan.")</p>
+        <p>@L.T("Персональный AI-наставник: объясняет темы, помогает найти ошибку в коде и строит план обучения.", "Жеке AI-тәлімгер: тақырыптарды түсіндіреді, кодтағы қатені табуға көмектеседі.", "Your personal AI mentor: explains topics, helps find bugs in your code and builds a study plan.")</p>
     </div>
     <a class="btn btn-secondary" href="/Student/AiAnalysis">@Html.Icon("scan-search") @L.T("AI-разбор ошибок", "Қателердің AI-талдауы", "AI error analysis")</a>
 </div>
+
+@if (!aiOn)
+{
+    <div class="status-note mb-5">@Html.Icon("plug-zap", "icon-sm") @AiTutor.ErrorText("off", L)</div>
+}
 
 <div class="ai-layout">
     <section class="card ai-chat ai-glow">
         <div class="ai-head">
             <div class="ai-owl" data-owl id="aiOwl">
                 <span class="owl-bubble" role="status" aria-live="polite"></span>
-                <partial name="_Owl" model="Model.GetStudent().Level" />
+                <partial name="_Kitten" model="student.Level" />
             </div>
             <div class="grow">
-                <b>EDU AI Assistant</b>
-                <div class="list-meta"><span class="c-success">●</span> @L.T("Онлайн · знает ваш прогресс по 12 курсам", "Онлайн · 12 курс бойынша прогресіңізді біледі", "Online · knows your progress in 12 courses")</div>
+                <b>@L.T("Мысықай — AI-наставник", "Мысықай — AI-тәлімгер", "Mysykai — AI mentor")</b>
+                <div class="list-meta"><span class="@(aiOn ? "c-success" : "subtle")">●</span> @(aiOn ? L.T($"Онлайн · знает ваш прогресс по курсам: {courses}", $"Онлайн · {courses} курс бойынша прогресіңізді біледі", $"Online · knows your progress in {courses} courses") : L.T("Не подключён", "Қосылмаған", "Not connected"))</div>
             </div>
-            <div class="segmented hide-sm">
-                <button class="active">@L.T("Чат", "Чат", "Chat")</button>
-                <button>@L.T("Объяснение", "Түсіндіру", "Explain")</button>
-                <button>@L.T("Квиз", "Квиз", "Quiz")</button>
+            <div class="segmented hide-sm" id="aiMode">
+                <button class="active" data-mode="chat" type="button">@L.T("Чат", "Чат", "Chat")</button>
+                <button data-mode="explain" type="button">@L.T("Объяснение", "Түсіндіру", "Explain")</button>
+                <button data-mode="quiz" type="button">@L.T("Квиз", "Квиз", "Quiz")</button>
             </div>
-            <button class="icon-btn" aria-label="@L.T("Новый чат", "Жаңа чат", "New chat")" data-toast="@L.T("Новый диалог создан", "Жаңа диалог құрылды", "New conversation started")" data-toast-icon="message-square-plus">@Html.Icon("square-pen")</button>
+            <button class="btn btn-secondary btn-sm" id="aiTalk" type="button" hidden aria-pressed="false"
+                    title="@L.T("Разговаривать с Мысықай голосом", "Мысықаймен дауыспен сөйлесу", "Talk to Mysykai by voice")">@Html.Icon("audio-lines", "icon-sm") <span class="hide-sm">@L.T("Голос", "Дауыс", "Voice")</span></button>
+            <button class="icon-btn" id="aiNew" type="button" aria-label="@L.T("Новый чат", "Жаңа чат", "New chat")" title="@L.T("Новый чат", "Жаңа чат", "New chat")">@Html.Icon("square-pen")</button>
         </div>
 
         <div class="ai-messages" id="aiMessages">
-            <div class="text-center"><span class="badge">@L.T("Сегодня", "Бүгін", "Today")</span></div>
-            @foreach (var m in chat)
+            <div class="msg msg-ai">
+                <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
+                <div><div class="msg-bubble">@L.T($"Привет, {student.FirstName}! Спроси меня о любой теме курса, вставь код с ошибкой — разберёмся вместе. Готовое решение заданий я не пишу, но подскажу, как дойти до него самому.", $"Сәлем, {student.FirstName}! Курс тақырыбы бойынша сұра немесе қатесі бар кодты қой.", $"Hi, {student.FirstName}! Ask about any course topic or paste code with a bug — we'll figure it out together.")</div></div>
+            </div>
+            @foreach (var m in history)
             {
-                if (m.Author == "ai")
+                if (m.Role == "user")
                 {
-                    <div class="msg msg-ai">
-                        <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
-                        <div><div class="msg-bubble">@m.Text</div><div class="msg-time">@m.Time</div></div>
+                    <div class="msg msg-user">
+                        <span class="avatar avatar-sm av-1">@student.Initials</span>
+                        <div><div class="msg-bubble" style="white-space:pre-wrap">@m.Text</div><div class="msg-time">@m.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</div></div>
                     </div>
                 }
                 else
                 {
-                    <div class="msg msg-user">
-                        <span class="avatar avatar-sm av-1">АС</span>
-                        <div><div class="msg-bubble">@m.Text</div><div class="msg-time">@m.Time</div></div>
+                    <div class="msg msg-ai">
+                        <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
+                        <div><div class="msg-bubble">@Html.Rich(m.Text)</div><div class="msg-time">@m.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</div></div>
                     </div>
                 }
             }
-            <div class="msg msg-ai">
-                <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
-                <div>
-                    <div class="msg-bubble">
-                        @L.T("Вот пример запроса:", "Міне, сұрау мысалы:", "Here's an example query:")
-                        <pre class="question-code" style="margin:10px 0 4px;white-space:pre">SELECT s.name, c.title
-FROM students s
-LEFT JOIN courses c ON c.id = s.course_id;</pre>
-                    </div>
-                    <div class="flex gap-2 mt-2">
-                        <button class="btn btn-ghost btn-sm" data-toast="@L.T("Спасибо за отзыв!", "Пікіріңізге рахмет!", "Thanks for the feedback!")" aria-label="Like">@Html.Icon("thumbs-up", "icon-sm")</button>
-                        <button class="btn btn-ghost btn-sm" data-toast="@L.T("Скопировано", "Көшірілді", "Copied")" data-toast-icon="copy" aria-label="Copy">@Html.Icon("copy", "icon-sm")</button>
-                    </div>
-                </div>
-            </div>
         </div>
 
         <div class="ai-suggest" id="aiSuggest">
-            <button class="chip">@Html.Icon("lightbulb", "icon-sm") @L.T("Объясни тему проще", "Тақырыпты қарапайымырақ түсіндір", "Explain it more simply")</button>
-            <button class="chip">@Html.Icon("compass", "icon-sm") @L.T("Что мне изучить дальше?", "Әрі қарай не оқуым керек?", "What should I learn next?")</button>
-            <button class="chip">@Html.Icon("help-circle", "icon-sm") @L.T("Почему я ошибся?", "Неге қателестім?", "Why was I wrong?")</button>
-            <button class="chip">@Html.Icon("list-checks", "icon-sm") @L.T("Сделай мини-тест", "Шағын тест жаса", "Make a mini quiz")</button>
+            <button class="chip" type="button">@Html.Icon("lightbulb", "icon-sm") @L.T("Объясни тему проще", "Тақырыпты қарапайымырақ түсіндір", "Explain it more simply")</button>
+            <button class="chip" type="button">@Html.Icon("compass", "icon-sm") @L.T("Что мне изучить дальше?", "Әрі қарай не оқуым керек?", "What should I learn next?")</button>
+            <button class="chip" type="button">@Html.Icon("bug", "icon-sm") @L.T("Найди ошибку в моём коде", "Кодымдағы қатені тап", "Find the bug in my code")</button>
+            <button class="chip" type="button">@Html.Icon("list-checks", "icon-sm") @L.T("Сделай мини-тест по моей слабой теме", "Әлсіз тақырыбым бойынша шағын тест жаса", "Quiz me on my weak topic")</button>
         </div>
 
         <form class="ai-input" id="aiForm">
-            <button class="icon-btn" type="button" aria-label="@L.T("Прикрепить", "Тіркеу", "Attach")">@Html.Icon("paperclip")</button>
-            <input id="aiText" placeholder="@L.T("Задайте вопрос…", "Сұрақ қойыңыз…", "Ask a question…")" autocomplete="off" aria-label="@L.T("Сообщение", "Хабарлама", "Message")" />
-            <button class="icon-btn hide-sm" type="button" aria-label="@L.T("Голос", "Дауыс", "Voice")">@Html.Icon("mic")</button>
+            @Html.AntiForgeryToken()
+            <textarea id="aiText" rows="1" placeholder="@L.T("Задайте вопрос или вставьте код…", "Сұрақ қойыңыз немесе код қойыңыз…", "Ask a question or paste code…")" aria-label="@L.T("Сообщение", "Хабарлама", "Message")" maxlength="4000" style="flex:1;resize:none;border:0;background:transparent;font:inherit;color:inherit;outline:none;max-height:160px"></textarea>
+            <select class="ai-mic-lang" id="aiMicLang" hidden aria-label="@L.T("Язык речи", "Сөйлеу тілі", "Speech language")" title="@L.T("На каком языке вы говорите", "Қай тілде сөйлейсіз", "The language you speak")">
+                <option value="kk">KZ</option><option value="ru">RU</option><option value="en">EN</option>
+            </select>
+            <button class="icon-btn ai-mic" id="aiMic" type="button" hidden aria-pressed="false"
+                    aria-label="@L.T("Сказать голосом", "Дауыспен айту", "Speak")" title="@L.T("Сказать голосом", "Дауыспен айту", "Speak")">@Html.Icon("mic")</button>
             <button class="btn btn-primary btn-icon" type="submit" aria-label="@L.T("Отправить", "Жіберу", "Send")">@Html.Icon("send-horizontal")</button>
         </form>
+        <div class="ai-voice-status" id="aiVoiceStatus" role="status" aria-live="polite" hidden></div>
     </section>
 
     <aside class="col gap-5">
@@ -98,6 +100,10 @@ LEFT JOIN courses c ON c.id = s.course_id;</pre>
         </div>
         <div class="card">
             <div class="card-head"><div class="card-title">@Html.Icon("crosshair", "c-warning") @L.T("Ваш фокус", "Сіздің фокусыңыз", "Your focus")</div><span class="text-xs subtle">@L.T("слабые темы", "әлсіз тақырыптар", "weak topics")</span></div>
+            @if (topics.Count == 0)
+            {
+                <p class="text-sm muted">@L.T("Пройдите пару тестов — здесь появятся темы, которые стоит подтянуть.", "Бірнеше тест тапсырыңыз.", "Take a couple of quizzes to see topics to work on.")</p>
+            }
             @foreach (var t in topics)
             {
                 <div class="mb-4">
@@ -107,14 +113,6 @@ LEFT JOIN courses c ON c.id = s.course_id;</pre>
             }
             <a class="btn btn-secondary btn-block btn-sm" href="/Student/AiAnalysis">@L.T("Подробный разбор", "Толық талдау", "Detailed review")</a>
         </div>
-        <div class="card card-soft">
-            <div class="flex items-center gap-3"><span class="ibox ibox-solid">@Html.Icon("calendar-check")</span><div><b>@L.T("План на сегодня", "Бүгінгі жоспар", "Today's plan")</b><div class="list-meta">3 @L.T("задачи", "тапсырма", "tasks") · ~45 @L.T("мин", "мин", "min")</div></div></div>
-            <div class="list mt-4">
-                <label class="check list-item"><input type="checkbox" checked /> SQL JOIN: @L.T("шпаргалка", "анықтамалық", "cheat sheet")</label>
-                <label class="check list-item"><input type="checkbox" data-xp="40" /> Eloquent Relationships</label>
-                <label class="check list-item"><input type="checkbox" data-xp="120" /> @L.T("Тест по MVC", "MVC тесті", "MVC quiz")</label>
-            </div>
-        </div>
     </aside>
 </div>
 
@@ -123,46 +121,226 @@ LEFT JOIN courses c ON c.id = s.course_id;</pre>
 (function () {
     const box = document.getElementById("aiMessages");
     const input = document.getElementById("aiText");
-    const replies = [
-        @Html.Raw(J(L.T("Хороший вопрос! Если коротко: JOIN соединяет строки двух таблиц по общему полю. Представьте, что вы склеиваете два списка по номеру студента. 🙂", "Жақсы сұрақ! Қысқаша айтқанда: JOIN екі кестенің жолдарын ортақ өріс бойынша біріктіреді. Екі тізімді студент нөмірі бойынша желімдеп жатқаныңызды елестетіңіз. 🙂", "Great question! In short: a JOIN combines rows from two tables by a shared column. Picture gluing two lists together by student ID. 🙂"))),
-        @Html.Raw(J(L.T("Судя по вашим результатам, следующий лучший шаг — урок «Eloquent Relationships», затем тест по MVC. Это даст примерно +160 XP.", "Нәтижелеріңізге қарағанда, келесі ең жақсы қадам — «Eloquent Relationships» сабағы, содан кейін MVC тесті. Бұл шамамен +160 XP береді.", "Based on your results, the best next step is the “Eloquent Relationships” lesson, then the MVC quiz. That's about +160 XP."))),
-        @Html.Raw(J(L.T("В вопросе 5 вы выбрали «строка с NULL», но это поведение LEFT JOIN. INNER JOIN просто исключает строки без совпадений.", "5-сұрақта сіз «NULL бар жол» дегенді таңдадыңыз, бірақ бұл LEFT JOIN әрекеті. INNER JOIN сәйкестігі жоқ жолдарды жай ғана алып тастайды.", "In question 5 you chose “a row with NULLs”, but that's LEFT JOIN behaviour. INNER JOIN simply drops rows without a match.")))
-    ];
-    let n = 0;
+    const form = document.getElementById("aiForm");
+    const token = form.querySelector("input[name=__RequestVerificationToken]").value;
+    const owl = document.getElementById("aiOwl");
+    let mode = "chat", busy = false;
     const time = () => new Date().toTimeString().slice(0, 5);
     const scroll = () => box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
 
-    function add(author, text) {
+    function add(author, content, isHtml) {
         const wrap = document.createElement("div");
         wrap.className = "msg msg-" + author;
         wrap.innerHTML = author === "ai"
             ? `<span class="ai-avatar sm"><i data-lucide="sparkles" class="icon"></i></span><div><div class="msg-bubble"></div><div class="msg-time">${time()}</div></div>`
-            : `<span class="avatar avatar-sm av-1">АС</span><div><div class="msg-bubble"></div><div class="msg-time">${time()}</div></div>`;
-        wrap.querySelector(".msg-bubble").textContent = text;
+            : `<span class="avatar avatar-sm av-1">@student.Initials</span><div><div class="msg-bubble" style="white-space:pre-wrap"></div><div class="msg-time">${time()}</div></div>`;
+        const bubble = wrap.querySelector(".msg-bubble");
+        if (isHtml) bubble.innerHTML = content;   // server-rendered, already escaped (RichText)
+        else bubble.textContent = content;
         box.appendChild(wrap); window.eduIcons(); scroll();
         return wrap;
     }
-    function ask(text) {
-        if (!text.trim()) return;
+
+    async function post(url, data) {
+        const body = new FormData();
+        body.set("__RequestVerificationToken", token);
+        for (const k in data) body.set(k, data[k]);
+        const r = await fetch(url, { method: "POST", body });
+        if (!r.ok) return { ok: false, error: "@L.T("Ошибка сервера. Попробуйте ещё раз.", "Сервер қатесі.", "Server error. Try again.")" };
+        return r.json();
+    }
+
+    async function ask(text) {
+        text = text.trim();
+        if (!text || busy) return;
+        busy = true;
         add("user", text);
         const typing = document.createElement("div");
         typing.className = "msg msg-ai";
         typing.innerHTML = `<span class="ai-avatar sm"><i data-lucide="sparkles" class="icon"></i></span><div class="msg-bubble"><span class="typing"><i></i><i></i><i></i></span></div>`;
         box.appendChild(typing); window.eduIcons(); scroll();
-        // Ух "thinks" while the answer is being generated
-        const owl = document.getElementById("aiOwl");
         owl.classList.add("is-thinking");
         window.eduOwl?.say(owl, EDU_T.thinking, 1400);
-        // Mock AI response (no real AI API at this stage)
-        setTimeout(() => {
-            typing.remove(); add("ai", replies[n++ % replies.length]);
+        try {
+            const res = await post("/Ai/Ask", { text, mode: voice.talking ? "voice" : mode });
+            typing.remove();
+            if (res.ok) {
+                const msg = add("ai", res.html, true);
+                voice.decorate(msg);
+                if (voice.talking) voice.speak(msg.querySelector(".msg-bubble").textContent, () => voice.listen());
+                window.eduOwl?.mood(owl, "is-happy", 900); window.eduOwl?.hop(owl);
+            } else {
+                add("ai", res.error);
+                window.eduOwl?.mood(owl, "is-sad", 1200);
+                voice.stop();
+            }
+        } catch {
+            typing.remove();
+            add("ai", "@L.T("Нет связи с сервером.", "Сервермен байланыс жоқ.", "No connection.")");
+        } finally {
             owl.classList.remove("is-thinking");
-            window.eduOwl?.mood(owl, "is-happy", 900); window.eduOwl?.hop(owl);
-        }, 1800);
+            busy = false;
+        }
     }
-    document.getElementById("aiForm").addEventListener("submit", e => { e.preventDefault(); ask(input.value); input.value = ""; });
+
+    form.addEventListener("submit", e => { e.preventDefault(); const t = input.value; input.value = ""; input.style.height = ""; ask(t); });
+    input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    input.addEventListener("input", () => { input.style.height = ""; input.style.height = Math.min(input.scrollHeight, 160) + "px"; });
     document.querySelectorAll("#aiSuggest .chip").forEach(c => c.addEventListener("click", () => ask(c.textContent.trim())));
+    document.querySelectorAll("#aiMode [data-mode]").forEach(b => b.addEventListener("click", () => {
+        mode = b.dataset.mode;
+        document.querySelectorAll("#aiMode [data-mode]").forEach(x => x.classList.toggle("active", x === b));
+    }));
+    document.getElementById("aiNew").addEventListener("click", async () => {
+        if (!confirm("@L.T("Начать новый чат? История этого диалога удалится.", "Жаңа чат бастау керек пе?", "Start a new chat? This conversation will be deleted.")")) return;
+        await post("/Ai/Clear", {});
+        box.querySelectorAll(".msg").forEach((m, i) => { if (i > 0) m.remove(); });
+        window.eduToast?.("@L.T("Новый диалог начат", "Жаңа диалог басталды", "New conversation started")", "message-square-plus");
+    });
     box.scrollTop = box.scrollHeight;
+
+    /* ---------- Voice: browser speech recognition + speech synthesis (free, no server) ---------- */
+    const voice = (() => {
+        const S = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const synth = window.speechSynthesis;
+        const tags = { kk: "kk-KZ", ru: "ru-RU", en: "en-US" };
+        // Language of a text: Kazakh letters → kk, mostly Cyrillic → ru, otherwise en. Voice follows the text, not the interface.
+        const detect = t => /[әғқңөұүһі]/i.test(t) ? "kk"
+            : (t.match(/[а-яё]/gi) || []).length >= (t.match(/[a-z]/gi) || []).length ? "ru" : "en";
+        const langSel = document.getElementById("aiMicLang");
+        let micLang = (() => { try { return localStorage.getItem("edu_mic_lang"); } catch { return null; } })() || "@L.Current";
+        function setMicLang(l) {
+            if (!tags[l]) return;
+            micLang = l; langSel.value = l;
+            try { localStorage.setItem("edu_mic_lang", l); } catch { }
+        }
+        const txt = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            listening = L.T("Слушаю… говорите", "Тыңдап тұрмын… сөйлеңіз", "Listening… speak now"),
+            speaking = L.T("Мысықай отвечает… (нажмите «Голос», чтобы остановить)", "Мысықай жауап беріп жатыр… (тоқтату үшін «Дауыс» басыңыз)", "Mysykai is answering… (press Voice to stop)"),
+            thinking = L.T("Думаю…", "Ойланып жатырмын…", "Thinking…"),
+            noMic = L.T("Нет доступа к микрофону. Разрешите его в настройках браузера.", "Микрофонға рұқсат жоқ. Браузер баптауларында рұқсат етіңіз.", "No microphone access. Allow it in the browser settings."),
+            unsupported = L.T("Голосовой ввод работает в Chrome и Edge.", "Дауыспен енгізу Chrome мен Edge-те жұмыс істейді.", "Voice input works in Chrome and Edge."),
+            listen = L.T("Озвучить ответ", "Жауапты дауыстап оқу", "Read aloud"),
+            noKazakh = L.T("В этом браузере нет казахского голоса — читаю русским. Без акцента: откройте сайт в Microsoft Edge.",
+                           "Бұл браузерде қазақша дауыс жоқ — орысша дауыспен оқимын. Акцентсіз тыңдау үшін сайтты Microsoft Edge-те ашыңыз.",
+                           "This browser has no Kazakh voice, so a Russian one reads it. For a native voice open the site in Microsoft Edge."),
+        }));
+        const talkBtn = document.getElementById("aiTalk"), micBtn = document.getElementById("aiMic");
+        const status = document.getElementById("aiVoiceStatus");
+        const state = { talking: false, rec: null };
+
+        function show(t) { status.hidden = !t; status.textContent = t || ""; }
+
+        // Mysykai is a girl: a soft, natural female voice of the text's language, in order of preference
+        // (Edge online voices first: Svetlana / Dariya for Russian, Aigul for Kazakh, Jenny / Aria / Emma for English).
+        // Male voices are never used.
+        const preferred = {
+            ru: [/Svetlana.*(Online|Natural)/i, /Dariya.*(Online|Natural)/i, /Svetlana/i, /Dariya/i, /Irina/i, /Milena/i, /Google/i],
+            kk: [/Aigul.*(Online|Natural)/i, /Aigul/i],
+            en: [/Jenny.*(Online|Natural)/i, /Aria.*(Online|Natural)/i, /Emma.*(Online|Natural)/i, /Ava.*(Online|Natural)/i, /Michelle/i, /Sonia/i, /Libby/i, /Zira/i, /Samantha/i, /Google US/i],
+        };
+        const male = /\b(Dmitry|Pavel|Daulet|Guy|Andrew|Brian|Christopher|Eric|Roger|Steffan|David|Mark|George|Ryan|Thomas|Davis|Tony|Jason|Maxim|Yuri|Alex|Daniel|Fred|Male)\b/i;
+        function pickVoice(l) {
+            const of = (synth?.getVoices() || []).filter(v => v.lang.toLowerCase().replace("_", "-").startsWith(l) && !male.test(v.name));
+            for (const re of preferred[l] || []) { const v = of.find(x => re.test(x.name)); if (v) return v; }
+            return of.find(v => /natural|online|neural/i.test(v.name)) || of[0] || null;
+        }
+        // A light lift keeps it young and warm without sounding robotic.
+        const voicePitch = v => /natural|online|neural/i.test(v?.name || "") ? 1.12 : 1.2;
+
+        let hinted = false;
+        function speak(text, done) {
+            if (!synth || !text) { done?.(); return; }
+            synth.cancel();
+            const l = detect(text);
+            let v = pickVoice(l);
+            if (!v && l === "kk") {
+                // No Kazakh voice in this browser: a Russian one reads it with an accent, so say where a native one is.
+                v = pickVoice("ru");
+                if (!hinted) { hinted = true; window.eduToast?.(txt.noKazakh, "volume-x"); }
+            }
+            // Long answers are split into sentences: some engines stop reading after ~15 seconds of one utterance.
+            const parts = text.replace(/\s+/g, " ").match(/[^.!?…]+[.!?…]*/g) || [text];
+            parts.forEach((p, i) => {
+                const u = new SpeechSynthesisUtterance(p.trim());
+                u.lang = v?.lang || tags[l]; if (v) u.voice = v;
+                u.pitch = voicePitch(v); u.rate = 1.0;
+                if (i === parts.length - 1) u.onend = () => { show(""); done?.(); };
+                synth.speak(u);
+            });
+            if (state.talking) show(txt.speaking);
+            owl.classList.add("is-talking");
+            const tick = setInterval(() => { if (!synth.speaking) { owl.classList.remove("is-talking"); clearInterval(tick); } }, 300);
+        }
+
+        function listen() {
+            if (!S || busy) return;
+            synth?.cancel();
+            const rec = state.rec = new S();
+            rec.lang = tags[micLang] || "ru-RU"; rec.interimResults = true; rec.continuous = false;
+            let finalText = "";
+            micBtn.classList.add("is-on"); micBtn.setAttribute("aria-pressed", "true");
+            show(txt.listening);
+            rec.onresult = e => {
+                let interim = "";
+                for (const r of e.results) (r.isFinal ? (finalText = r[0].transcript) : (interim += r[0].transcript));
+                input.value = finalText || interim;
+            };
+            rec.onerror = e => {
+                if (e.error === "not-allowed" || e.error === "service-not-allowed") { show(txt.noMic); stop(); }
+            };
+            rec.onend = () => {
+                micBtn.classList.remove("is-on"); micBtn.setAttribute("aria-pressed", "false");
+                state.rec = null;
+                const t = (finalText || input.value).trim();
+                if (t) { input.value = ""; show(state.talking ? txt.thinking : ""); ask(t); }
+                else if (state.talking) setTimeout(listen, 400);   // silence: keep the conversation open
+                else show("");
+            };
+            try { rec.start(); } catch { /* already started */ }
+        }
+
+        function stop() {
+            state.talking = false;
+            talkBtn.classList.remove("btn-primary"); talkBtn.classList.add("btn-secondary"); talkBtn.setAttribute("aria-pressed", "false");
+            state.rec?.abort(); synth?.cancel(); owl.classList.remove("is-talking");
+            if (status.textContent !== txt.noMic) show("");
+        }
+
+        // 🔊 on every tutor answer.
+        function decorate(msg) {
+            if (!synth || msg.querySelector(".msg-say")) return;
+            const time = msg.querySelector(".msg-time") || msg.querySelector(".msg-bubble");
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "msg-say"; b.title = b.ariaLabel = txt.listen;
+            b.innerHTML = '<i data-lucide="volume-2" class="icon icon-xs"></i>';
+            b.addEventListener("click", () => speak(msg.querySelector(".msg-bubble").textContent));
+            time.classList.contains("msg-time") ? time.append(b) : time.after(b);
+            window.eduIcons();
+        }
+
+        if (S) {
+            micBtn.hidden = talkBtn.hidden = langSel.hidden = false;
+            setMicLang(micLang);
+            langSel.addEventListener("change", () => setMicLang(langSel.value));
+            // Typing in a language switches the microphone to it too.
+            form.addEventListener("submit", () => { const t = input.value.trim(); if (t.length > 8 && !state.rec) setMicLang(detect(t)); }, true);
+            micBtn.addEventListener("click", () => state.rec ? state.rec.stop() : listen());
+            talkBtn.addEventListener("click", () => {
+                if (state.talking) { stop(); return; }
+                state.talking = true;
+                talkBtn.classList.add("btn-primary"); talkBtn.classList.remove("btn-secondary"); talkBtn.setAttribute("aria-pressed", "true");
+                listen();
+            });
+        } else if (synth) {
+            micBtn.hidden = false; micBtn.disabled = true; micBtn.title = txt.unsupported;
+        }
+        synth?.getVoices();   // voices load asynchronously
+        document.querySelectorAll("#aiMessages .msg-ai").forEach((m, i) => { if (i > 0) decorate(m); });
+        window.addEventListener("pagehide", () => synth?.cancel());
+        return { get talking() { return state.talking; }, speak, listen, stop, decorate };
+    })();
 })();
 </script>
 }

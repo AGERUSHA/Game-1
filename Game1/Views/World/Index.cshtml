@@ -1,0 +1,186 @@
+@inject WalletService Wallet
+@model Game1.Controllers.WorldController.DashboardModel
+@{
+    ViewData["Title"] = L.T("Мой мир", "Менің әлемім", "My world");
+    ViewData["Nav"] = "world";
+    var m = Model;
+    var xpInLevel = m.Xp.Earned - m.Xp.LevelStart;
+    var xpNeed = Math.Max(1, m.Xp.NextLevel - m.Xp.LevelStart);
+    var initials = $"{m.Me.FirstName.FirstOrDefault()}{m.Me.LastName.FirstOrDefault()}";
+    var nextPlace = m.Island.Places.FirstOrDefault(p => p.Unlocked && p.Next != null);
+    var allDone = m.Missions.Count(x => x.Key != "all" && x.Done);
+    var cupLevel = WorldService.CupLevel(Progression.Today);
+    var scoreLabel = L.T("Очки", "Ұпай", "Score");
+    var xpLabel = "XP";
+    string Name(IslandService.Location l) => L.T(l.Ru, l.Kk, l.En);
+    string When(DateTime utc) => utc.ToLocalTime().ToString("dd.MM HH:mm");
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+<section class="wd-hero">
+    <span class="badge wd-badge">@Html.Icon("globe", "icon-sm") Edu AI · Digital World</span>
+    <div class="wd-top mt-4">
+        <div class="wd-me">
+            <div class="wd-ava @(m.Look.Frame?.Key ?? "")">
+                @if (!string.IsNullOrEmpty(m.Me.AvatarUrl)) { <img src="@m.Me.AvatarUrl" alt="" /> } else { <span class="wd-ini">@initials</span> }
+                @if (m.Look.Pet is { } pet) { <span class="wd-pet" title="@pet.En" aria-hidden="true">@pet.Emoji</span> }
+            </div>
+            <div class="wd-level">
+                <h1>@L.T($"Привет, {m.Me.FirstName}!", $"Сәлем, {m.Me.FirstName}!", $"Hi, {m.Me.FirstName}!")</h1>
+                <b>@L.T("Уровень", "Деңгей", "Level") @m.Xp.Level</b> <small style="color:#c7d2fe">· @xpInLevel / @xpNeed XP</small>
+                <div class="wd-bar" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="@xpNeed" aria-valuenow="@xpInLevel"><i style="width:@(Math.Min(100, xpInLevel * 100 / xpNeed))%"></i></div>
+            </div>
+        </div>
+        <div class="wd-res">
+            <div class="wd-pill"><span>⚡</span><div><b>@UiHelpers.Num(m.Xp.Earned)</b><small>XP</small></div></div>
+            <div class="wd-pill"><span>🪙</span><div><b>@UiHelpers.Num(m.Coins)</b><small>Coins</small></div></div>
+            <div class="wd-pill"><span>⭐</span><div><b>@m.Island.Balance</b><small>Stars</small></div></div>
+            <div class="wd-pill"><span>🔥</span><div><b>@m.Xp.Streak</b><small>@L.T("дней подряд", "күн қатарынан", "day streak")</small></div></div>
+        </div>
+    </div>
+    <div class="wd-actions">
+        <a class="btn btn-white btn-lg" href="/Games/Play/@m.Continue.Id">@Html.Icon("play") @L.T("Продолжить", "Жалғастыру", "Continue"): @m.Continue.Title</a>
+        <a class="btn wd-ghost btn-lg" href="/Island">@Html.Icon("palmtree") @L.T("Мой остров", "Менің аралым", "My island") · @m.Island.Percent%</a>
+        <a class="btn wd-ghost btn-lg" href="/Rewards">@Html.Icon("gift") @L.T("Награды", "Марапаттар", "Rewards")</a>
+    </div>
+</section>
+
+<div class="wd-zones">
+    <a class="wd-zone z-island" href="/Island"><span class="em">🏝️</span><b>Island Life</b><small>@L.T($"Восстановлено {m.Island.Percent}%", $"{m.Island.Percent}% қалпына келді", $"{m.Island.Percent}% restored")@(nextPlace is { } np ? " · " + Name(np.Info) : "")</small></a>
+    <a class="wd-zone z-arena" href="/Arena"><span class="em">🎮</span><b>Game Arena</b><small>@L.T("Одиночные, с друзьями, командные", "Жеке, достармен, командалық", "Solo, with friends, team games")</small></a>
+    <a class="wd-zone z-puzzle" href="/Games/Play/match3"><span class="em">💎</span><b>Puzzle Zone</b><small>@L.T("Match-3: уровни и звёзды острова", "Match-3: деңгейлер мен арал жұлдыздары", "Match-3: levels and island stars")</small></a>
+    <a class="wd-zone z-code" href="/Code"><span class="em">🤖</span><b>Programming Zone</b><small>Robot Maze · Cyber Lock · Bug Hunter</small></a>
+    <a class="wd-zone z-arena" href="/Friends"><span class="em">👥</span><b>@L.T("Друзья", "Достар", "Friends")</b><small>@L.T("Заявки, остров друзей, приглашения", "Өтінімдер, достар аралы, шақырулар", "Requests, friends' islands, invites")</small></a>
+    <a class="wd-zone z-tour" href="/Tournaments"><span class="em">🏆</span><b>@L.T("Турниры", "Турнирлер", "Tournaments")</b><small>Daily Cup · Weekly Championship</small></a>
+</div>
+
+<div class="wd-grid">
+    <div class="col gap-6">
+        @* ---------- Daily chest ---------- *@
+        @{
+            var chest = await Wallet.ChestStateAsync(Model.Me.Id);
+            var chestEmoji = chest.Rarity switch { "rare" => "🎁", "epic" => "💜", "legendary" => "👑", _ => "🧰" };
+        }
+        <section class="card card-lg flex items-center gap-4 wrap" id="chest">
+            <span style="font-size:44px" aria-hidden="true">@(chest.State == "opened" ? chestEmoji : "🧰")</span>
+            <div class="grow" style="min-width:200px">
+                <b>@L.T("Ежедневный сундук", "Күнделікті сандық", "Daily chest")</b>
+                <p class="text-sm muted">
+                    @if (chest.State == "opened")
+                    {
+                        @L.T($"Сегодня внутри было {chest.Coins} Coins. Новый сундук — завтра.", $"Бүгін ішінде {chest.Coins} Coins болды. Жаңа сандық — ертең.", $"Today it held {chest.Coins} Coins. A new chest tomorrow.")
+                    }
+                    else
+                    {
+                        @L.T("Сыграйте любую игру — и откройте сундук: обычный, редкий, эпический или легендарный (до 120 Coins).", "Кез келген ойын ойнап, сандықты ашыңыз: қарапайым, сирек, эпикалық не аңыздық (120 Coins-қа дейін).", "Play any game, then open the chest: common, rare, epic or legendary (up to 120 Coins).")
+                    }
+                </p>
+            </div>
+            @if (chest.State == "ready")
+            {
+                <form method="post" action="/World/Chest">@Html.AntiForgeryToken()<button class="btn btn-primary">@Html.Icon("gift", "icon-sm") @L.T("Открыть", "Ашу", "Open")</button></form>
+            }
+            else if (chest.State == "play")
+            {
+                <a class="btn btn-secondary" href="/Arena">@Html.Icon("gamepad-2", "icon-sm") @L.T("Сыграть", "Ойнау", "Play")</a>
+            }
+        </section>
+
+        @* ---------- Daily missions ---------- *@
+        <section class="card card-lg" id="missions">
+            <div class="flex items-center justify-between gap-3 wrap">
+                <div>
+                    <h2 class="h-section">@Html.Icon("target", "icon-sm") @L.T("Миссии дня", "Күн миссиялары", "Today's missions")</h2>
+                    <p class="text-sm muted mt-1">@L.T($"Выполнено {allDone} из 3 · обновятся в полночь", $"3-тен {allDone} орындалды · түн ортасында жаңарады", $"{allDone} of 3 done · new ones at midnight")</p>
+                </div>
+            </div>
+            <div class="wd-missions mt-4">
+                @foreach (var x in m.Missions)
+                {
+                    <div class="wd-mission @(x.Done ? "done" : "") @(x.Claimed ? "claimed" : "")">
+                        <span class="ibox">@Html.Icon(x.Done ? "check" : x.Icon)</span>
+                        <div class="grow" style="min-width:0">
+                            <b>@x.Title</b>
+                            <div class="text-xs muted">@x.Hint</div>
+                        </div>
+                        <span class="wd-coin">🪙 +@x.Coins</span>
+                        @if (x.Claimed)
+                        {
+                            <span class="badge badge-success">@L.T("Получено", "Алынды", "Claimed")</span>
+                        }
+                        else if (x.Done)
+                        {
+                            <form method="post" action="/World/Claim">@Html.AntiForgeryToken()<input type="hidden" name="key" value="@x.Key" />
+                                <button class="btn btn-primary btn-sm" type="submit">@Html.Icon("gift", "icon-sm") @L.T("Забрать", "Алу", "Claim")</button></form>
+                        }
+                        else if (x.Key != "all")
+                        {
+                            <a class="btn btn-outline btn-sm" href="@x.Href">@L.T("Перейти", "Өту", "Go")</a>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+
+        @* ---------- Island ---------- *@
+        <section class="card card-lg">
+            <div class="flex items-center justify-between gap-3 wrap">
+                <h2 class="h-section">🏝️ @L.T("Мой остров", "Менің аралым", "My island")</h2>
+                <a class="btn btn-outline btn-sm" href="/Island">@L.T("Открыть карту", "Картаны ашу", "Open the map") @Html.Icon("arrow-right", "icon-sm")</a>
+            </div>
+            <div class="wd-bar mt-4" style="background:var(--surface-3)"><i style="width:@m.Island.Percent%"></i></div>
+            <div class="flex gap-3 wrap mt-4" style="font-size:30px">
+                @foreach (var p in m.Island.Places)
+                {
+                    <span title="@Name(p.Info)">@(p.Unlocked ? p.Info.Art[p.Stage] : "☁️")</span>
+                }
+                @foreach (var d in m.Look.Decor) { <span title="@d.En">@d.Emoji</span> }
+            </div>
+            @if (nextPlace is { Next: { } next } place)
+            {
+                <p class="text-sm muted mt-3">@L.T("Следующая цель", "Келесі мақсат", "Next goal"): <b>@Name(place.Info) — @L.T(next.Ru, next.Kk, next.En)</b> · @next.Cost ⭐ (@L.T("у вас", "сізде", "you have") @m.Island.Balance ⭐)</p>
+            }
+        </section>
+    </div>
+
+    <div class="col gap-6">
+        @* ---------- Daily Cup ---------- *@
+        <section class="card card-lg">
+            <div class="flex items-center justify-between gap-3 wrap">
+                <h2 class="h-section">🏆 Daily Cup</h2>
+                <span class="badge badge-warning">@L.T("Уровень", "Деңгей", "Level") @cupLevel</span>
+            </div>
+            <p class="text-sm muted mt-1">@L.T($"Один и тот же уровень Match-3 для всех. В зачёт идут первые {WorldService.CupTries} попытки дня. Призы: 100 / 60 / 40 Coins.", $"Бәріне бірдей Match-3 деңгейі. Күннің алғашқы {WorldService.CupTries} әрекеті есептеледі. Жүлде: 100 / 60 / 40 Coins.", $"The same Match-3 level for everyone. Your first {WorldService.CupTries} tries of the day count. Prizes: 100 / 60 / 40 Coins.")</p>
+            <partial name="_WorldTable" model="(m.Cup, m.Me.Id, scoreLabel)" />
+            <a class="btn btn-primary btn-block mt-4" href="/Games/Play/match3?cup=1">@Html.Icon("play", "icon-sm") @L.T("Играть в кубок", "Кубокты ойнау", "Play the cup") · @Math.Max(0, WorldService.CupTries - m.CupTriesUsed)/@WorldService.CupTries</a>
+        </section>
+
+        @* ---------- Weekly Championship ---------- *@
+        <section class="card card-lg">
+            <h2 class="h-section">🥇 Weekly Championship</h2>
+            <p class="text-sm muted mt-1">@L.T("XP из игр за неделю. В понедельник топ-3 получают 300 / 200 / 100 Coins.", "Апталық ойын XP. Дүйсенбіде топ-3 300 / 200 / 100 Coins алады.", "Game XP this week. On Monday the top 3 get 300 / 200 / 100 Coins.")</p>
+            <partial name="_WorldTable" model="(m.Weekly, m.Me.Id, xpLabel)" />
+        </section>
+
+        @* ---------- Nearest tournament ---------- *@
+        <section class="card card-lg">
+            <h2 class="h-section">@Html.Icon("swords", "icon-sm") @L.T("Ближайший турнир", "Жақын турнир", "Next tournament")</h2>
+            @if (m.Tournament is { } t)
+            {
+                <b class="block mt-3">@t.Title</b>
+                <p class="text-sm muted">@(PartyCatalog.Find(t.GameId) is { } pg ? L.T(pg.Title[0], pg.Title[1], pg.Title[2]) : t.GameId) · @When(t.StartsAt) · @t.Players / @t.MaxPlayers</p>
+                <a class="btn btn-outline btn-block mt-3" href="/Tournaments/@t.Id">@(t.Status == "registration" ? L.T("Регистрация", "Тіркелу", "Register") : L.T("Смотреть сетку", "Торды көру", "View the bracket"))</a>
+            }
+            else
+            {
+                <p class="text-sm muted mt-3">@L.T("Сейчас турниров нет — сыграйте в Daily Cup!", "Қазір турнир жоқ — Daily Cup ойнаңыз!", "No tournaments right now — play the Daily Cup!")</p>
+            }
+        </section>
+
+        <a class="card flex items-center gap-3" href="/Games/Play/@m.GameOfDay.Id">
+            <span style="font-size:30px">🎯</span>
+            <div class="grow"><div class="label-caps">@L.T("Событие дня", "Күн оқиғасы", "Event of the day")</div><b>@m.GameOfDay.Title · ×2 XP</b></div>
+            @Html.Icon("arrow-right")
+        </a>
+    </div>
+</div>

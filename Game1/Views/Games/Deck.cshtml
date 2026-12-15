@@ -1,0 +1,199 @@
+@{
+    Layout = "_FocusLayout";
+    ViewData["Title"] = L.T("Колода знаний", "Білім колодасы", "Deck of knowledge");
+    string T(string ru, string kk, string en) => L.T(ru, kk, en);
+    var strings = new Dictionary<string, object>
+    {
+        ["title"] = T("Колода знаний", "Білім колодасы", "Deck of knowledge"),
+        ["proto"] = T("прототип", "прототип", "prototype"),
+        ["floor"] = T("Этаж", "Қабат", "Floor"),
+        ["hands"] = T("Ходы", "Жүрістер", "Hands"),
+        ["discards"] = T("Сбросы", "Тастаулар", "Discards"),
+        ["coins"] = T("Монеты", "Тиындар", "Coins"),
+        ["chips"] = T("фишки", "фишкалар", "chips"),
+        ["mult"] = T("множитель", "көбейткіш", "mult"),
+        ["play"] = T("Выполнить запрос", "Сұранысты орындау", "Run the query"),
+        ["discard"] = T("Сбросить", "Тастау", "Discard"),
+        ["sort"] = T("Упорядочить", "Реттеу", "Sort"),
+        ["pick"] = T("Выберите до 6 карт по порядку — это ваш SQL-запрос", "Ретімен 6 картаға дейін таңдаңыз — бұл сіздің SQL-сұранысыңыз", "Pick up to 6 cards in order — that's your SQL query"),
+        ["deck"] = T("Колода", "Колода", "Deck"),
+        ["mods"] = T("Модификаторы", "Модификаторлар", "Modifiers"),
+        ["noMods"] = T("Пока пусто — купите в лавке после этажа", "Әзірге бос — қабаттан кейін дүкеннен сатып алыңыз", "Empty — buy some in the shop after a floor"),
+        ["hp"] = T("Прочность", "Беріктік", "HP"),
+        ["start"] = T("Начать забег", "Жүгірісті бастау", "Start a run"),
+        ["intro"] = T("Баги захватили базу данных. Каждый этаж охраняет баг — победите его SQL-запросами. Карты — это части запроса. Осмысленный запрос умножает урон, бессмыслица — нет. А DELETE без WHERE… лучше не пробовать.",
+                      "Багтар деректер қорын басып алды. Әр қабатты баг күзетеді — оны SQL-сұраныстармен жеңіңіз. Карталар — сұраныстың бөліктері. Мағыналы сұраныс шығынды көбейтеді, мағынасызы — жоқ. Ал WHERE-сіз DELETE… байқап көрмеген жөн.",
+                      "Bugs have taken over the database. A bug guards every floor — defeat it with SQL queries. Cards are parts of a query. A query that makes sense multiplies the damage; nonsense doesn't. And DELETE without WHERE… better not."),
+        ["rules"] = new[]
+        {
+            T("Урон = фишки карт × множитель комбинации", "Шығын = карта фишкалары × комбинация көбейткіші", "Damage = card chips × combo multiplier"),
+            T("4 хода и 3 сброса на этаж", "Қабатқа 4 жүріс және 3 тастау", "4 hands and 3 discards per floor"),
+            T("Между этажами — лавка модификаторов", "Қабаттар арасында — модификаторлар дүкені", "A modifier shop between floors"),
+            T("Перед боссом — ловушка Мысықай: ответьте верно, и босс ослабнет", "Босс алдында — Мысықай тұзағы: дұрыс жауап берсеңіз, босс әлсірейді", "Before a boss — Mysykai's trap: answer right and the boss weakens"),
+        },
+        ["best"] = T("Рекорд", "Рекорд", "Best"),
+        ["shop"] = T("Лавка Мысықай", "Мысықай дүкені", "Mysykai's shop"),
+        ["shopSub"] = T("Монеты остаются с вами между этажами. Каждые 5 монет приносят +1 (до +3).", "Тиындар қабаттар арасында сақталады. Әр 5 тиын +1 әкеледі (+3-ке дейін).", "Coins stay with you. Every 5 coins earn +1 interest (up to +3)."),
+        ["buy"] = T("Купить", "Сатып алу", "Buy"),
+        ["sold"] = T("Куплено", "Сатып алынды", "Sold"),
+        ["full"] = T("Слотов нет (макс. 5)", "Орын жоқ (макс. 5)", "No slots (max 5)"),
+        ["addCard"] = T("Новая карта в колоду", "Колодаға жаңа карта", "New card for the deck"),
+        ["removeCard"] = T("Убрать карту из колоды", "Колодадан картаны алып тастау", "Remove a card from the deck"),
+        ["removePick"] = T("Нажмите на карту, которую убрать", "Алып тастайтын картаны басыңыз", "Click the card to remove"),
+        ["reroll"] = T("Обновить", "Жаңарту", "Reroll"),
+        ["next"] = T("Следующий этаж", "Келесі қабат", "Next floor"),
+        ["reward"] = T("Награда", "Марапат", "Reward"),
+        ["leftHands"] = T("за оставшиеся ходы", "қалған жүрістер үшін", "for hands left"),
+        ["interest"] = T("проценты", "пайыз", "interest"),
+        ["cleared"] = T("Этаж зачищен!", "Қабат тазартылды!", "Floor cleared!"),
+        ["trap"] = T("Ловушка Мысықай", "Мысықай тұзағы", "Mysykai's trap"),
+        ["trapSub"] = T("Ответьте верно — и правило босса не сработает.", "Дұрыс жауап беріңіз — босс ережесі іске аспайды.", "Answer right and the boss rule is switched off."),
+        ["trapOk"] = T("Верно! Правило босса отключено.", "Дұрыс! Босс ережесі өшірілді.", "Right! The boss rule is off."),
+        ["trapBad"] = T("Мимо. Босс сохраняет своё правило.", "Қате. Босс ережесін сақтайды.", "Miss. The boss keeps its rule."),
+        ["fight"] = T("В бой", "Шайқасқа", "Fight"),
+        ["win"] = T("База данных спасена!", "Деректер қоры құтқарылды!", "The database is saved!"),
+        ["lose"] = T("Баг оказался сильнее", "Баг күштірек болды", "The bug was stronger"),
+        ["again"] = T("Ещё забег", "Тағы жүгіріс", "Another run"),
+        ["toZone"] = T("В игровую зону", "Ойын аймағына", "To the game zone"),
+        ["bestQuery"] = T("Лучший запрос", "Ең жақсы сұраныс", "Best query"),
+        ["floors"] = T("Этажей", "Қабаттар", "Floors"),
+        ["learned"] = T("Открыто комбинаций", "Ашылған комбинациялар", "Combos discovered"),
+        ["newCombo"] = T("Новая комбинация!", "Жаңа комбинация!", "New combo!"),
+        ["boss"] = T("БОСС", "БОСС", "BOSS"),
+        ["rule"] = T("Правило", "Ереже", "Rule"),
+        ["off"] = T("отключено", "өшірілді", "off"),
+        ["quit"] = T("Выйти", "Шығу", "Quit"),
+        ["catastrophe"] = T("Катастрофа!", "Апат!", "Disaster!"),
+        ["needCards"] = T("Выберите хотя бы одну карту", "Кемінде бір карта таңдаңыз", "Pick at least one card"),
+        ["noDiscards"] = T("Сбросы закончились", "Тастаулар бітті", "No discards left"),
+
+        // combos: name + what it teaches
+        ["c_single"] = T("Одиночная карта", "Жалғыз карта", "Single card"),
+        ["c_invalid"] = T("Синтаксическая ошибка", "Синтаксистік қате", "Syntax error"),
+        ["c_select"] = T("Простой запрос", "Қарапайым сұраныс", "Simple query"),
+        ["c_filter"] = T("Фильтр", "Сүзгі", "Filter"),
+        ["c_join"] = T("Соединение", "Біріктіру", "Join"),
+        ["c_group"] = T("Группировка", "Топтау", "Grouping"),
+        ["c_having"] = T("Группировка с условием", "Шартты топтау", "Grouping with a condition"),
+        ["c_report"] = T("Отчёт", "Есеп", "Report"),
+        ["c_insert"] = T("Вставка", "Енгізу", "Insert"),
+        ["c_update"] = T("Точное обновление", "Нақты жаңарту", "Targeted update"),
+        ["c_delete"] = T("Точное удаление", "Нақты жою", "Targeted delete"),
+        ["c_updateAll"] = T("UPDATE без WHERE", "WHERE-сіз UPDATE", "UPDATE without WHERE"),
+        ["c_deleteAll"] = T("DELETE без WHERE", "WHERE-сіз DELETE", "DELETE without WHERE"),
+        ["t_select"] = T("SELECT … FROM — основа любого запроса: что выбрать и из какой таблицы.", "SELECT … FROM — кез келген сұраныстың негізі: нені және қай кестеден таңдау.", "SELECT … FROM is the base of every query: what to pick and from which table."),
+        ["t_filter"] = T("WHERE отбирает строки ДО группировки.", "WHERE жолдарды топтауға ДЕЙІН іріктейді.", "WHERE filters rows BEFORE grouping."),
+        ["t_join"] = T("JOIN … ON соединяет таблицы по условию — без ON получится каждая строка с каждой.", "JOIN … ON кестелерді шарт бойынша біріктіреді — ON-сыз әр жол әр жолмен қосылады.", "JOIN … ON links tables by a condition — without ON every row pairs with every row."),
+        ["t_group"] = T("GROUP BY собирает строки в группы, чтобы считать COUNT, SUM, AVG по каждой.", "GROUP BY жолдарды топтарға жинайды, әрқайсысы бойынша COUNT, SUM, AVG есептеу үшін.", "GROUP BY gathers rows into groups to compute COUNT, SUM, AVG for each."),
+        ["t_having"] = T("HAVING фильтрует уже готовые группы — поэтому он идёт после GROUP BY.", "HAVING дайын топтарды сүзеді — сондықтан GROUP BY-дан кейін тұрады.", "HAVING filters finished groups — that's why it comes after GROUP BY."),
+        ["t_report"] = T("ORDER BY сортирует результат, LIMIT обрезает его — так строят топ-списки.", "ORDER BY нәтижені сұрыптайды, LIMIT оны қысқартады — топ-тізімдер осылай жасалады.", "ORDER BY sorts the result, LIMIT cuts it — that's how top lists are built."),
+        ["t_insert"] = T("INSERT INTO … VALUES добавляет новую строку.", "INSERT INTO … VALUES жаңа жол қосады.", "INSERT INTO … VALUES adds a new row."),
+        ["t_update"] = T("UPDATE … SET … WHERE меняет только нужные строки.", "UPDATE … SET … WHERE тек керекті жолдарды өзгертеді.", "UPDATE … SET … WHERE changes only the rows you mean."),
+        ["t_delete"] = T("DELETE FROM … WHERE удаляет только нужные строки.", "DELETE FROM … WHERE тек керекті жолдарды жояды.", "DELETE FROM … WHERE deletes only the rows you mean."),
+        ["t_updateAll"] = T("Без WHERE UPDATE меняет ВСЕ строки таблицы. Ход потерян, урона нет.", "WHERE-сіз UPDATE кестенің БАРЛЫҚ жолын өзгертеді. Жүріс жоғалды, шығын жоқ.", "Without WHERE, UPDATE changes EVERY row. The hand is lost, no damage."),
+        ["t_deleteAll"] = T("Без WHERE DELETE стирает ВСЮ таблицу. Вы теряете ещё и следующий ход.", "WHERE-сіз DELETE БҮКІЛ кестені өшіреді. Келесі жүрісті де жоғалтасыз.", "Without WHERE, DELETE wipes the WHOLE table. You also lose the next hand."),
+
+        // syntax errors
+        ["e_order"] = T("Порядок не тот: {a} должен идти после {b}.", "Реті дұрыс емес: {a} {b} кейін тұруы керек.", "Wrong order: {a} must come after {b}."),
+        ["e_having"] = T("HAVING без GROUP BY не имеет смысла.", "GROUP BY-сыз HAVING мағынасыз.", "HAVING without GROUP BY makes no sense."),
+        ["e_on"] = T("ON нужен сразу после JOIN.", "ON JOIN-нан кейін бірден керек.", "ON goes right after JOIN."),
+        ["e_from"] = T("Запросу нужен FROM — откуда брать данные?", "Сұранысқа FROM керек — деректерді қайдан алу керек?", "The query needs FROM — where does the data come from?"),
+        ["e_start"] = T("Запрос начинается с SELECT, INSERT, UPDATE или DELETE.", "Сұраныс SELECT, INSERT, UPDATE немесе DELETE-тен басталады.", "A query starts with SELECT, INSERT, UPDATE or DELETE."),
+        ["e_dup"] = T("Одна часть запроса дважды.", "Сұраныстың бір бөлігі екі рет.", "The same clause twice."),
+        ["e_mix"] = T("Эти карты не складываются в один запрос.", "Бұл карталар бір сұранысқа құралмайды.", "These cards don't make one query."),
+
+        // modifiers
+        ["m_index"] = new[] { T("Индекс", "Индекс", "Index"), T("+4 множителя, если в запросе есть WHERE", "Сұраныста WHERE болса, +4 көбейткіш", "+4 mult if the query has WHERE") },
+        ["m_cache"] = new[] { T("Кэш", "Кэш", "Cache"), T("+12 фишек за каждую карту запроса", "Сұраныстың әр картасына +12 фишка", "+12 chips per card in the query") },
+        ["m_norm"] = new[] { T("Нормализация", "Нормализация", "Normalization"), T("×2 множитель, если есть JOIN", "JOIN болса, ×2 көбейткіш", "×2 mult if there's a JOIN") },
+        ["m_tx"] = new[] { T("Транзакция", "Транзакция", "Transaction"), T("+1 ход на каждом этаже", "Әр қабатта +1 жүріс", "+1 hand on every floor") },
+        ["m_optim"] = new[] { T("Оптимизатор", "Оптимизатор", "Optimizer"), T("ORDER BY и LIMIT дают по +3 множителя", "ORDER BY және LIMIT әрқайсысы +3 көбейткіш береді", "ORDER BY and LIMIT give +3 mult each") },
+        ["m_aggr"] = new[] { T("Агрегатор", "Агрегатор", "Aggregator"), T("×1.5 множитель для запросов с GROUP BY", "GROUP BY бар сұраныстарға ×1.5 көбейткіш", "×1.5 mult for queries with GROUP BY") },
+        ["m_backup"] = new[] { T("Бэкап", "Бэкап", "Backup"), T("Спасает от одного DELETE или UPDATE без WHERE", "WHERE-сіз бір DELETE немесе UPDATE-тен құтқарады", "Saves you from one DELETE or UPDATE without WHERE") },
+        ["m_coffee"] = new[] { T("Ночной кофе", "Түнгі кофе", "Night coffee"), T("+2 сброса на каждом этаже", "Әр қабатта +2 тастау", "+2 discards on every floor") },
+        ["m_intern"] = new[] { T("Мысықай-стажёр", "Мысықай-тағылымдамашы", "Intern Mysykai"), T("+1 множитель за каждый пройденный этаж", "Әр өткен қабат үшін +1 көбейткіш", "+1 mult for every floor cleared") },
+        ["m_proc"] = new[] { T("Хранимая процедура", "Сақталған процедура", "Stored procedure"), T("Первый запрос на этаже — ×2 урон", "Қабаттағы алғашқы сұраныс — ×2 шығын", "The first query on a floor deals ×2") },
+        ["m_long"] = new[] { T("Длинный запрос", "Ұзын сұраныс", "Long query"), T("+5 множителя, если в запросе 6 карт", "Сұраныста 6 карта болса, +5 көбейткіш", "+5 mult if the query has 6 cards") },
+
+        // enemies
+        ["bugs"] = new[]
+        {
+            T("Опечатка", "Қате теру", "Typo"), T("Висячий NULL", "Ілулі NULL", "Dangling NULL"), T("Дубликатор", "Көшірмеші", "Duplicator"),
+            T("Тормозной запрос", "Баяу сұраныс", "Slow query"), T("Битая ссылка", "Сынық сілтеме", "Broken key"), T("Взаимная блокировка", "Өзара бұғаттау", "Deadlock"),
+            T("SQL-инъекция", "SQL-инъекция", "SQL injection"), T("Утечка памяти", "Жад ағыны", "Memory leak"),
+        },
+        ["b_noWhere"] = T("Карты WHERE не дают фишек", "WHERE карталары фишка бермейді", "WHERE cards give no chips"),
+        ["b_hands"] = T("Только 3 хода на этаже", "Қабатта тек 3 жүріс", "Only 3 hands on this floor"),
+        ["b_grow"] = T("После каждого хода прочность растёт на 8%", "Әр жүрістен кейін беріктік 8%-ға өседі", "HP grows 8% after each hand"),
+
+        // kitten lines
+        ["k_hi"] = T("Мяу! Собери запрос — и бей!", "Мияу! Сұранысты құрастыр да — соқ!", "Meow! Build a query — and strike!"),
+        ["k_big"] = T("Вот это запрос! 🔥", "Міне, сұраныс! 🔥", "Now that's a query! 🔥"),
+        ["k_err"] = T("Хм, база такого не поймёт…", "Хм, база мұны түсінбейді…", "Hmm, the database won't get that…"),
+        ["k_disaster"] = T("НЕЕЕТ! Где был WHERE?!", "ЖОҚ! WHERE қайда еді?!", "NOOO! Where was the WHERE?!"),
+        ["k_saved"] = T("Фух, бэкап нас спас!", "Уһ, бэкап бізді құтқарды!", "Phew, the backup saved us!"),
+        ["k_win"] = T("Баг повержен! Идём в лавку.", "Баг жеңілді! Дүкенге барайық.", "Bug down! To the shop."),
+        ["k_boss"] = T("Осторожно, это босс…", "Абайла, бұл босс…", "Careful, it's a boss…"),
+    };
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/deck.css" asp-append-version="true" />
+}
+<div class="dk" id="deckGame" data-questions='@System.Text.Json.JsonSerializer.Serialize(ViewData["Questions"])'>
+    <canvas class="dk-fx" id="dkFx" aria-hidden="true"></canvas>
+
+    <header class="dk-top">
+        <a class="dk-quit" href="/Games" aria-label="@T("Выйти", "Шығу", "Quit")">@Html.Icon("x")</a>
+        <div class="dk-brand"><b>@T("Колода знаний", "Білім колодасы", "Deck of knowledge")</b> <span class="dk-tag">@T("прототип", "прототип", "prototype")</span></div>
+        <div class="dk-stats">
+            <span class="dk-stat"><small data-t="floor"></small><b id="dkFloor">1/8</b></span>
+            <span class="dk-stat"><small data-t="hands"></small><b id="dkHands">4</b></span>
+            <span class="dk-stat"><small data-t="discards"></small><b id="dkDiscards">3</b></span>
+            <span class="dk-stat dk-coins"><small data-t="coins"></small><b id="dkCoins">4</b></span>
+        </div>
+    </header>
+
+    <section class="dk-arena">
+        <div class="dk-enemy" id="dkEnemy">
+            <div class="dk-enemy-name"><span id="dkBossTag" class="dk-boss" hidden></span><b id="dkEnemyName"></b></div>
+            <div class="dk-bug" id="dkBug"></div>
+            <div class="dk-hp"><i id="dkHpLag"></i><i id="dkHpBar"></i><span id="dkHpText"></span></div>
+            <div class="dk-rule" id="dkRule" hidden></div>
+        </div>
+
+        <div class="dk-board">
+            <div class="dk-query" id="dkQuery" aria-live="polite"></div>
+            <div class="dk-combo" id="dkCombo"></div>
+            <div class="dk-score">
+                <span class="dk-chips" id="dkChips">0</span>
+                <span class="dk-x">×</span>
+                <span class="dk-mult" id="dkMult">0</span>
+            </div>
+            <div class="dk-tip" id="dkTip"></div>
+        </div>
+
+        <aside class="dk-side">
+            <div class="dk-kitten" id="dkKitten"><div class="dk-bubble" id="dkSay"></div><partial name="_Kitten" model="1" /></div>
+            <div class="dk-mods-title" data-t="mods"></div>
+            <div class="dk-mods" id="dkMods"></div>
+        </aside>
+    </section>
+
+    <footer class="dk-bottom">
+        <p class="dk-hint" id="dkHint" data-t="pick"></p>
+        <div class="dk-hand" id="dkHand"></div>
+        <div class="dk-actions">
+            <button class="btn btn-ghost" type="button" id="dkSort" data-t="sort"></button>
+            <button class="btn btn-outline" type="button" id="dkDiscard" data-t="discard"></button>
+            <button class="btn btn-primary btn-lg" type="button" id="dkPlay" data-t="play"></button>
+            <span class="dk-pile" id="dkPile" title=""><b id="dkPileN">0</b><small data-t="deck"></small></span>
+        </div>
+    </footer>
+
+    <div class="dk-overlay" id="dkOverlay" hidden><div class="dk-panel" id="dkPanel" role="dialog" aria-modal="true"></div></div>
+</div>
+
+@section Scripts {
+<script>window.DECK_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(strings));</script>
+<script src="~/js/games/deck.js" asp-append-version="true"></script>
+}

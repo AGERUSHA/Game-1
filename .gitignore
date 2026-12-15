@@ -17,8 +17,20 @@ obj/
 # Logs
 *.log
 
+# Personal Claude Code settings (the prompt log itself is covered by *.log)
+.claude/settings.local.json
+
 # User-uploaded files (avatars)
 Game1/wwwroot/uploads/
 
 # Uploaded assignment files (private, served by the app)
 Game1/App_Data/
+
+# Site screenshots for the work-log PDF (regenerate with .claude/site-shots.py)
+.claude/shots/
+
+# Browser automation logs and snapshots
+.playwright-mcp/
+
+# portable build (tools/make-portable.ps1)
+dist/

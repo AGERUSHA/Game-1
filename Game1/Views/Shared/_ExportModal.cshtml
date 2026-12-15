@@ -1,79 +1,92 @@
-@* Report export dialog: groups, period, format → "preparing" → file ready. Open with data-modal-open="#exportModal". *@
+@* Report export dialog (Teacher → Students / Analytics / Reports): report, course, groups, period, format → a real file.
+   CSV downloads at once; PDF opens a print-ready page (Save as PDF); "To the dean's office" emails the CSV. *@
+@inject ReportBuilder Reports
 @{
-    var groups = new[] { ("IT-2101", 62), ("IT-2102", 58), ("IT-2103", 41) };
+    var (courses, groups) = await Reports.ScopeAsync();
+    var dean = PlatformSettings.Current.DeanEmail;
+    string N(string[] t) => L.T(t[0], t[1], t[2]);
 }
 <div class="modal-backdrop" id="exportModal">
-    <div class="modal">
+    <form class="modal" method="get" action="/Teacher/ReportCsv" data-export-form>
+        <input type="hidden" name="back" value="@(Context.Request.Path + Context.Request.QueryString)" disabled data-export-post />
+        <span data-export-token hidden>@Html.AntiForgeryToken()</span>
         <div class="flex items-center justify-between mb-5">
             <h2>@Html.Icon("file-down") @L.T("Экспорт отчёта", "Есепті экспорттау", "Export report")</h2>
             <button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button>
         </div>
 
-        <div class="col gap-4" data-export-form>
-            <div class="field">
-                <span class="label">@L.T("Группы", "Топтар", "Groups")</span>
-                <div class="chips">
-                    @foreach (var (g, n) in groups)
-                    {
-                        <label class="chip check-chip"><input type="checkbox" checked="@(g != "IT-2103")" /> @g <span class="count">@n</span></label>
-                    }
+        <div class="col gap-4">
+            <div class="grid cols-2" style="gap:12px">
+                <div class="field">
+                    <label class="label" for="exKind">@L.T("Отчёт", "Есеп", "Report")</label>
+                    <select class="select" id="exKind" name="kind">@foreach (var k in ReportBuilder.Kinds.Where(k => k.Key != "custom")) { <option value="@k.Key">@N(k.Title)</option> }</select>
+                </div>
+                <div class="field">
+                    <label class="label" for="exCourse">@L.T("Курс", "Курс", "Course")</label>
+                    <select class="select" id="exCourse" name="course"><option value="0">@L.T("Все мои курсы", "Барлық курстарым", "All my courses")</option>@foreach (var c in courses) { <option value="@c.Id">@c.Title</option> }</select>
                 </div>
             </div>
+            @if (groups.Count > 0)
+            {
+                <div class="field">
+                    <span class="label">@L.T("Группы (пусто — все)", "Топтар (бос — барлығы)", "Groups (none = all)")</span>
+                    <div class="chips">@foreach (var (g, n) in groups) { <label class="chip check-chip"><input type="checkbox" name="groups" value="@g" /> @g <span class="count">@n</span></label> }</div>
+                </div>
+            }
             <div class="grid cols-2" style="gap:12px">
                 <div class="field">
                     <label class="label" for="exPeriod">@L.T("Период", "Кезең", "Period")</label>
-                    <select class="select" id="exPeriod">
-                        <option>@L.T("Эта неделя", "Осы апта", "This week")</option>
-                        <option>@L.T("Этот месяц", "Осы ай", "This month")</option>
-                        <option selected>@L.T("Осенний семестр 2026", "2026 күзгі семестр", "Fall semester 2026")</option>
+                    <select class="select" id="exPeriod" name="days">
+                        <option value="7">@L.T("7 дней", "7 күн", "7 days")</option>
+                        <option value="30" selected>@L.T("30 дней", "30 күн", "30 days")</option>
+                        <option value="90">@L.T("90 дней", "90 күн", "90 days")</option>
+                        <option value="365">@L.T("Год", "Жыл", "Year")</option>
+                        <option value="0">@L.T("Всё время", "Барлық уақыт", "All time")</option>
                     </select>
                 </div>
                 <div class="field">
                     <span class="label">@L.T("Формат", "Пішім", "Format")</span>
                     <div class="segmented" style="width:100%">
-                        <button class="active" type="button" data-export-format="pdf" style="flex:1">PDF</button>
-                        <button type="button" data-export-format="xlsx" style="flex:1">Excel</button>
+                        <button class="active" type="button" data-export-format="csv" style="flex:1">Excel (CSV)</button>
+                        <button type="button" data-export-format="pdf" style="flex:1">PDF</button>
                     </div>
                 </div>
             </div>
-            <label class="check"><input type="checkbox" checked /> @L.T("Включить AI-сводку по группе", "Топ бойынша AI-қорытындыны қосу", "Include an AI summary for the group")</label>
-        </div>
-
-        <div class="export-state" data-export-busy hidden>
-            <span class="spinner"></span>
-            <div><b>@L.T("Готовим отчёт…", "Есеп дайындалуда…", "Preparing the report…")</b><small class="subtle">@L.T("Собираем оценки, посещаемость и XP", "Бағаларды, қатысуды және XP жинап жатырмыз", "Collecting grades, attendance and XP")</small></div>
-        </div>
-        <div class="export-state is-ready" data-export-ready hidden>
-            <span class="ibox ibox-success">@Html.Icon("file-check-2")</span>
-            <div class="grow"><b data-export-name></b><small class="subtle">1.8 MB · @L.T("сформирован только что", "жаңа ғана жасалды", "just generated")</small></div>
-            <button class="btn btn-secondary btn-sm" type="button" data-toast="@L.T("Файл скачивается", "Файл жүктелуде", "Downloading the file")" data-toast-icon="download">@Html.Icon("download", "icon-sm") @L.T("Скачать", "Жүктеу", "Download")</button>
+            <label class="check" data-export-ai hidden><input type="checkbox" name="ai" value="true" checked /> @L.T("Добавить AI-сводку (в PDF)", "AI-қорытындыны қосу (PDF-те)", "Include an AI summary (PDF)")</label>
         </div>
 
         <div class="flex gap-3 justify-end mt-6 wrap">
             <button class="btn btn-ghost" type="button" data-modal-close>@L.T("Закрыть", "Жабу", "Close")</button>
-            <button class="btn btn-outline" type="button" data-export-send hidden data-modal-close data-toast="@L.T("Отчёт отправлен в деканат", "Есеп деканатқа жіберілді", "Report sent to the dean's office")" data-toast-icon="send">@Html.Icon("send", "icon-sm") @L.T("В деканат", "Деканатқа", "To dean's office")</button>
-            <button class="btn btn-primary" type="button" data-export-go>@Html.Icon("file-down", "icon-sm") @L.T("Сформировать", "Жасау", "Generate")</button>
+            @if (dean.Length > 0)
+            {
+                <button class="btn btn-outline" type="submit" data-export-dean title="@dean">@Html.Icon("send", "icon-sm") @L.T("В деканат", "Деканатқа", "To the dean's office")</button>
+            }
+            <button class="btn btn-primary" type="submit">@Html.Icon("file-down", "icon-sm") @L.T("Сформировать", "Жасау", "Generate")</button>
         </div>
-    </div>
+    </form>
 </div>
 <script>
 (function () {
-    const m = document.getElementById("exportModal");
-    let fmt = "pdf";
-    m.addEventListener("click", e => {
-        const f = e.target.closest("[data-export-format]");
-        if (f) { fmt = f.dataset.exportFormat; }
-        if (e.target.closest("[data-export-go]")) {
-            const q = s => m.querySelector(s);
-            q("[data-export-ready]").hidden = true; q("[data-export-busy]").hidden = false; q("[data-export-go]").disabled = true;
-            setTimeout(() => {
-                q("[data-export-busy]").hidden = true; q("[data-export-ready]").hidden = false;
-                q("[data-export-send]").hidden = false; q("[data-export-go]").disabled = false;
-                const groups = [...m.querySelectorAll(".check-chip input:checked")].map(i => i.parentElement.textContent.trim().split(/\s+/)[0]);
-                q("[data-export-name]").textContent = `report_${(groups.join("_") || "all").replace(/-/g, "")}_2026.${fmt}`;
-                window.eduIcons?.();
-            }, 1400);
-        }
+    const form = document.querySelector("[data-export-form]");
+    let fmt = "csv";
+    form.addEventListener("click", e => {
+        const b = e.target.closest("[data-export-format]"); if (!b) return;
+        fmt = b.dataset.exportFormat;
+        form.querySelectorAll("[data-export-format]").forEach(x => x.classList.toggle("active", x === b));
+        form.querySelector("[data-export-ai]").hidden = fmt !== "pdf";
+    });
+    form.addEventListener("submit", e => {
+        const dean = e.submitter?.hasAttribute("data-export-dean");
+        const token = form.querySelector("[data-export-token] input");
+        token.disabled = !dean;                              // the anti-forgery token only goes with the POST
+        form.querySelector("[data-export-post]").disabled = !dean;
+        form.querySelector("[name=ai]").disabled = dean || fmt !== "pdf";
+        form.method = dean ? "post" : "get";
+        form.action = dean ? "/Teacher/SendReport" : fmt === "pdf" ? "/Teacher/Report" : "/Teacher/ReportCsv";
+        form.target = !dean && fmt === "pdf" ? "_blank" : "";
+        let print = form.querySelector("[name=print]");
+        if (!dean && fmt === "pdf") { if (!print) { print = Object.assign(document.createElement("input"), { type: "hidden", name: "print", value: "true" }); form.append(print); } }
+        else print?.remove();
     });
 })();
 </script>

@@ -1,0 +1,55 @@
+/* ===== Island life ===== */
+.isl-hero { position: relative; border-radius: 28px; overflow: hidden; padding: 24px; color: #fff; margin-bottom: 18px;
+  background: radial-gradient(120% 80% at 80% 0%, #7DD3FC 0%, #38BDF8 35%, #0EA5E9 60%, #0369A1 100%); box-shadow: var(--sh-md); }
+.isl-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; position: relative; z-index: 2; }
+.isl-head h1 { margin: 8px 0 4px; font-size: clamp(26px, 4vw, 36px); text-shadow: 0 2px 10px rgba(3,105,161,.4); }
+.isl-head p { max-width: 520px; margin: 0; opacity: .95; }
+.isl-badge { background: rgba(255,255,255,.22); color: #fff; }
+.isl-wallet { display: flex; gap: 12px; align-items: center; }
+.isl-stars { display: flex; flex-direction: column; align-items: center; padding: 10px 18px; border-radius: 20px; background: rgba(255,255,255,.2); backdrop-filter: blur(6px); }
+.isl-stars span { font-size: 22px; } .isl-stars b { font: 900 30px var(--font); line-height: 1; } .isl-stars small { opacity: .9; font-weight: 600; }
+.isl-progress { display: flex; flex-direction: column; align-items: center; gap: 4px; } .isl-progress small { font-size: 11px; font-weight: 600; opacity: .9; }
+.isl-ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#F5C45B var(--v), rgba(255,255,255,.25) 0); }
+.isl-ring b { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: #0284C7; font-weight: 800; font-size: 14px; }
+.isl-map { position: relative; margin-top: 18px; aspect-ratio: 1000 / 560; }
+.isl-sea { position: absolute; inset: 0; width: 100%; height: 100%; }
+.isl-waves path { animation: islWave 3s ease-in-out infinite alternate; } .isl-waves path:nth-child(2n) { animation-delay: -1.5s; }
+@keyframes islWave { to { transform: translateX(14px); } }
+.isl-spot { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: 0; cursor: pointer; color: #11182D; padding: 0; }
+.isl-art { display: grid; place-items: center; width: clamp(48px, 9vw, 84px); height: clamp(48px, 9vw, 84px); font-size: clamp(28px, 5.4vw, 52px); border-radius: 50%;
+  background: rgba(255,255,255,.55); box-shadow: 0 6px 16px rgba(3,105,161,.25); transition: transform .2s; }
+.isl-spot:hover .isl-art { transform: translateY(-4px) scale(1.05); }
+.isl-spot small { font-size: clamp(9px, 1.4vw, 12px); font-weight: 800; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.85); white-space: nowrap; }
+.isl-spot.is-locked .isl-art { background: rgba(255,255,255,.3); filter: grayscale(.4); }
+.isl-spot.is-locked small { opacity: .7; }
+.isl-spot.is-done .isl-art { box-shadow: 0 0 0 3px #F5C45B, 0 0 24px #FDE68A; animation: islGlow 2s ease-in-out infinite alternate; }
+@keyframes islGlow { to { box-shadow: 0 0 0 3px #F5C45B, 0 0 36px #FDE68A; } }
+.grow-in { animation: islGrow .7s cubic-bezier(.3,1.6,.5,1); }
+@keyframes islGrow { 0% { transform: scale(.3) rotate(-20deg); filter: brightness(2); } 60% { transform: scale(1.25); } }
+
+.isl-earn { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; margin-bottom: 18px; }
+.isl-earn p { margin: 4px 0 0; }
+.isl-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.isl-place { padding: 18px; display: flex; flex-direction: column; gap: 12px; transition: box-shadow .3s; }
+.isl-place.flash { box-shadow: 0 0 0 3px #55B7E8, var(--sh-md); }
+.isl-place.is-locked { opacity: .6; }
+.isl-place-head { display: flex; gap: 12px; align-items: center; }
+.isl-place-head h3 { margin: 0 0 6px; font-size: 17px; }
+.isl-place-art { font-size: 40px; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 18px; background: linear-gradient(150deg, #E0F2FE, #FEF3C7); }
+.isl-dots { display: flex; gap: 5px; } .isl-dots i { width: 22px; height: 6px; border-radius: 99px; background: var(--surface-3); transition: background .3s; } .isl-dots i.on { background: linear-gradient(90deg, #62D6B0, #55B7E8); }
+.isl-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.isl-steps li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px; background: var(--surface-2, var(--surface)); color: var(--text-2); }
+.isl-steps li.done { color: var(--text); text-decoration: line-through; text-decoration-color: #62D6B0; opacity: .75; }
+.isl-steps li.done b::after { content: " ✓"; color: #16A34A; }
+.isl-steps li.next { color: var(--text); font-weight: 700; background: #FEF3C7; }
+[data-theme="dark"] .isl-steps li.next { background: #78350F55; }
+.isl-lock, .isl-done { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.isl-done { color: #16A34A; }
+@media (max-width: 640px) {
+  .isl-hero { padding: 18px 14px; border-radius: 22px; }
+  .isl-map { aspect-ratio: 1000 / 700; }
+  .isl-wallet { width: 100%; justify-content: space-between; }
+  .isl-earn { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) { .isl-waves path, .isl-spot.is-done .isl-art, .grow-in { animation: none; } }

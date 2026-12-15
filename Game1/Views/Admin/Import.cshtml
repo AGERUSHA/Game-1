@@ -2,7 +2,7 @@
     ViewData["Title"] = L.T("Импорт пользователей", "Пайдаланушыларды импорттау", "Import users");
     ViewData["Nav"] = "a-users";
     ViewData["Role"] = "admin";
-    var template = "first_name,last_name,email,role,group\nАкерке,Нургали,a.nurgali@edu.kz,student,IT-2101\nДанияр,Сериков,d.serikov@edu.kz,student,IT-2102\nАлександр,Волков,a.volkov@edu.kz,teacher,\n";
+    var template = "first_name,last_name,email,role,group,faculty,department,year\nАкерке,Нургали,a.nurgali@edu.kz,student,IT-2401,Факультет информационных технологий,Программная инженерия,2024\nДанияр,Сериков,d.serikov@edu.kz,student,IT-2402,Факультет информационных технологий,Программная инженерия,2024\nАлександр,Волков,a.volkov@edu.kz,teacher,,,,\n";
     var templateHref = "data:text/csv;charset=utf-8," + Uri.EscapeDataString("﻿" + template);
 }
 
@@ -28,10 +28,10 @@
     <div class="col gap-6">
         <section class="card card-lg" data-import-upload>
             <label class="dropzone asg-drop" data-csv-drop>
-                <input type="file" accept=".csv,text/csv" hidden data-csv-input />
+                <input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-csv-input />
                 <span class="ibox ibox-lg">@Html.Icon("file-spreadsheet")</span>
-                <b class="mt-3">@L.T("Перетащите CSV сюда или", "CSV-ді осында сүйреңіз немесе", "Drop a CSV here or") <u class="c-primary">@L.T("выберите на диске", "дисктен таңдаңыз", "browse")</u></b>
-                <small class="subtle">@L.T("Колонки: first_name, last_name, email, role, group · до 2 500 строк", "Бағандар: first_name, last_name, email, role, group · 2 500 жолға дейін", "Columns: first_name, last_name, email, role, group · up to 2,500 rows")</small>
+                <b class="mt-3">@L.T("Перетащите CSV или Excel (.xlsx) сюда или", "CSV немесе Excel (.xlsx) файлын осында сүйреңіз немесе", "Drop a CSV or Excel (.xlsx) file here or") <u class="c-primary">@L.T("выберите на диске", "дисктен таңдаңыз", "browse")</u></b>
+                <small class="subtle">@L.T("Колонки: first_name, last_name, email, role, group, faculty, department, year · до 5 000 строк", "Бағандар: first_name, last_name, email, role, group, faculty, department, year · 5 000 жолға дейін", "Columns: first_name, last_name, email, role, group, faculty, department, year · up to 5,000 rows")</small>
             </label>
             <button class="btn btn-ghost btn-sm mt-3" type="button" data-csv-sample>@Html.Icon("flask-conical", "icon-sm") @L.T("Попробовать на примере", "Мысалда байқап көру", "Try with a sample file")</button>
         </section>
@@ -55,7 +55,7 @@
             </div>
             <div class="table-wrap mt-3 import-table">
                 <table class="table">
-                    <thead><tr><th>#</th><th>@L.T("Имя", "Аты", "Name")</th><th>Email</th><th>@L.T("Роль", "Рөл", "Role")</th><th>@L.T("Группа", "Топ", "Group")</th><th>@L.T("Проверка", "Тексеру", "Check")</th></tr></thead>
+                    <thead><tr><th>#</th><th>@L.T("Имя", "Аты", "Name")</th><th>Email</th><th>@L.T("Роль", "Рөл", "Role")</th><th>@L.T("Группа", "Топ", "Group")</th><th>@L.T("Факультет", "Факультет", "Faculty")</th><th>@L.T("Проверка", "Тексеру", "Check")</th></tr></thead>
                     <tbody data-csv-body></tbody>
                 </table>
             </div>
@@ -67,7 +67,19 @@
         </section>
 
         <section class="card card-lg" data-import-done hidden>
-            <partial name="_EmptyState" model='new EmptyState("users", L.T("Импорт завершён", "Импорт аяқталды", "Import complete"), L.T("Пользователи появятся в списке, когда импорт подключится к базе. Приглашения уйдут на их email.", "Импорт базаға қосылғанда пайдаланушылар тізімде пайда болады.", "Users will appear in the list once import is connected to the database. Invitations go to their email."), ActionText: L.T("К пользователям", "Пайдаланушыларға", "Go to users"), ActionHref: "/Admin/Users", Mood: "is-cheer")' />
+            @Html.AntiForgeryToken()
+            <div class="col items-center text-center gap-3" style="padding:12px 0">
+                <span class="ibox ibox-lg ibox-success">@Html.Icon("users")</span>
+                <h2 data-done-title>@L.T("Импорт завершён", "Импорт аяқталды", "Import complete")</h2>
+                <p class="text-sm muted" data-done-text style="max-width:460px"></p>
+                <div class="flex gap-2 wrap justify-center mt-2">
+                    <a class="btn btn-primary" href="/Admin/Users">@Html.Icon("users", "icon-sm") @L.T("К пользователям", "Пайдаланушыларға", "Go to users")</a>
+                    <button class="btn btn-ghost" type="button" data-csv-reset>@L.T("Загрузить ещё", "Тағы жүктеу", "Import more")</button>
+                </div>
+            </div>
+            <div class="table-wrap mt-4" data-done-skipped hidden>
+                <table class="table"><thead><tr><th>@L.T("Строка", "Жол", "Row")</th><th>Email</th><th>@L.T("Почему пропущен", "Неге өткізілді", "Why skipped")</th></tr></thead><tbody data-done-skipped-body></tbody></table>
+            </div>
         </section>
     </div>
 
@@ -77,7 +89,9 @@
             <ul class="req-list">
                 <li>@Html.Icon("check", "icon-sm c-success") @L.T("Обязательные поля: имя и email", "Міндетті өрістер: аты және email", "Required: name and email")</li>
                 <li>@Html.Icon("check", "icon-sm c-success") @L.T("Формат email и дубли в файле", "Email пішімі және файлдағы қайталаулар", "Email format and duplicates")</li>
-                <li>@Html.Icon("check", "icon-sm c-success") @L.T("Роль: student, teacher или admin", "Рөл: student, teacher немесе admin", "Role: student, teacher or admin")</li>
+                <li>@Html.Icon("check", "icon-sm c-success") @L.T("Роль: student, teacher, dean или admin", "Рөл: student, teacher, dean немесе admin", "Role: student, teacher, dean or admin")</li>
+                <li>@Html.Icon("check", "icon-sm c-success") @L.T("Факультет, кафедра и группа создаются сами, если их ещё нет", "Факультет, кафедра және топ әлі жоқ болса, өздігінен жасалады", "Faculty, department and group are created when missing")</li>
+                <li>@Html.Icon("check", "icon-sm c-success") @L.T("Уже зарегистрированный студент переводится в группу из файла", "Тіркелген студент файлдағы топқа ауыстырылады", "A registered student is moved into the group from the file")</li>
                 <li>@Html.Icon("check", "icon-sm c-success") @L.T("У студента должна быть группа", "Студенттің тобы болуы керек", "Students need a group")</li>
             </ul>
         </section>
@@ -99,25 +113,49 @@
         badRole = L.T("Роль не распознана — будет student", "Рөл танылмады — student болады", "Unknown role — will be student"),
         noGroup = L.T("Нет группы", "Тобы жоқ", "No group"),
         ext = L.T("Домен не университетский", "Университет домені емес", "Non-university domain"),
+        done = L.T("Создано аккаунтов: {0}. Приглашений отправлено: {1}.", "Жасалған аккаунттар: {0}. Жіберілген шақырулар: {1}.", "Accounts created: {0}. Invitations sent: {1}."),
+        updatedN = L.T("Обновлено (переведены в группу): {0}.", "Жаңартылды (топқа ауыстырылды): {0}.", "Updated (moved into a group): {0}."),
+        structN = L.T("Создано факультетов: {0}, кафедр: {1}, групп: {2}.", "Жасалған факультеттер: {0}, кафедралар: {1}, топтар: {2}.", "Faculties created: {0}, departments: {1}, groups: {2}."),
+        xlsxFail = L.T("Не удалось прочитать Excel-файл. Сохраните его как CSV и загрузите снова.", "Excel файлын оқу мүмкін болмады. Оны CSV ретінде сақтап, қайта жүктеңіз.", "The Excel file couldn't be read. Save it as CSV and upload again."),
+        noMail = L.T("Почта (SMTP) не настроена — письма записаны в лог сервера. Пользователи могут войти через «Забыли пароль» или Google / Microsoft.", "Пошта (SMTP) бапталмаған — хаттар сервер логына жазылды. Пайдаланушылар «Құпиясөзді ұмыттыңыз ба» немесе Google / Microsoft арқылы кіре алады.", "Email (SMTP) is not set up — the letters went to the server log. Users can sign in via “Forgot password” or Google / Microsoft."),
+        skippedN = L.T("Пропущено: {0}.", "Өткізілді: {0}.", "Skipped: {0}."),
+        failed = L.T("Не удалось импортировать — попробуйте ещё раз.", "Импорттау сәтсіз — қайталап көріңіз.", "Import failed — please try again."),
     }));
-    const sample = "first_name,last_name,email,role,group\nАкерке,Нургали,a.nurgali@edu.kz,student,IT-2101\nДанияр,Сериков,d.serikov@edu.kz,student,IT-2102\nАлина,Ким,a.kim@edu.kz,student,IT-2101\nБауыржан,Тохтаров,b.tokhtarov@edu.uni.kzz,student,IT-2101\n,Ахметов,d.akhmetov@edu.kz,student,IT-2102\nМадина,Омарова,madina@gmail.com,teacher,\nСабина,Ким,a.kim@edu.kz,student,IT-2103\nТимур,Ибраев,timur.i@edu.kz,stud,IT-2101\nАйгерим,Нурланова,a.nurlanova@edu.kz,teacher,\nНурай,Абенова,n.abenova@edu.kz,student,\n";
+    const sample = "first_name,last_name,email,role,group,faculty,department,year\nАкерке,Нургали,a.nurgali@edu.kz,student,IT-2401,Факультет информационных технологий,Программная инженерия,2024\nДанияр,Сериков,d.serikov@edu.kz,student,IT-2402,Факультет информационных технологий,Программная инженерия,2024\nАлина,Ким,a.kim@edu.kz,student,IT-2401,Факультет информационных технологий,Программная инженерия,2024\nБауыржан,Тохтаров,b.tokhtarov@edu.uni.kzz,student,IT-2401,Факультет информационных технологий,Программная инженерия,2024\n,Ахметов,d.akhmetov@edu.kz,student,IT-2402,Факультет информационных технологий,,2024\nМадина,Омарова,madina@gmail.com,teacher,,,,\nСабина,Ким,a.kim@edu.kz,student,IT-2403,Факультет информационных технологий,Кибербезопасность,2024\nТимур,Ибраев,timur.i@edu.kz,stud,CS-2301,Факультет информационных технологий,Кибербезопасность,2023\nАйгерим,Нурланова,a.nurlanova@edu.kz,teacher,,,,\nНурай,Абенова,n.abenova@edu.kz,student,,,,\n";
     const $ = s => document.querySelector(s);
     let rows = [];
 
+    // CSV with "," / ";" / tab delimiters and "quoted, fields" (Excel in Russian locales saves with ";")
+    function splitCsv(text) {
+        const first = text.split(/\r?\n/, 1)[0] || "";
+        const delim = [";", "\t", ","].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+        const out = []; let row = [], cur = "", q = false;
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+            else if (ch === '"') q = true;
+            else if (ch === delim) { row.push(cur); cur = ""; }
+            else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cur); cur = ""; if (row.some(x => x.trim())) out.push(row); row = []; }
+            else cur += ch;
+        }
+        row.push(cur); if (row.some(x => x.trim())) out.push(row);
+        return out;
+    }
     function parse(text) {
-        const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
-        const head = lines.shift().split(",").map(h => h.trim().toLowerCase());
+        const lines = splitCsv(text.replace(/^﻿/, ""));
+        const head = (lines.shift() || []).map(h => h.trim().toLowerCase());
         const col = n => head.indexOf(n);
+        const get = (c, n) => col(n) >= 0 ? (c[col(n)] || "").trim() : "";
         const seen = new Set();
-        return lines.map((l, i) => {
-            const c = l.split(",").map(x => x.trim());
-            const r = { n: i + 2, first: c[col("first_name")] || "", last: c[col("last_name")] || "", email: (c[col("email")] || "").toLowerCase(), role: (c[col("role")] || "student").toLowerCase(), group: c[col("group")] || "", issues: [], level: "ok" };
+        return lines.map((c, i) => {
+            const r = { n: i + 2, first: get(c, "first_name"), last: get(c, "last_name"), email: get(c, "email").toLowerCase(), role: (get(c, "role") || "student").toLowerCase(),
+                group: get(c, "group"), faculty: get(c, "faculty"), department: get(c, "department"), year: parseInt(get(c, "year"), 10) || null, issues: [], level: "ok" };
             const err = m => { r.issues.push(m); r.level = "err"; }, warn = m => { r.issues.push(m); if (r.level === "ok") r.level = "warn"; };
             if (!r.first) err(T.noName);
             if (!/^[^@@\s]+@@[^@@\s]+\.[a-z]{2,}$/i.test(r.email)) err(T.badEmail);
             else if (seen.has(r.email)) err(T.dupEmail);
             else { seen.add(r.email); if (!/\.(kz|edu)$/i.test(r.email.split("@@")[1]) || /\.kzz$/i.test(r.email)) warn(T.ext); }
-            if (!["student", "teacher", "admin"].includes(r.role)) { warn(T.badRole); r.role = "student"; }
+            if (!["student", "teacher", "dean", "admin"].includes(r.role)) { warn(T.badRole); r.role = "student"; }
             if (r.role === "student" && !r.group) warn(T.noGroup);
             return r;
         });
@@ -132,12 +170,21 @@
         $("[data-csv-importn]").textContent = `(${rows.length - cnt("err")})`;
         $("[data-csv-body]").innerHTML = rows.map(r => `<tr class="row-${r.level}" data-level="${r.level}">
             <td class="subtle tabular">${r.n}</td><td>${esc((r.first + " " + r.last).trim()) || "—"}</td><td class="import-email">${esc(r.email) || "—"}</td>
-            <td>${esc(r.role)}</td><td>${esc(r.group) || "—"}</td>
+            <td>${esc(r.role)}</td><td>${esc(r.group) || "—"}</td><td>${esc(r.faculty) || "—"}</td>
             <td>${r.issues.length ? r.issues.map(i => `<span class="badge ${r.level === "err" ? "badge-error" : "badge-warning"}">${esc(i)}</span>`).join(" ") : `<span class="badge badge-success">${T.ok}</span>`}</td></tr>`).join("");
         $("[data-import-upload]").hidden = true; $("[data-import-preview]").hidden = false; $("[data-import-done]").hidden = true; step(2);
     }
-    function load(file) {
+    async function load(file) {
         if (!file) return;
+        if (/\.xlsx$/i.test(file.name)) {
+            const fd = new FormData(); fd.append("file", file);
+            try {
+                const res = await fetch("/Admin/ImportXlsx", { method: "POST", body: fd, headers: { RequestVerificationToken: document.querySelector("input[name=__RequestVerificationToken]").value } });
+                if (!res.ok) throw new Error(res.status);
+                rows = parse(await res.text()); render(file.name);
+            } catch { window.eduToast ? window.eduToast(T.xlsxFail) : alert(T.xlsxFail); }
+            return;
+        }
         const rd = new FileReader();
         rd.onload = () => { rows = parse(String(rd.result)); render(file.name); };
         rd.readAsText(file, "utf-8");
@@ -154,9 +201,30 @@
         const b = e.target.closest("[data-show]"); if (!b) return;
         document.querySelectorAll("[data-csv-body] tr").forEach(tr => tr.hidden = b.dataset.show === "issue" && tr.dataset.level === "ok");
     });
-    $("[data-csv-import]").addEventListener("click", () => {
-        $("[data-import-preview]").hidden = true; $("[data-import-done]").hidden = false; step(3);
-        window.eduCelebrate?.({ xp: 0 });
+    $("[data-csv-import]").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget;
+        const good = rows.filter(r => r.level !== "err").map(r => ({ first: r.first, last: r.last, email: r.email, role: r.role, group: r.group, faculty: r.faculty, department: r.department, year: r.year }));
+        if (!good.length) return;
+        btn.disabled = true;
+        try {
+            const res = await fetch("/Admin/ImportUsers", { method: "POST", headers: { "Content-Type": "application/json",
+                RequestVerificationToken: document.querySelector("input[name=__RequestVerificationToken]").value }, body: JSON.stringify(good) });
+            if (!res.ok) throw new Error(res.status);
+            const r = await res.json();
+            const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+            let text = T.done.replace("{0}", r.created).replace("{1}", r.emailed);
+            if (r.updated) text += " " + T.updatedN.replace("{0}", r.updated);
+            if (r.facultiesNew || r.departmentsNew || r.groupsNew) text += " " + T.structN.replace("{0}", r.facultiesNew).replace("{1}", r.departmentsNew).replace("{2}", r.groupsNew);
+            if (r.skipped.length) text += " " + T.skippedN.replace("{0}", r.skipped.length);
+            if (!r.mailOn) text += " " + T.noMail;
+            $("[data-done-text]").textContent = text;
+            $("[data-done-skipped]").hidden = !r.skipped.length;
+            $("[data-done-skipped-body]").innerHTML = r.skipped.map(x => `<tr><td class="tabular">${x.line}</td><td class="import-email">${esc(x.email || "—")}</td><td>${esc(x.reason)}</td></tr>`).join("");
+            $("[data-import-preview]").hidden = true; $("[data-import-done]").hidden = false; step(3);
+            if (r.created) window.eduCelebrate?.({ xp: 0 });
+        } catch {
+            window.eduToast ? window.eduToast(T.failed) : alert(T.failed);
+        } finally { btn.disabled = false; }
     });
 })();
 </script>

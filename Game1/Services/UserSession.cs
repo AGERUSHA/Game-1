@@ -9,6 +9,7 @@ namespace Game1.Services;
 public static class UserSession
 {
     public const string AvatarClaim = "avatar";
+    public const string SessionClaim = "sv";
 
     public static Task SignInAsync(HttpContext http, User user, bool persistent)
     {
@@ -18,6 +19,7 @@ public static class UserSession
             new(ClaimTypes.Name, $"{user.FirstName} {user.LastName}".Trim()),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Role, user.Role),
+            new(SessionClaim, user.SessionVersion.ToString()),
         };
         if (!string.IsNullOrEmpty(user.AvatarUrl)) claims.Add(new(AvatarClaim, user.AvatarUrl));
 

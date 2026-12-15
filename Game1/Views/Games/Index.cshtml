@@ -1,11 +1,13 @@
 @model List<GameInfo>
 @inject GameCatalog Catalog
+@inject Game1.Data.AppDbContext Db
 @{
+    // Games by course (GameCourses): every card carries a "course-{id}" tag for each course it trains
+    var courses = await GameCourses.PublishedAsync(Db);
+    string CourseTags(string gameId) => string.Join(' ', courses.Where(c => GameCourses.Fits(gameId, c.Title)).Select(c => $"course-{c.Id}"));
     ViewData["Title"] = L.T("Игровая зона", "Ойын аймағы", "Game zone");
     ViewData["Nav"] = "games";
     var god = Catalog.GameOfDay();
-    var playable = Model.Where(g => g.Playable).ToList();
-    var concepts = Model.Where(g => !g.Playable).ToList();
     var cats = new[]
     {
         ("all", L.T("Все", "Барлығы", "All"), "layout-grid"),
@@ -14,10 +16,24 @@
         ("algo", L.T("Алгоритмы", "Алгоритмдер", "Algorithms"), "git-fork"),
         ("web", L.T("Веб", "Веб", "Web"), "globe"),
         ("quiz", L.T("Знания", "Білім", "Knowledge"), "brain"),
-        ("sec", L.T("Безопасность", "Қауіпсіздік", "Security"), "shield"),
     };
+    string LevelName(int id) => id switch { 1 => L.T("Лёгкая", "Жеңіл", "Easy"), 2 => L.T("Средняя", "Орташа", "Medium"), 3 => L.T("Сложная", "Күрделі", "Hard"), _ => L.T("Мастер", "Шебер", "Master") };
     string CatName(string c) => cats.FirstOrDefault(x => x.Item1 == c).Item2 ?? c;
-    var leaders = new[] { ("Алина Ким", "IT-2101", 2340), ("Данияр Сериков", "IT-2102", 2105), ("Нурай Абенова", "IT-2102", 1890), ("Тимур Ибраев", "IT-2101", 1420), ("Сабина Ким", "IT-2103", 1210) };
+    // Everything below comes from the server (GameSessions / GameStats), so it is the same on every device
+    var stats = ViewData["Stats"] as Dictionary<string, Game1.Models.GameStat> ?? [];
+    var xpToday = ViewData["XpToday"] as int? ?? 0;
+    var leaders = ViewData["Leaders"] as List<GameService.Leader> ?? [];
+    var kodlToday = ViewData["KodlToday"] as Game1.Models.GameSession;
+    var myId = ViewData["MyId"] as int? ?? 0;
+    var plays = stats.Values.Sum(x => x.Plays);
+    var badges = new Dictionary<string, bool>
+    {
+        ["first"] = plays >= 1, ["ten"] = plays >= 10,
+        ["kodl"] = stats.GetValueOrDefault("kodl")?.Wins > 0,
+        ["bug"] = stats.GetValueOrDefault("bughunt")?.BestScore >= 500,
+        ["sql"] = stats.GetValueOrDefault("sqldet")?.Wins > 0,
+        ["cap"] = xpToday >= GameService.DailyCap,
+    };
 }
 @section Head {
     <link rel="stylesheet" href="~/css/games.css" asp-append-version="true" />
@@ -31,18 +47,29 @@
         <h1>@L.T("Игровая зона", "Ойын аймағы", "Game zone")</h1>
         <p>@L.T("Короткие игры по программированию, SQL и алгоритмам. Каждый раунд — новые задания, а XP идут в уровень и лигу.", "Бағдарламалау, SQL және алгоритмдер бойынша қысқа ойындар. Әр раунд — жаңа тапсырмалар.", "Short games on programming, SQL and algorithms. Every round brings new tasks, and XP counts toward your level and league.")</p>
         <div class="flex gap-2 wrap mt-5">
-            <a class="btn btn-white btn-lg" href="/Games/Play/@god.Id">@Html.Icon("play") @L.T("Играть в игру дня", "Күн ойынын ойнау", "Play the game of the day")</a>
+            <a class="btn btn-jelly btn-gold btn-lg" href="/Games/Play/@god.Id">@Html.Icon("play") @L.T("Играть в игру дня", "Күн ойынын ойнау", "Play the game of the day")</a>
             <button class="btn gz-ghost btn-lg" type="button" data-random-game>@Html.Icon("shuffle") @L.T("Случайная", "Кездейсоқ", "Random")</button>
         </div>
     </div>
     <div class="gz-hero-side">
-        <div class="gz-owl" data-owl aria-hidden="true"><partial name="_Owl" model="8" /><span class="gz-pad">🎮</span></div>
+        <div class="gz-owl" data-owl aria-hidden="true"><partial name="_Kitten" model="8" /><span class="gz-pad">🎮</span></div>
         <div class="gz-today">
-            <div class="gz-ring" data-xp-ring style="--v:0%"><div><b data-xp-today>0</b><small>/ 300 XP</small></div></div>
-            <div class="gz-today-text"><b>@L.T("XP из игр сегодня", "Бүгін ойындардан XP", "Game XP today")</b><small data-games-played>0 @L.T("игр сыграно", "ойын ойналды", "games played")</small></div>
+            <div class="gz-ring" style="--v:@(Math.Min(100, xpToday * 100 / GameService.DailyCap))%"><div><b>@xpToday</b><small>/ @GameService.DailyCap XP</small></div></div>
+            <div class="gz-today-text"><b>@L.T("XP из игр сегодня", "Бүгін ойындардан XP", "Game XP today")</b><small>@plays @L.T("игр сыграно", "ойын ойналды", "games played") · <a href="/Games/History">@L.T("моя история", "менің тарихым", "my history")</a></small></div>
         </div>
     </div>
 </section>
+
+@* ---------- Prototype: Deck of knowledge ---------- *@
+<a class="card flex items-center gap-4 wrap mb-6" href="/Games/Deck" style="background:linear-gradient(120deg,#1d1240,#4c1d95);color:#fff;border:0">
+    <span style="font-size:40px" aria-hidden="true">🃏</span>
+    <div class="grow" style="min-width:200px">
+        <b style="font-size:18px">@L.T("Колода знаний", "Білім колодасы", "Deck of knowledge")</b>
+        <span class="badge" style="background:rgba(251,191,36,.2);color:#fbbf24;margin-left:6px">@L.T("прототип", "прототип", "prototype")</span>
+        <div class="text-sm" style="color:#c4b5fd;margin-top:4px">@L.T("Карточный забег: собирайте SQL-запросы из карт, умножайте урон комбинациями и побеждайте багов на 8 этажах.", "Карталық жүгіріс: карталардан SQL-сұраныстар құрастырып, комбинациялармен шығынды көбейтіп, 8 қабаттағы багтарды жеңіңіз.", "A card run: build SQL queries from cards, multiply damage with combos and beat the bugs on 8 floors.")</div>
+    </div>
+    <span class="btn btn-white">@Html.Icon("play") @L.T("Играть", "Ойнау", "Play")</span>
+</a>
 
 <div class="grid cols-2 mb-6">
     @* ---------- Game of the day ---------- *@
@@ -63,7 +90,9 @@
     <a class="card gz-kodl" href="/Games/Play/kodl">
         <div class="flex items-center justify-between">
             <span class="label-caps">@L.T("Кодл дня", "Күн кодлы", "Daily Codle")</span>
-            <span class="badge" data-kodl-badge>@L.T("Не сыграно", "Ойналмаған", "Not played")</span>
+            @if (kodlToday == null) { <span class="badge" data-kodl-badge>@L.T("Не сыграно", "Ойналмаған", "Not played")</span> }
+            else if (kodlToday.Win) { <span class="badge badge-success" data-kodl-badge>✓ @L.T("Отгадано", "Табылды", "Solved")</span> }
+            else { <span class="badge badge-error" data-kodl-badge>@L.T("Не отгадано", "Табылмады", "Missed")</span> }
         </div>
         <div class="gz-kodl-tiles" aria-hidden="true">
             @foreach (var ch in "?????") { <span>@ch</span> }
@@ -78,25 +107,39 @@
 
 @* ---------- Catalog ---------- *@
 <div class="flex items-center justify-between gap-3 wrap mb-4">
-    <h2 class="h-section">@L.T("Все игры", "Барлық ойындар", "All games") <span class="badge">@playable.Count</span></h2>
+    <h2 class="h-section">@L.T("Все игры", "Барлық ойындар", "All games") <span class="badge">@Model.Count</span></h2>
     <div class="input-group search" style="max-width:280px">@Html.Icon("search")<input class="input input-sm" type="search" placeholder="@L.T("Найти игру…", "Ойын іздеу…", "Find a game…")" data-search-target="#gameGrid" /></div>
 </div>
+@if (courses.Count > 0)
+{
+    <div class="flex items-center gap-2 wrap mb-3">
+        <label class="text-sm fw-600" for="gzCourse">@Html.Icon("book-open", "icon-sm") @L.T("Курс", "Курс", "Course")</label>
+        <select class="input input-sm" id="gzCourse" style="max-width:320px" data-select-filter="#gameGrid">
+            <option value="all">@L.T("Все курсы", "Барлық курстар", "All courses")</option>
+            @foreach (var c in courses) { <option value="course-@c.Id">@c.Title</option> }
+        </select>
+        <a class="btn btn-ghost btn-sm" href="/Arena#courses">@Html.Icon("layout-grid", "icon-sm") @L.T("Игры по курсам", "Курстар бойынша ойындар", "Games by course")</a>
+    </div>
+}
 <div class="chips mb-5" data-filter-target="#gameGrid">
     @foreach (var (key, name, icon) in cats)
     {
         <button class="chip @(key == "all" ? "active" : "")" type="button" data-filter="@key">@Html.Icon(icon, "icon-sm") @name</button>
     }
+    @* Collections by level (GAMES_HEROES_PROMPT §5.4) *@
+    <button class="chip" type="button" data-filter="lvl1">🌱 @L.T("Для начала", "Бастау үшін", "To start")</button>
+    <button class="chip" type="button" data-filter="lvl2">⭐ @L.T("Средние", "Орташа", "Medium")</button>
+    <button class="chip" type="button" data-filter="challenge">🔥👑 @L.T("Бросить вызов", "Сынға түсу", "Challenge")</button>
 </div>
 
 <div class="gz-grid" id="gameGrid">
-    @foreach (var g in playable.Concat(concepts))
+    @foreach (var g in Model)
     {
-        <article class="gz-card cat-@g.Category @(g.Playable ? "" : "is-soon")" data-tags="all @g.Category" data-game-id="@g.Id">
-            <a class="gz-card-cover" href="@(g.Playable ? $"/Games/Play/{g.Id}" : "#")" tabindex="@(g.Playable ? null : "-1")" aria-label="@g.Title">
+        <article class="gz-card cat-@g.Category tier-@(new[] { "common", "rare", "epic", "legendary" }[Math.Clamp(g.Level.Id - 1, 0, 3)])" data-tags="all @g.Category lvl@(g.Level.Id) @(g.Level.Id >= GameXp.HardLevel ? "challenge" : "") @CourseTags(g.Id)" data-game-id="@g.Id">
+            <a class="gz-card-cover" href="/Games/Play/@g.Id" aria-label="@g.Title">
                 <partial name="_GameCover" model="g" />
-                @if (!g.Playable) { <span class="gz-soon">@L.T("Скоро", "Жақында", "Soon")</span> }
-                else if (g.Id == god.Id) { <span class="gz-x2">×2 XP</span> }
-                <span class="gz-stars-earned" data-card-stars hidden></span>
+                @if (g.Id == god.Id) { <span class="gz-x2">×2 XP</span> }
+                @if (stats.GetValueOrDefault(g.Id) is { BestStars: > 0 } cs) { <span class="gz-stars-earned">@(new string('★', cs.BestStars))</span> }
             </a>
             <div class="gz-card-body">
                 <div class="flex items-center gap-2 wrap"><span class="gz-cat">@CatName(g.Category)</span><span class="text-xs subtle">@g.Topic</span></div>
@@ -104,19 +147,16 @@
                 <p class="text-sm muted">@g.Tagline</p>
                 <div class="gz-meta">
                     <span>@Html.Icon("clock", "icon-sm") ~@g.Minutes @L.T("мин", "мин", "min")</span>
-                    <span class="gz-diff" title="@L.T("Сложность", "Күрделілік", "Difficulty")">@for (var i = 1; i <= 3; i++) { <i class="@(i <= g.Difficulty ? "on" : "")"></i> }</span>
-                    <span>@Html.Icon("zap", "icon-sm") @L.T("до", "дейін", "up to") @g.MaxXp</span>
+                    <span class="gz-level lvl-@g.Level.Id" title="@L.T("Уровень", "Деңгей", "Level")">@g.Level.Icon @LevelName(g.Level.Id)</span>
+                    <span>@Html.Icon("zap", "icon-sm") @L.T("до", "дейін", "up to") @g.XpUpTo</span>
                 </div>
                 <div class="gz-card-foot">
-                    <small class="subtle" data-card-best>@L.T("Ещё не играли", "Әлі ойналмаған", "Not played yet")</small>
-                    @if (g.Playable)
+                    @if (stats.GetValueOrDefault(g.Id) is { } st)
                     {
-                        <a class="btn btn-primary btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</a>
+                        <small class="subtle">🏆 @L.T("Рекорд", "Рекорд", "Best"): <b>@UiHelpers.Num(st.BestScore)</b> · @st.Plays @L.T("игр", "ойын", "plays")</small>
                     }
-                    else
-                    {
-                        <button class="btn btn-outline btn-sm" type="button" data-toast="@L.T("Сообщим, когда игра выйдет!", "Ойын шыққанда хабарлаймыз!", "We'll let you know when it's out!")" data-toast-icon="bell">@Html.Icon("bell", "icon-sm") @L.T("Жду", "Күтемін", "Notify me")</button>
-                    }
+                    else { <small class="subtle">@L.T("Ещё не играли", "Әлі ойналмаған", "Not played yet")</small> }
+                    <a class="btn btn-jelly btn-sm" href="/Games/Play/@g.Id">@Html.Icon("play", "icon-sm") @L.T("Играть", "Ойнау", "Play")</a>
                 </div>
             </div>
         </article>
@@ -139,20 +179,24 @@
                 ("cap", "⚡", L.T("Максимум дня", "Күн максимумы", "Daily max"), L.T("300 XP за день", "Күніне 300 XP", "300 XP in a day")),
             })
             {
-                <div class="gz-badge-item" data-badge="@key" title="@hint"><span>@icon</span><b>@name</b><small>@hint</small></div>
+                <div class="gz-badge-item @(badges.GetValueOrDefault(key) ? "on" : "")" title="@hint"><span>@icon</span><b>@name</b><small>@hint</small></div>
             }
         </div>
     </section>
 
     @* ---------- Weekly leaderboard ---------- *@
     <aside class="card">
-        <div class="card-head"><div class="card-title">@Html.Icon("trophy", "icon-sm") @L.T("Рейтинг недели", "Апта рейтингі", "Weekly ranking")</div><span class="text-xs subtle">XP @L.T("из игр", "ойындардан", "from games")</span></div>
-        <ol class="gz-lead" data-leaders>
+        <div class="card-head"><div class="card-title">@Html.Icon("trophy", "icon-sm") @L.T("Турнир недели", "Апта турнирі", "Weekly tournament")</div><span class="text-xs subtle">XP @L.T("из игр с понедельника", "дүйсенбіден бері ойындардан", "from games since Monday")</span></div>
+        @if (leaders.Count == 0)
+        {
+            <p class="text-sm muted">@L.T("На этой неделе ещё никто не играл — станьте первым!", "Бұл аптада әлі ешкім ойнаған жоқ — бірінші болыңыз!", "Nobody has played this week yet — be the first!")</p>
+        }
+        <ol class="gz-lead">
             @{ var rank = 0; }
-            @foreach (var (name, group, xp) in leaders)
+            @foreach (var p in leaders)
             {
                 rank++;
-                <li data-xp="@xp"><span class="gz-rank">@rank</span><span class="avatar avatar-sm av-@(rank % 6 + 1)">@string.Concat(name.Split(' ').Select(w => w[0]))</span><div class="grow"><b>@name</b><small>@group</small></div><b class="tabular">@xp</b></li>
+                <li class="@(p.UserId == myId ? "is-me" : null)"><span class="gz-rank">@(rank switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => rank.ToString() })</span><span class="avatar avatar-sm av-@(rank % 6 + 1)">@string.Concat(p.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]))</span><div class="grow"><b>@p.Name</b><small>@(p.Group ?? "—") · @p.Rounds @L.T("игр", "ойын", "rounds")</small></div><b class="tabular">@p.Xp</b></li>
             }
         </ol>
     </aside>
@@ -161,44 +205,12 @@
 @section Scripts {
 <script>
 (function () {
-    // Progress lives in this browser for now (edu_games_v1, written by games.js)
+    // The daily Codle board itself is cached in this browser (records, XP and status come from the server)
     let s = {}; try { s = JSON.parse(localStorage.getItem("edu_games_v1")) || {}; } catch { }
     const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const xp = s.day === today ? (s.xpToday || 0) : 0;
-    const total = Object.values(s.totals || {}).reduce((a, b) => a + b, 0);
-    document.querySelector("[data-xp-today]").textContent = xp;
-    document.querySelector("[data-xp-ring]").style.setProperty("--v", Math.min(100, xp / 3) + "%");
-    document.querySelector("[data-games-played]").textContent = `${s.games || 0} ${@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("игр сыграно", "ойын ойналды", "games played")))}`;
-
-    // Per-card best score and stars
-    const bestLabel = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Рекорд", "Рекорд", "Best")));
-    document.querySelectorAll("[data-game-id]").forEach(card => {
-        const id = card.dataset.gameId, best = s.best?.[id], stars = Object.values(s.stars?.[id] || {}).reduce((a, b) => a + b, 0);
-        if (best) card.querySelector("[data-card-best]").innerHTML = `🏆 ${bestLabel}: <b>${best}</b>`;
-        if (stars) { const el = card.querySelector("[data-card-stars]"); el.hidden = false; el.textContent = `★ ${stars}`; }
-    });
-
-    // Daily Codle status
     const k = s.kodl || {};
-    if (k.date === today) {
-        const b = document.querySelector("[data-kodl-badge]");
-        b.textContent = k.solved ? "✓ " + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Отгадано", "Табылды", "Solved"))) : @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Не отгадано", "Табылмады", "Missed")));
-        b.className = "badge " + (k.solved ? "badge-success" : "badge-error");
-        if (k.word) document.querySelectorAll(".gz-kodl-tiles span").forEach((t, i) => { t.textContent = k.solved ? k.word[i] : "·"; t.classList.toggle("on", !!k.solved); });
-    }
+    if (k.date === today && k.word) document.querySelectorAll(".gz-kodl-tiles span").forEach((t, i) => { t.textContent = k.solved ? k.word[i] : "·"; t.classList.toggle("on", !!k.solved); });
     document.querySelector("[data-kodl-streak]").textContent = k.streak || 0;
-
-    // Badges
-    const has = { first: (s.games || 0) >= 1, ten: (s.games || 0) >= 10, kodl: !!k.everSolved, bug: (s.best?.bughunt || 0) >= 500, sql: !!s.best?.sqldet, cap: xp >= 300 };
-    document.querySelectorAll("[data-badge]").forEach(b => b.classList.toggle("on", !!has[b.dataset.badge]));
-
-    // "You" in the weekly ranking
-    const me = document.createElement("li");
-    me.className = "is-me"; me.dataset.xp = total;
-    me.innerHTML = `<span class="gz-rank">–</span><span class="avatar avatar-sm av-1">@(L.T("Вы", "Сіз", "You")[0])</span><div class="grow"><b>${@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Вы", "Сіз", "You")))}</b><small>${@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("сыграйте, чтобы подняться", "көтерілу үшін ойнаңыз", "play to climb")))}</small></div><b class="tabular">${total}</b>`;
-    const list = document.querySelector("[data-leaders]");
-    list.appendChild(me);
-    [...list.children].sort((a, b) => b.dataset.xp - a.dataset.xp).forEach((li, i) => { li.querySelector(".gz-rank").textContent = i + 1; list.appendChild(li); });
 
     // Countdown to the next game of the day
     const out = document.querySelector("[data-midnight]");
@@ -209,8 +221,8 @@
         setTimeout(tick, 1000);
     })();
 
-    // Random playable game
-    const ids = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(playable.Select(g => g.Id)));
+    // Random game
+    const ids = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(g => g.Id)));
     document.querySelector("[data-random-game]").addEventListener("click", () => location.href = "/Games/Play/" + ids[Math.floor(Math.random() * ids.length)]);
 })();
 </script>

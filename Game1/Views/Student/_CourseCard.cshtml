@@ -1,5 +1,7 @@
 @model Course
+@inject CourseLang CL
 @{
+    var courseLoc = CL.For(Model.Id);
     // "new" = not enrolled yet; "active" = enrolled (My courses), "done" = every lesson completed.
     var tags = !Model.Enrolled ? "new" : Model.Progress == 100 ? "active done" : "active";
     var catIndex = ViewData["CatIndex"] as int? ?? 0;
@@ -29,6 +31,7 @@
             <span>@Html.Icon("clock") @Model.Duration</span>
             <span>@Html.Icon("users") @UiHelpers.Num(Model.Students)</span>
             <span>@Html.Icon("signal") @Model.Level</span>
+            <span class="course-card-lang" lang="@courseLoc" title="@L.T("Язык курса", "Курс тілі", "Course language"): @CourseLang.Name(courseLoc)">@Html.Icon("languages") @CourseLang.Code(courseLoc)</span>
         </div>
         <div class="course-foot">
             @if (Model.Enrolled)

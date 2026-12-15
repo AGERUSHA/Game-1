@@ -1,0 +1,54 @@
+@model List<Game1.Models.PartyMatch>
+@inject ContentText Content
+@{
+    ViewData["Title"] = L.T("Мои матчи", "Матчтарым", "My matches");
+    ViewData["Nav"] = User.IsInRole("student") ? "party" : "t-party";
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    var li = L.Current == "kk" ? 1 : L.Current == "en" ? 2 : 0;
+    var me = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+    var empty = new EmptyState("history", L.T("Матчей пока нет", "Әзірге матч жоқ", "No matches yet"),
+        L.T("Сыграйте в Алтыбақане — здесь появятся результаты и разбор каждого матча.", "Алтыбақанда ойнаңыз — мұнда әр матчтың нәтижесі мен талдауы шығады.", "Play in Altybakan — results and a review of every match show up here."));
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+<nav class="breadcrumbs">
+    <a href="/Party">@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a> @Html.Icon("chevron-right") <span>@L.T("Матчи", "Матчтар", "Matches")</span>
+</nav>
+<div class="page-head">
+    <div>
+        <h1>@(User.IsInRole("student") ? L.T("Мои матчи", "Матчтарым", "My matches") : L.T("Матчи на моих курсах", "Курстарымдағы матчтар", "Matches on my courses"))</h1>
+        <p>@L.T("Последние 50 завершённых матчей: итоги, ошибки и полный ход игры.", "Соңғы 50 аяқталған матч: қорытынды, қателер және ойынның толық барысы.", "The last 50 finished matches: results, mistakes and the full replay.")</p>
+    </div>
+    <a class="btn btn-primary" href="/Party">@Html.Icon("plus", "icon-sm") @L.T("Новая игра", "Жаңа ойын", "New game")</a>
+</div>
+<section class="card">
+    @if (Model.Count == 0)
+    {
+        <partial name="_EmptyState" model="empty" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>@L.T("Игра", "Ойын", "Game")</th><th>@L.T("Курс", "Курс", "Course")</th><th>@L.T("Игроки", "Ойыншылар", "Players")</th><th>@L.T("Результат", "Нәтиже", "Result")</th><th>@L.T("Когда", "Қашан", "When")</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var m in Model)
+                {
+                    var info = PartyCatalog.Find(m.GameId);
+                    var res = PartyResults.Parse(m.Results);
+                    var mine = res.FirstOrDefault(r => r.UserId == me);
+                    <tr>
+                        <td><span class="flex items-center gap-2"><span class="ibox ibox-sm">@Html.Icon(info?.Icon ?? "gamepad-2")</span><b>@(info?.Title[li] ?? m.GameId)</b></span></td>
+                        <td class="text-sm">@(m.Course != null ? Content.X(m.Course.Title, m.Lang) : "—")</td>
+                        <td class="tabular">@res.Count</td>
+                        <td>@if (mine != null) { <span class="badge @(mine.Rank == 1 ? "badge-success" : "badge-outline")">@(mine.Rank == 1 ? "🏆 " : "")#@mine.Rank · @mine.Score</span> } else { <span class="subtle">—</span> }</td>
+                        <td class="text-sm subtle">@m.FinishedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                        <td><a class="btn btn-outline btn-sm" href="/Party/Match/@m.Id">@L.T("Разбор", "Талдау", "Review")</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1,4 +1,4 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
@@ -6,6 +6,8 @@
         ("arrow-up", L.T("Команды: ↑ шаг вперёд, ↺ поворот налево, ↻ направо.", "Командалар: ↑ алға қадам, ↺ солға, ↻ оңға бұрылу.", "Commands: ↑ step forward, ↺ turn left, ↻ turn right.")),
         ("braces", L.T("ƒ1 вызывает функцию. Функция может вызывать сама себя — это цикл!", "ƒ1 функцияны шақырады. Функция өзін-өзі шақыра алады — бұл цикл!", "ƒ1 calls the function. It can call itself — that's a loop!")),
         ("ruler", L.T("Меньше команд — больше звёзд.", "Командалар аз болса — жұлдыз көп.", "Fewer commands, more stars.")),
+        ("heart", L.T("4 запуска на уровень: неудачный запуск отнимает один, на нуле игра окончена.", "Деңгейге 4 іске қосу: сәтсіз болса біреуі кетеді, нөлде ойын бітеді.", "4 runs per level: a failed run costs one; at zero the game is over.")),
+        ("lightbulb", L.T("Подсказки — 2 на уровень (клавиша H): подскажут запас команд и где ближайшая звезда. Программу пишете вы.", "Кеңес — деңгейге 2 (H пернесі): команда қоры мен жақын жұлдызды айтады. Бағдарламаны өзіңіз жазасыз.", "2 hints per level (key H): they tell you the command budget and where the nearest star is. The program is yours to write.")),
     };
 }
 <partial name="_GameIntro" model="Model" />
@@ -44,11 +46,21 @@
     window.RB_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
         level = L.T("Уровень", "Деңгей", "Level"),
         best = L.T("Рекорд уровня: {n} команд", "Деңгей рекорды: {n} команда", "Level best: {n} commands"),
-        fell = L.T("Ух упал с платформы! Проверьте маршрут.", "Ух платформадан құлады! Бағытты тексеріңіз.", "Hoot fell off the platform! Check the route."),
+        fell = L.T("Мысықай упала с платформы! Проверьте маршрут.", "Мысықай платформадан құлады! Бағытты тексеріңіз.", "Mysykai fell off the platform! Check the route."),
         missing = L.T("Программа закончилась, а звёзды остались: {n}.", "Бағдарлама аяқталды, жұлдыздар қалды: {n}.", "The program ended with stars left: {n}."),
         loop = L.T("Слишком много шагов — похоже на бесконечный цикл.", "Қадам тым көп — шексіз цикл сияқты.", "Too many steps — looks like an infinite loop."),
         win = L.T("Все звёзды собраны за {n} команд!", "Барлық жұлдыз {n} командамен жиналды!", "All stars collected with {n} commands!"),
         commands = L.T("Команд", "Команда", "Commands"),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        triesLeft = L.T("Запусков осталось: {n}.", "Іске қосу қалды: {n}.", "Runs left: {n}."),
+        overTries = L.T("Запуски закончились", "Іске қосу бітті", "Out of runs"),
+        overTriesText = L.T("Четыре неудачных запуска на уровне {n} — игра окончена. Соберите маршрут заново.", "{n}-деңгейде төрт сәтсіз іске қосу — ойын бітті. Бағытты қайта құрыңыз.", "Four failed runs on level {n} — game over. Build the route again."),
+        nudgeBudget = L.T("На уровне {n} слотов и {s} звёзд, рекорд — {b} команд. Сначала посчитайте шаги на бумаге.", "Деңгейде {n} слот және {s} жұлдыз, рекорд — {b} команда. Қадамдарды әуелі қағазға санаңыз.", "This level has {n} slots and {s} stars; the record is {b} commands. Count the steps on paper first."),
+        nudgeFn = L.T("В main только {m} слотов, а в ƒ1 — {f}, звёзд {s}. Без функции (и её вызова самой себя) не хватит.", "Main-де {m} слот, ƒ1-де {f}, жұлдыз {s}. Функциясыз (және оның өзін шақыруынсыз) жетпейді.", "main has only {m} slots and ƒ1 has {f}, for {s} stars. It won't fit without the function calling itself."),
+        nudgeStar = L.T("Ближайшая звезда — {w}, до неё {n} клеток. Куда повернуть, решайте сами.", "Жақын жұлдыз — {w}, {n} ұяшық қалды. Қайда бұрылуды өзіңіз шешіңіз.", "The nearest star is {w}, {n} cells away. Which way to turn is up to you."),
+        up = L.T("выше", "жоғарыда", "above"), down = L.T("ниже", "төменде", "below"),
+        left = L.T("левее", "сол жақта", "to the left"), right = L.T("правее", "оң жақта", "to the right"),
+        and = L.T("и", "және", "and"), here = L.T("на той же клетке", "сол ұяшықта", "on the same cell"),
         stars = L.T("Звёзд", "Жұлдыз", "Stars"),
         names = new[] { L.T("Первый шаг", "Алғашқы қадам", "First step"), L.T("Поворот", "Бұрылыс", "The turn"), L.T("Звездопад", "Жұлдыз жаңбыры", "Star shower"), L.T("Сила функций", "Функциялар күші", "Power of functions"), L.T("Лестница", "Баспалдақ", "Staircase"), L.T("Квадрат", "Шаршы", "The square"), L.T("Лабиринт", "Лабиринт", "Labyrinth") },
     }));

@@ -4,8 +4,7 @@ namespace Game1.Services;
 
 /// <summary>
 /// Data contract used by all controllers.
-/// Current implementation: <see cref="MockEduDataService"/> (static mock data).
-/// Next stage: a SQL Server implementation registered in Program.cs instead of the mock.
+/// Implementation: <see cref="SqlEduDataService"/> (SQL Server).
 /// </summary>
 public interface IEduDataService
 {
@@ -39,7 +38,6 @@ public interface IEduDataService
     List<Activity> GetRecentActivity();
     List<Achievement> GetAchievements();
     List<XpEvent> GetXpHistory();
-    List<ChatMessage> GetChat();
     List<TopicScore> GetTopicScores();
     ChartSpec GetWeeklyActivity();
     ChartSpec GetXpByWeek();
@@ -51,15 +49,17 @@ public interface IEduDataService
     List<Deck> GetDecks();
     List<Flashcard> GetFlashcards(int deckId);
     List<CalendarEvent> GetCalendar();
+    /// <summary>Deadlines and other dated events of one month.</summary>
+    List<CalendarEvent> GetCalendar(int year, int month);
     List<Quest> GetDailyQuests();
     List<ShopItem> GetShop();
 
     // ---- Teacher ----
     List<Submission> GetSubmissions();
     SubmissionDetail? GetSubmission(int id);
+    ReviewStats GetReviewStats();
     List<Course> GetTeacherCourses();
     List<StudentRow> GetStudents();
-    List<ReportItem> GetReports();
     ChartSpec GetStudentActivity();
     ChartSpec GetCourseCompletion();
     ChartSpec GetTeacherTestPerformance();

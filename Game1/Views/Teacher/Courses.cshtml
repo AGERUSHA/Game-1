@@ -3,20 +3,29 @@
     ViewData["Title"] = L.T("Мои курсы", "Менің курстарым", "My courses");
     ViewData["Nav"] = "t-courses";
     ViewData["Role"] = "teacher";
+    var others = ViewData["Others"] as List<Course> ?? [];
+    (string Cls, string Text) StatusOf(string s) => s switch
+    {
+        "published" => ("badge-success", L.T("Опубликован", "Жарияланған", "Published")),
+        "review" => ("badge-info", L.T("На проверке", "Тексеруде", "In review")),
+        "archived" => ("", L.T("В архиве", "Мұрағатта", "Archived")),
+        _ => ("badge-warning", L.T("Черновик", "Жоба", "Draft")),
+    };
 }
 
 <div class="page-head">
     <div>
         <h1>@L.T("Мои курсы", "Менің курстарым", "My courses")</h1>
-        <p>@L.T("Создавайте, редактируйте и публикуйте учебные программы.", "Оқу бағдарламаларын жасаңыз, өңдеңіз және жариялаңыз.", "Create, edit and publish your learning programs.")</p>
+        <p>@L.T("Создавайте курсы, собирайте программу из видео, статей, тестов и заданий и отправляйте на публикацию.", "Курстар жасаңыз, бағдарлама құрыңыз және жариялауға жіберіңіз.", "Create courses, build the programme from videos, articles, quizzes and assignments, then publish.")</p>
     </div>
-    <a class="btn btn-primary btn-lg" href="/Teacher/CreateCourse">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
+    <a class="btn btn-primary btn-lg" href="/Studio/Create">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
 </div>
 
 <div class="toolbar">
     <div class="segmented" data-filter-target="#tcGrid">
         <button class="active" data-filter="all">@L.T("Все", "Барлығы", "All") · @Model.Count</button>
         <button data-filter="published">@L.T("Опубликованы", "Жарияланған", "Published")</button>
+        <button data-filter="review">@L.T("На проверке", "Тексеруде", "In review")</button>
         <button data-filter="draft">@L.T("Черновики", "Жобалар", "Drafts")</button>
     </div>
     <div class="input-group search ml-auto">
@@ -26,18 +35,18 @@
 </div>
 
 <div class="grid cols-auto stagger" id="tcGrid">
-    <a class="card card-hover col items-center justify-center text-center gap-3" href="/Teacher/CreateCourse" style="border:2px dashed var(--primary-200);background:var(--primary-light);box-shadow:none;min-height:340px" data-tags="all published draft">
+    <a class="card card-hover col items-center justify-center text-center gap-3" href="/Studio/Create" data-tags="all published review draft archived" style="border:2px dashed var(--primary-200);background:var(--primary-light);box-shadow:none;min-height:340px">
         <span class="ibox ibox-lg ibox-solid">@Html.Icon("plus")</span>
         <h3>@L.T("Новый курс", "Жаңа курс", "New course")</h3>
-        <p class="text-sm muted" style="max-width:220px">@L.T("Начните с шаблона или создайте программу с нуля.", "Үлгіден бастаңыз немесе бағдарламаны нөлден жасаңыз.", "Start from a template or build a program from scratch.")</p>
+        <p class="text-sm muted" style="max-width:220px">@L.T("Опишите курс, добавьте модули, уроки, тесты и материалы.", "Курсты сипаттап, модульдер мен сабақтар қосыңыз.", "Describe it, then add modules, lessons, quizzes and materials.")</p>
     </a>
     @foreach (var c in Model)
     {
-        var draft = c.Status == "draft";
+        var (cls, text) = StatusOf(c.Status);
         <article class="card card-hover course-card" data-tags="all @c.Status">
             <div class="cover cover-@c.Cover">
                 <span class="badge">@c.Category</span>
-                <span class="badge done" style="@(draft ? "background:var(--surface);color:var(--text-2)" : "")">@(draft ? L.T("Черновик", "Жоба", "Draft") : L.T("Опубликован", "Жарияланған", "Published"))</span>
+                <span class="badge @cls">@text</span>
                 <span class="cover-icon">@Html.Icon(c.Icon)</span>
             </div>
             <div class="course-body">
@@ -56,12 +65,9 @@
                         @Html.Progress(c.Completion, "progress-sm")
                     </div>
                     <div class="flex gap-2">
-                        <a class="btn btn-secondary grow" href="/Teacher/CreateCourse">@Html.Icon("pencil", "icon-sm") @L.T("Редактировать", "Өңдеу", "Edit")</a>
-                        <a class="btn btn-outline btn-icon" href="/Teacher/Analytics" aria-label="@L.T("Аналитика", "Аналитика", "Analytics")">@Html.Icon("bar-chart-3", "icon-sm")</a>
-                        @if (draft)
-                        {
-                            <button class="btn btn-primary btn-icon" aria-label="@L.T("Опубликовать", "Жариялау", "Publish")" data-toast="@L.T("Курс опубликован", "Курс жарияланды", "Course published")" data-toast-icon="rocket">@Html.Icon("rocket", "icon-sm")</button>
-                        }
+                        <a class="btn btn-secondary grow" href="/Studio/Edit/@c.Id">@Html.Icon("pencil", "icon-sm") @L.T("Редактировать", "Өңдеу", "Edit")</a>
+                        <a class="btn btn-outline btn-icon" href="/Teacher/Invites/@c.Id" aria-label="@L.T("Секции и приглашения", "Секциялар мен шақырулар", "Sections & invitations")" title="@L.T("Секции и приглашения", "Секциялар мен шақырулар", "Sections & invitations")">@Html.Icon("user-plus", "icon-sm")</a>
+                        <a class="btn btn-outline btn-icon" href="/Studio/Open/@c.Id" aria-label="@L.T("Просмотр", "Қарау", "View")">@Html.Icon("eye", "icon-sm")</a>
                     </div>
                 </div>
             </div>
@@ -69,3 +75,28 @@
     }
 </div>
 <partial name="_EmptyState" model='new EmptyState("search-x", L.T("Ничего не найдено", "Ештеңе табылмады", "Nothing found"), L.T("Попробуйте изменить запрос или фильтр.", "Сұрауды немесе сүзгіні өзгертіп көріңіз.", "Try a different query or filter."), "#tcGrid")' />
+
+@if (others.Count > 0)
+{
+    <div class="page-head mt-8">
+        <div>
+            <h2>@L.T("Курсы коллег", "Әріптестер курстары", "Colleagues' courses")</h2>
+            <p>@L.T("Их можно открыть и посмотреть программу, но изменить может только автор.", "Оларды ашып көруге болады, бірақ тек автор өзгерте алады.", "You can open them, but only the author can change them.")</p>
+        </div>
+    </div>
+    <div class="grid cols-auto">
+        @foreach (var c in others)
+        {
+            <a class="card card-hover course-card" href="/Studio/Open/@c.Id">
+                <div class="cover cover-@c.Cover"><span class="badge">@c.Category</span><span class="cover-icon">@Html.Icon(c.Icon)</span></div>
+                <div class="course-body">
+                    <div>
+                        <h3>@c.Title</h3>
+                        <div class="text-sm subtle mt-1">@c.Teacher</div>
+                    </div>
+                    <div class="course-stats"><span>@Html.Icon("book-open") @c.Lessons @L.T("уроков", "сабақ", "lessons")</span><span>@Html.Icon("users") @c.Students</span><span>@Html.Icon("lock") @L.T("просмотр", "қарау", "view only")</span></div>
+                </div>
+            </a>
+        }
+    </div>
+}

@@ -6,6 +6,7 @@
     {
         "teacher" => ("Айгерим Нурланова", "АН", L.T("Преподаватель", "Оқытушы", "Teacher"), "av-3"),
         "admin" => ("Ольга Петрова", "ОП", L.T("Администратор", "Әкімші", "Administrator"), "av-2"),
+        "dean" => ("", "", L.T("Деканат", "Деканат", "Dean's office"), "av-4"),
         _ => ("Акерке Серикова", "АС", L.T("Студент · Уровень 8", "Студент · 8-деңгей", "Student · Level 8"), "av-1")
     };
     // Signed-in user (from the auth cookie) replaces the demo name.
@@ -15,12 +16,15 @@
         // Role label follows the real account role, not the section being viewed
         var realRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
         if (realRole != null && realRole != role)
-            roleTitle = realRole switch { "admin" => L.T("Администратор", "Әкімші", "Administrator"), "teacher" => L.T("Преподаватель", "Оқытушы", "Teacher"), _ => L.T("Студент", "Студент", "Student") };
+            roleTitle = realRole switch { "admin" => L.T("Администратор", "Әкімші", "Administrator"), "teacher" => L.T("Преподаватель", "Оқытушы", "Teacher"), "dean" => L.T("Деканат", "Деканат", "Dean's office"), _ => L.T("Студент", "Студент", "Student") };
         initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
     }
     var photo = User.FindFirst(UserSession.AvatarClaim)?.Value;
     var notifications = Data.GetNotifications();
+    var unread = notifications.Count(n => n.Unread);
     var student = role == "student" ? Data.GetStudent() : null;
+    if (student != null && (User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "student") == "student")
+        roleTitle = L.T($"Студент · Уровень {student.Level}", $"Студент · {student.Level}-деңгей", $"Student · Level {student.Level}");
     var weekDays = L.Current switch
     {
         "kk" => new[] { "Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жс" },
@@ -73,7 +77,7 @@
                 </div>
                 <div class="pomo-time" data-pomo-time>25:00</div>
                 <div class="progress progress-sm is-ready"><span data-pomo-bar style="--value:0%"></span></div>
-                <p class="pomo-note">@L.T("25 минут учёбы → 5 минут отдыха. Пока идёт фокус, Ух в наушниках, а всё отвлекающее спрятано. +25 XP за каждый подход.", "25 минут оқу → 5 минут демалыс. Фокус кезінде Ух құлаққапта, ал алаңдататынның бәрі жасырылады. Әр кезең үшін +25 XP.", "25 minutes of study → 5 minutes of rest. During focus Hoot wears headphones and distractions are hidden. +25 XP per round.")</p>
+                <p class="pomo-note">@L.T("25 минут учёбы → 5 минут отдыха. Пока идёт фокус, Мысықай в наушниках, а всё отвлекающее спрятано. +1 XP за каждую минуту фокуса.", "25 минут оқу → 5 минут демалыс. Фокус кезінде Мысықай құлаққапта, ал алаңдататынның бәрі жасырылады. Фокустың әр минуты үшін +1 XP.", "25 minutes of study → 5 minutes of rest. During focus Mysykai wears headphones and distractions are hidden. +1 XP per focus minute.")</p>
                 <div class="pomo-actions">
                     <button class="btn btn-primary btn-sm" type="button" data-pomo-action="toggle">@L.T("Старт", "Бастау", "Start")</button>
                     <button class="btn btn-outline btn-sm" type="button" data-pomo-action="reset" aria-label="@L.T("Сбросить", "Қалпына келтіру", "Reset")">@Html.Icon("rotate-ccw", "icon-sm")</button>
@@ -81,28 +85,45 @@
                 </div>
             </div>
         </div>
+        <button class="icon-btn install-btn" type="button" data-install hidden title="@L.T("Установить приложение", "Қолданбаны орнату", "Install the app")" aria-label="@L.T("Установить приложение", "Қолданбаны орнату", "Install the app")">@Html.Icon("download")</button>
         <button class="icon-btn hide-sm" type="button" data-theme-toggle aria-label="@L.T("Тёмная тема", "Қараңғы тақырып", "Dark mode")">@Html.Icon("moon")</button>
 
         <div class="dropdown">
             <button class="icon-btn" type="button" data-dropdown aria-label="@L.T("Уведомления", "Хабарландырулар", "Notifications")">
-                @Html.Icon("bell")<span class="dot"></span>
+                @Html.Icon("bell")@if (unread > 0) { <span class="dot"></span> }
             </button>
             <div class="menu notif-menu">
                 <div class="menu-head">
                     <b>@L.T("Уведомления", "Хабарландырулар", "Notifications")</b>
-                    <span class="badge badge-primary">2 @L.T("новых", "жаңа", "new")</span>
+                    @if (unread > 0)
+                    {
+                        <span class="badge badge-primary">@unread @L.T("новых", "жаңа", "new")</span>
+                    }
                 </div>
                 @foreach (var n in notifications)
                 {
-                    <div class="notif-item @(n.Unread ? "unread" : "")">
+                    <a class="notif-item @(n.Unread ? "unread" : "")" href="@(n.Id > 0 ? $"/Notifications/Open/{n.Id}" : "/Notifications")">
                         <span class="ibox ibox-sm ibox-@n.Kind">@Html.Icon(n.Icon)</span>
                         <div class="grow">
                             <div class="list-title">@n.Title</div>
                             <div class="list-meta">@n.Time</div>
                         </div>
-                    </div>
+                    </a>
                 }
-                <a class="notif-foot" href="/Notifications">@L.T("Показать все", "Барлығын көрсету", "View all")</a>
+                @if (notifications.Count == 0)
+                {
+                    <p class="text-sm subtle" style="padding:12px 16px">@L.T("Пока ничего нового", "Әзірге жаңалық жоқ", "Nothing new yet")</p>
+                }
+                @* Also carries the antiforgery token that fetch calls (e.g. the Pomodoro timer) read from the page. *@
+                <form method="post" action="/Notifications/ReadAll" class="notif-foot flex items-center justify-between gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <a href="/Notifications">@L.T("Показать все", "Барлығын көрсету", "View all")</a>
+                    @if (unread > 0)
+                    {
+                        <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("check-check", "icon-sm") @L.T("Прочитать все", "Барлығын оқу", "Mark all read")</button>
+                    }
+                </form>
             </div>
         </div>
 
@@ -121,12 +142,20 @@
                 </div>
                 <div class="menu-sep"></div>
                 <a class="menu-item" href="/Profile">@Html.Icon("user-round") @L.T("Мой профиль", "Менің профилім", "My profile")</a>
-                <a class="menu-item" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
+                @if (User.IsInRole("student") || User.IsInRole("admin"))
+                {
+                    <a class="menu-item" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
+                }
                 <a class="menu-item" href="/Settings">@Html.Icon("settings") @L.T("Настройки", "Баптаулар", "Settings")</a>
-                <div class="menu-sep"></div>
-                <a class="menu-item @(role == "student" ? "active" : "")" href="/Student/Dashboard">@Html.Icon("graduation-cap") @L.T("Режим студента", "Студент режимі", "Student view")</a>
-                <a class="menu-item @(role == "teacher" ? "active" : "")" href="/Teacher/Dashboard">@Html.Icon("presentation") @L.T("Режим преподавателя", "Оқытушы режимі", "Teacher view")</a>
-                <a class="menu-item @(role == "admin" ? "active" : "")" href="/Admin/Dashboard">@Html.Icon("shield-check") @L.T("Режим администратора", "Әкімші режимі", "Admin view")</a>
+                @if (User.IsInRole("admin"))
+                {
+                    @* only an administrator can open every area; other roles would get "no access" *@
+                    <div class="menu-sep"></div>
+                    <a class="menu-item @(role == "student" ? "active" : "")" href="/Student/Dashboard">@Html.Icon("graduation-cap") @L.T("Режим студента", "Студент режимі", "Student view")</a>
+                    <a class="menu-item @(role == "teacher" ? "active" : "")" href="/Teacher/Dashboard">@Html.Icon("presentation") @L.T("Режим преподавателя", "Оқытушы режимі", "Teacher view")</a>
+                    <a class="menu-item @(role == "dean" ? "active" : "")" href="/Dean">@Html.Icon("landmark") @L.T("Режим деканата", "Деканат режимі", "Dean view")</a>
+                    <a class="menu-item @(role == "admin" ? "active" : "")" href="/Admin/Dashboard">@Html.Icon("shield-check") @L.T("Режим администратора", "Әкімші режимі", "Admin view")</a>
+                }
                 @if (Env.IsDevelopment() && Context.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip))
                 {
                     <div class="menu-sep"></div>
@@ -136,6 +165,7 @@
                         <div class="flex gap-1">
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="student" title="@L.T("Студент", "Студент", "Student")">@Html.Icon("graduation-cap", "icon-sm")</button>
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="teacher" title="@L.T("Преподаватель", "Оқытушы", "Teacher")">@Html.Icon("presentation", "icon-sm")</button>
+                            <button class="btn btn-ghost btn-sm" type="submit" name="role" value="dean" title="@L.T("Деканат", "Деканат", "Dean's office")">@Html.Icon("landmark", "icon-sm")</button>
                             <button class="btn btn-ghost btn-sm" type="submit" name="role" value="admin" title="@L.T("Админ", "Әкімші", "Admin")">@Html.Icon("shield-check", "icon-sm")</button>
                         </div>
                     </form>

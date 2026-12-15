@@ -1,0 +1,30 @@
+@model CourseEntity
+@{
+    var admin = User.IsInRole("admin");
+    ViewData["Title"] = L.T("Новый курс", "Жаңа курс", "New course");
+    ViewData["Nav"] = admin ? "a-courses" : "t-courses";
+    ViewData["Role"] = admin ? "admin" : "teacher";
+}
+
+<nav class="breadcrumbs"><a href="@(admin ? "/Admin/Courses" : "/Teacher/Courses")">@(admin ? L.T("Курсы платформы", "Платформа курстары", "Platform courses") : L.T("Мои курсы", "Менің курстарым", "My courses"))</a> @Html.Icon("chevron-right") <span>@L.T("Новый курс", "Жаңа курс", "New course")</span></nav>
+<div class="page-head">
+    <div>
+        <h1>@L.T("Новый курс", "Жаңа курс", "New course")</h1>
+        <p>@L.T("Сначала опишите курс. Модули, уроки, тесты и материалы добавите на следующем шаге — курс останется черновиком, пока вы его не отправите.", "Алдымен курсты сипаттаңыз. Модульдер, сабақтар мен тесттерді келесі қадамда қосасыз.", "Describe the course first. Modules, lessons, quizzes and materials come next — it stays a draft until you submit it.")</p>
+    </div>
+</div>
+
+<div class="stepper mb-6">
+    <span class="step active"><span>1</span><b>@L.T("Описание", "Сипаттама", "Details")</b></span>
+    <span class="step"><span>2</span><b>@L.T("Программа", "Бағдарлама", "Programme")</b></span>
+    <span class="step"><span>3</span><b>@L.T("Публикация", "Жариялау", "Publish")</b></span>
+</div>
+
+<form method="post" asp-action="Create" class="card card-lg" style="max-width:860px">
+    <partial name="_FormError" />
+    <partial name="_InfoForm" model="Model" />
+    <div class="flex justify-end gap-2 mt-6">
+        <a class="btn btn-ghost" href="@(admin ? "/Admin/Courses" : "/Teacher/Courses")">@L.T("Отмена", "Болдырмау", "Cancel")</a>
+        <button class="btn btn-primary" type="submit">@L.T("Создать и перейти к программе", "Жасау және бағдарламаға өту", "Create and build the programme") @Html.Icon("arrow-right", "icon-sm")</button>
+    </div>
+</form>

@@ -1,0 +1,65 @@
+@model GameInfo
+@inject Game1.Data.AppDbContext Db
+@{
+    ViewData["Rules"] = new (string, string)[]
+    {
+        ("flag", L.T("Гонка до 8 верных ответов. Верный ответ — шаг вперёд на трассе.", "8 дұрыс жауапқа дейінгі жарыс. Дұрыс жауап — трассада бір қадам алға.", "A race to 8 right answers. Each right answer moves you one step down the track.")),
+        ("bot", L.T("Соперник — призрак лучшего забега игроков за 30 дней. Обгоните его!", "Қарсылас — соңғы 30 күндегі ең үздік жүгірістің елесі. Оны басып озыңыз!", "The rival is the ghost of the best run of the last 30 days. Beat it!")),
+        ("snowflake", L.T("Ошибка замораживает вас на 3 секунды и даёт новый вопрос.", "Қате сізді 3 секундқа тоқтатып, жаңа сұрақ береді.", "A mistake freezes you for 3 seconds and brings a new question.")),
+        ("keyboard", L.T("Клавиши 1–4.", "1–4 пернелері.", "Keys 1–4.")),
+    };
+    // The rival runs at the pace of the fastest fair win of the last 30 days (server records), 4–12 s a step; 9 s without one
+    var since = DateTime.UtcNow.AddDays(-30);
+    var bestSec = Db.GameSessions.Where(x => x.GameId == "algorace" && x.Win && x.Flag == null && x.FinishedAt >= since && x.DurationSec > 0)
+        .OrderBy(x => x.DurationSec).Select(x => (int?)x.DurationSec).FirstOrDefault();
+    var rivalMs = bestSec is int s ? Math.Clamp(s * 1000 / 8, 4000, 12000) : 9000;
+}
+<link rel="stylesheet" href="~/css/world.css" asp-append-version="true" />
+<partial name="_GameIntro" model="Model" />
+
+<section class="ar-stage" data-game-stage hidden>
+    <div class="ar-track" aria-hidden="true">
+        <div class="ar-lane"><span class="ar-who">@L.T("Вы", "Сіз", "You")</span><div class="ar-road"><span class="ar-runner me" data-ar-me>🐱</span><span class="ar-finish">🏁</span></div></div>
+        <div class="ar-lane rival"><span class="ar-who">@L.T("Соперник", "Қарсылас", "Rival")</span><div class="ar-road"><span class="ar-runner" data-ar-rival>🤖</span><span class="ar-finish">🏁</span></div></div>
+    </div>
+    <p class="g-task" data-ar-q></p>
+    <pre class="ar-code" data-ar-code hidden></pre>
+    <div class="ar-opts" data-ar-opts></div>
+    <p class="sg-explain" data-ar-explain role="status" hidden></p>
+</section>
+
+<script>
+    window.AR_RIVAL_MS = @rivalMs;
+    window.AR_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        loop = L.T("Сколько раз выполнится тело цикла?", "Цикл денесі неше рет орындалады?", "How many times does the loop body run?"),
+        nested = L.T("Сколько раз выполнится count++?", "count++ неше рет орындалады?", "How many times does count++ run?"),
+        sum = L.T("Чему будет равно s?", "s неге тең болады?", "What is s?"),
+        halving = L.T("Чему будет равно c?", "c неге тең болады?", "What is c?"),
+        binary = L.T("Массив из {n} отсортированных чисел. Сколько сравнений нужно бинарному поиску в худшем случае?", "{n} сұрыпталған саннан тұратын массив. Бинарлы іздеуге ең нашар жағдайда неше салыстыру керек?", "A sorted array of {n} numbers. How many comparisons does binary search need in the worst case?"),
+        bigO = L.T("Какая сложность у этого кода?", "Бұл кодтың күрделілігі қандай?", "What is the complexity of this code?"),
+        stack = L.T("Что окажется на вершине стека?", "Стектің басында не болады?", "What ends up on top of the stack?"),
+        queue = L.T("Кто будет первым в очереди?", "Кезекте бірінші кім болады?", "Who will be first in the queue?"),
+        fact = L.T("Что вернёт f({n})?", "f({n}) не қайтарады?", "What does f({n}) return?"),
+        exLoop = L.T("i идёт от {a} до {b} с шагом {s}: ⌈({b} − {a}) / {s}⌉ = {r}.", "i {a}-ден {b}-ге дейін {s} қадаммен жүреді: ⌈({b} − {a}) / {s}⌉ = {r}.", "i goes from {a} to {b} in steps of {s}: ⌈({b} − {a}) / {s}⌉ = {r}."),
+        exNested = L.T("Внешний цикл {n} раз × внутренний {m} раз = {r}.", "Сыртқы цикл {n} рет × ішкі {m} рет = {r}.", "Outer loop {n} times × inner {m} times = {r}."),
+        exSum = L.T("1 + 2 + … + {n} = {n}·({n}+1)/2 = {r}.", "1 + 2 + … + {n} = {n}·({n}+1)/2 = {r}.", "1 + 2 + … + {n} = {n}·({n}+1)/2 = {r}."),
+        exHalving = L.T("n делится пополам, пока больше 1: это ⌊log₂ {n}⌋ = {r} шагов.", "n 1-ден үлкен болғанша екіге бөлінеді: бұл ⌊log₂ {n}⌋ = {r} қадам.", "n is halved while it's above 1: that's ⌊log₂ {n}⌋ = {r} steps."),
+        exBinary = L.T("Каждое сравнение делит массив пополам: ⌈log₂({n}+1)⌉ = {r}.", "Әр салыстыру массивті екіге бөледі: ⌈log₂({n}+1)⌉ = {r}.", "Each comparison halves the array: ⌈log₂({n}+1)⌉ = {r}."),
+        exO1 = L.T("Нет циклов — одинаковое время при любом n: O(1).", "Цикл жоқ — кез келген n үшін бірдей уақыт: O(1).", "No loops — the same time for any n: O(1)."),
+        exOn = L.T("Один проход по n элементам: O(n).", "n элемент бойынша бір өту: O(n).", "One pass over n items: O(n)."),
+        exOn2 = L.T("Цикл внутри цикла по n: O(n²).", "n бойынша цикл ішіндегі цикл: O(n²).", "A loop inside a loop over n: O(n²)."),
+        exOlog = L.T("i удваивается каждый шаг: O(log n).", "i әр қадамда екі есе өседі: O(log n).", "i doubles every step: O(log n)."),
+        exStack = L.T("Стек — LIFO: последний положенный уходит первым. Сверху: {r}.", "Стек — LIFO: соңғы салынған бірінші шығады. Үстінде: {r}.", "A stack is LIFO: the last in is the first out. On top: {r}."),
+        exQueue = L.T("Очередь — FIFO: первым пришёл — первым ушёл. Первый: {r}.", "Кезек — FIFO: бірінші келген бірінші кетеді. Бірінші: {r}.", "A queue is FIFO: first in, first out. First: {r}."),
+        exFact = L.T("f(n) = n · f(n−1), f(1) = 1, поэтому f({n}) = {r}.", "f(n) = n · f(n−1), f(1) = 1, сондықтан f({n}) = {r}.", "f(n) = n · f(n−1), f(1) = 1, so f({n}) = {r}."),
+        empty = L.T("пусто", "бос", "empty"),
+        frozen = L.T("Заморозка 3 с!", "3 с мұздату!", "Frozen for 3 s!"),
+        won = L.T("Вы пришли первым!", "Сіз бірінші келдіңіз!", "You finished first!"),
+        lost = L.T("Соперник оказался быстрее", "Қарсылас жылдамырақ болды", "The rival was faster"),
+        correct = L.T("Верных", "Дұрыс", "Correct"),
+        mistakes = L.T("Ошибок", "Қате", "Mistakes"),
+        time = L.T("Время", "Уақыт", "Time"),
+        score = L.T("Очки", "Ұпай", "Score"),
+        nudge = L.T("Посчитайте на маленьком примере: подставьте числа и пройдите код шаг за шагом.", "Кішкене мысалда санаңыз: сандарды қойып, кодты қадам-қадаммен өтіңіз.", "Work it out on a tiny example: plug in the numbers and step through the code."),
+    }));
+</script>

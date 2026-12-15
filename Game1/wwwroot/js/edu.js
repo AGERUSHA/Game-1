@@ -439,3 +439,74 @@
     $$("[data-counter]").forEach(updateCounter);
   });
 })();
+
+/* ---------- Course studio: RU / KZ / EN tabs and AI translation (Views/Studio, _I18nPanes) ---------- */
+document.addEventListener("click", async e => {
+  const tab = e.target.closest("[data-lang-tab]");
+  if (tab) {
+    const scope = tab.closest("[data-lang-scope]");
+    scope.querySelectorAll("[data-lang-tab]").forEach(b => b.classList.toggle("active", b === tab));
+    scope.querySelectorAll("[data-lang-pane]").forEach(p => p.classList.toggle("active", p.dataset.langPane === tab.dataset.langTab));
+    return;
+  }
+  const ai = e.target.closest("[data-ai-translate]");
+  if (!ai) return;
+  const scope = ai.closest("[data-lang-scope]");
+  const form = ai.closest("form");
+  const state = scope.querySelector("[data-ai-translate-state]");
+  const body = new FormData();
+  body.set("__RequestVerificationToken", form.querySelector("input[name=__RequestVerificationToken]").value);
+  let any = false;
+  scope.querySelectorAll('[data-lang-pane="ru"] [data-i18n]').forEach(el => {
+    if (el.value.trim()) { body.set("f_" + el.dataset.i18n, el.value); any = true; }
+  });
+  if (!any) { state.textContent = ai.dataset.empty; return; }
+  ai.disabled = true;
+  state.textContent = ai.dataset.busy;
+  try {
+    const r = await fetch("/Ai/Translate", { method: "POST", body });
+    const res = r.ok ? await r.json() : { ok: false, error: ai.dataset.failed };
+    if (!res.ok) { state.textContent = res.error; return; }
+    for (const lang of ["kk", "en"])
+      for (const [name, value] of Object.entries(res[lang] || {})) {
+        const field = scope.querySelector(`[name="${name}_${lang}"]`);
+        if (field && value) { field.value = value; field.dispatchEvent(new Event("input", { bubbles: true })); }
+      }
+    state.textContent = ai.dataset.done;
+  } catch { state.textContent = ai.dataset.failed; }
+  finally { ai.disabled = false; }
+});
+
+/* ---------- Course content language: switch without a full reload ---------- */
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("[data-course-lang-form]");
+  if (!form) return;
+  const btn = e.submitter;
+  if (!btn || btn.disabled || btn.classList.contains("active")) { e.preventDefault(); return; }
+  e.preventDefault();
+  const box = form.closest(".course-lang");
+  box?.classList.add("is-busy");
+  const body = new FormData(form);
+  body.set("locale", btn.value);
+  try {
+    const r = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
+    if (!r.ok) throw new Error("save");
+    // Swap the page content in place; the interface around it stays as it is.
+    const page = await fetch(location.href, { headers: { Accept: "text/html" } });
+    const doc = new DOMParser().parseFromString(await page.text(), "text/html");
+    const next = doc.getElementById("main"), main = document.getElementById("main");
+    if (!page.ok || !next || !main) throw new Error("swap");
+    const y = window.scrollY;
+    main.innerHTML = next.innerHTML;
+    document.title = doc.title;
+    main.querySelectorAll("script").forEach(old => {   // innerHTML does not run scripts
+      const s = document.createElement("script");
+      s.textContent = old.textContent;
+      old.replaceWith(s);
+    });
+    window.eduIcons?.();
+    window.scrollTo(0, y);
+  } catch {
+    location.reload();
+  }
+});

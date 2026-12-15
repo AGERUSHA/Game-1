@@ -1,0 +1,37 @@
+@* Content language of one course (kk | ru | en), separate from the interface language.
+   Labels are in the interface language, language names in their own words. Model: course id. *@
+@model int
+@inject CourseLang CL
+@{
+    var current = CL.For(Model);
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var (done, total) = CL.Coverage(Model, current);
+}
+<div class="course-lang">
+    <span class="course-lang-label">@Html.Icon("languages", "icon-sm") @L.T("Язык курса", "Курс тілі", "Course language")</span>
+    <form method="post" asp-controller="Student" asp-action="CourseLanguage" class="segmented" data-course-lang-form
+          aria-label="@L.T("Язык курса", "Курс тілі", "Course language")">
+        <input type="hidden" name="courseId" value="@Model" />
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        @foreach (var loc in CourseLang.Locales)
+        {
+            var has = CL.Has(Model, loc);
+            var (d, t) = has ? CL.Coverage(Model, loc) : (0, 0);
+            var partial = has && t > 0 && d < t;
+            var tip = !has ? L.T("Перевода пока нет", "Аударма әзірге жоқ", "No translation yet")
+                    : partial ? L.T($"Переведено уроков: {d}/{t}", $"{d}/{t} сабақ аударылған", $"{d}/{t} lessons translated")
+                    : CourseLang.Name(loc);
+            <span title="@tip" class="course-lang-opt">
+                <button type="submit" name="locale" value="@loc" lang="@loc" class="@(loc == current ? "active" : null)"
+                        disabled="@(!has)" aria-pressed="@(loc == current ? "true" : "false")">
+                    @CourseLang.Name(loc)
+                    @if (partial) { <small class="course-lang-count">@d/@t</small> }
+                </button>
+            </span>
+        }
+    </form>
+    @if (total > 0 && done < total)
+    {
+        <span class="course-lang-note">@L.T($"Переведено {done}/{total} уроков — остальные на русском", $"{done}/{total} сабақ аударылған — қалғаны орысша", $"{done}/{total} lessons translated — the rest are in Russian")</span>
+    }
+</div>

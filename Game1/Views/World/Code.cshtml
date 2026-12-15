@@ -1,0 +1,69 @@
+@model Game1.Controllers.WorldController.CodeModel
+@{
+    ViewData["Title"] = "Programming Zone";
+    ViewData["Nav"] = "code";
+    // Names of the concept's mini-games for the four core ones
+    var concept = new Dictionary<string, string> { ["robot"] = "Robot Maze", ["bughunt"] = "Bug Hunter · Code Fix", ["puzzle"] = "Logic Builder", ["cyberlock"] = "Cyber Lock", ["algorace"] = "Algorithm Race" };
+    var tracks = new[]
+    {
+        ("sprout", L.T("Начальный уровень", "Бастапқы деңгей", "Beginner"), L.T("Логика, переменные, условия, циклы — визуальные блоки и короткие примеры.", "Логика, айнымалылар, шарттар, циклдер — визуалды блоктар мен қысқа мысалдар.", "Logic, variables, conditions, loops — visual blocks and short examples."), new[] { "robot", "cyberlock", "sort" }),
+        ("code-2", L.T("Практика", "Практика", "Practice"), L.T("Настоящий код на JS, Python, PHP и SQL: найди ошибку, предскажи вывод, собери программу.", "JS, Python, PHP және SQL-дегі нақты код: қатені тап, нәтижені болжа, бағдарламаны құрастыр.", "Real code in JS, Python, PHP and SQL: spot the bug, predict the output, rebuild the program."), new[] { "bughunt", "output", "puzzle", "sqldet" }),
+        ("rocket", L.T("Продвинутый", "Жоғары деңгей", "Advanced"), L.T("Сложность алгоритмов, регулярные выражения и вёрстка — на скорость.", "Алгоритм күрделілігі, тұрақты өрнектер және беттеу — жылдамдыққа.", "Algorithm complexity, regular expressions and layout — against the clock."), new[] { "algorace", "regex", "garden" }),
+    };
+    var core = Model.Games.Where(g => concept.ContainsKey(g.Id)).ToList();
+    var rest = Model.Games.Where(g => !concept.ContainsKey(g.Id)).ToList();
+    Game1.Controllers.WorldController.ArenaCard Card(GameInfo g)
+    {
+        var st = Model.Stats.GetValueOrDefault(g.Id);
+        return new($"/Games/Play/{g.Id}", g.Icon, concept.GetValueOrDefault(g.Id) ?? g.Title, g.Tagline, g.Category, Math.Clamp(g.Level.Id - 1, 0, 3),
+            ["solo"], "1", $"~{g.Minutes}", $"{g.Level.Icon} {g.Skill}", g.XpUpTo, st?.BestScore, st?.BestStars ?? 0, false);
+    }
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+<section class="wd-hero ga-hero">
+    <span class="badge wd-badge">@Html.Icon("code-2", "icon-sm") Programming Zone</span>
+    <h1>@L.T("Программирование через мини-игры", "Мини-ойындар арқылы бағдарламалау", "Programming through mini-games")</h1>
+    <p>@L.T("Короткие задания: сделайте действие, посмотрите результат и прочитайте объяснение. Ответы проверяет сервер, код пользователя на сервере не запускается.", "Қысқа тапсырмалар: әрекет жасап, нәтижені көріп, түсіндірмені оқыңыз. Жауаптарды сервер тексереді, пайдаланушы коды серверде іске қосылмайды.", "Short tasks: do something, see the result and read why it works. The server checks the answers; user code never runs on the server.")</p>
+    <div class="wd-res mt-4">
+        <div class="wd-pill"><span>✅</span><div><b>@Model.SolvedToday</b><small>@L.T("решено сегодня", "бүгін шешілді", "solved today")</small></div></div>
+        <div class="wd-pill"><span>🏅</span><div><b>@Model.Games.Count(g => Model.Stats.GetValueOrDefault(g.Id)?.Wins > 0)/@Model.Games.Count</b><small>@L.T("игр пройдено", "ойын өтілді", "games beaten")</small></div></div>
+    </div>
+</section>
+
+<section class="ga-sec">
+    <h2 class="ga-ribbon">@Html.Icon("cpu") @L.T("Мини-игры зоны", "Аймақтың мини-ойындары", "Zone mini-games")</h2>
+    <div class="ga-grid mt-3">
+        @foreach (var g in core) { <partial name="_ArenaCard" model="Card(g)" /> }
+    </div>
+</section>
+
+<section class="ga-sec">
+    <h2 class="ga-ribbon">@Html.Icon("map") @L.T("Темы и уровни", "Тақырыптар мен деңгейлер", "Topics and levels")</h2>
+    <div class="grid cols-3 mt-3">
+        @foreach (var (icon, title, text, ids) in tracks)
+        {
+            <div class="card">
+                <b class="flex items-center gap-2">@Html.Icon(icon, "icon-sm") @title</b>
+                <p class="text-sm muted mt-2">@text</p>
+                <ul class="col gap-2 mt-3">
+                    @foreach (var g in ids.Select(id => Model.Games.FirstOrDefault(x => x.Id == id)).OfType<GameInfo>())
+                    {
+                        var won = Model.Stats.GetValueOrDefault(g.Id)?.Wins > 0;
+                        <li class="flex items-center justify-between gap-2"><a href="/Games/Play/@g.Id">@(concept.GetValueOrDefault(g.Id) ?? g.Title)</a>@if (won) { <span class="badge badge-success">✓</span> }</li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+</section>
+
+@if (rest.Count > 0)
+{
+    <section class="ga-sec">
+        <h2 class="ga-ribbon">@Html.Icon("layers") @L.T("Ещё задачи по коду", "Кодқа арналған тағы есептер", "More coding challenges")</h2>
+        <div class="ga-grid mt-3">
+            @foreach (var g in rest) { <partial name="_ArenaCard" model="Card(g)" /> }
+        </div>
+    </section>
+}

@@ -1,0 +1,85 @@
+@model TeachSession
+@{
+    ViewData["Title"] = L.T("Экзамен Мысықай", "Мысықайдың емтиханы", "Mysykai's exam");
+    ViewData["Nav"] = "teach";
+    ViewData["Role"] = "student";
+    var exam = ViewData["Exam"] as List<TeachService.ExamItem> ?? [];
+    var know = ViewData["Know"] as Dictionary<string, double> ?? [];
+    var titles = ViewData["Titles"] as Dictionary<string, string> ?? [];
+    var lessons = ViewData["Lessons"] as List<(int Id, string Title)> ?? [];
+    var best = Model.Turns.Where(t => t.Who == "student" && t.Label == "correct").OrderByDescending(t => t.Confidence ?? 0).ThenByDescending(t => t.Text.Length).FirstOrDefault();
+    var weak = TeachService.TopicsOf(Model).Where(t => know.GetValueOrDefault(t, Bkt.PInit) < 0.6).ToList();
+}
+<div class="page-head">
+    <div>
+        <a class="back-link" href="/Teach?course=@Model.CourseId">@Html.Icon("arrow-left", "icon-sm") @L.T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai")</a>
+        <h1>@ViewData["Title"]</h1>
+    </div>
+    <a class="btn btn-primary" href="/Teach?course=@Model.CourseId">@Html.Icon("rotate-ccw") @L.T("Новый урок", "Жаңа сабақ", "New lesson")</a>
+</div>
+
+<section class="card card-lg teach-score mb-6" data-stars="@Model.Stars">
+    <div class="teach-kitten @(Model.Stars >= 2 ? "is-happy" : Model.Stars == 0 ? "is-sad" : "")" data-owl id="resKitten"><span class="owl-bubble" role="status"></span><partial name="_Kitten" model="1" /></div>
+    <div class="grow">
+        <div class="stars-big" aria-label="@Model.Stars / 3">@for (var i = 0; i < 3; i++) { <span class="@(i < Model.Stars ? "on" : "")" style="--i:@i">★</span> }</div>
+        <h2>@L.T($"Мысықай ответила верно на {Model.ExamCorrect} из {Model.ExamTotal}", $"Мысықай {Model.ExamTotal} сұрақтың {Model.ExamCorrect}-іне дұрыс жауап берді", $"Mysykai got {Model.ExamCorrect} of {Model.ExamTotal} right")</h2>
+        <p class="muted">@(Model.Xp > 0 ? L.T($"Ваша оценка — оценка котёнка: +{Model.Xp} XP.", $"Сіздің бағаңыз — мысықтың бағасы: +{Model.Xp} XP.", $"The kitten's grade is yours: +{Model.Xp} XP.") : L.T("XP начисляется за урок, где было хотя бы одно не-неверное объяснение (до 5 уроков в день).", "XP кемінде бір қате емес түсіндірмесі бар сабақ үшін беріледі (күніне 5 сабаққа дейін).", "XP is given for a lesson with at least one explanation that wasn't wrong (up to 5 lessons a day)."))</p>
+    </div>
+</section>
+
+<div class="grid cols-main-side">
+    <section class="card">
+        <div class="card-title mb-3">@L.T("Как отвечала Мысықай", "Мысықай қалай жауап берді", "How Mysykai answered")</div>
+        <div class="col gap-3">
+            @foreach (var (q, n) in exam.Select((q, n) => (q, n)))
+            {
+                var ok = q.Chosen == q.Correct;
+                <div class="exam-item @(ok ? "is-ok" : "is-bad")">
+                    <div class="flex gap-2"><b>@(n + 1).</b><span class="grow">@q.Question</span>@Html.Icon(ok ? "check-circle-2" : "x-circle", "icon-sm")</div>
+                    <div class="text-sm mt-1">🐱 @(q.Chosen >= 0 && q.Chosen < q.Options.Length ? q.Options[q.Chosen] : "—")</div>
+                    @if (!ok && q.Correct < q.Options.Length) { <div class="text-sm c-success">@L.T("Верно:", "Дұрысы:", "Right:") @q.Options[q.Correct]</div> }
+                    @if (!ok && !string.IsNullOrEmpty(q.Explanation)) { <div class="text-xs muted mt-1">@q.Explanation</div> }
+                </div>
+            }
+        </div>
+    </section>
+    <aside class="col gap-4">
+        <section class="card">
+            <div class="card-title mb-3">@L.T("Знание по темам", "Тақырыптар бойынша білім", "Knowledge by topic")</div>
+            @foreach (var tp in TeachService.TopicsOf(Model))
+            {
+                var pct = (int)Math.Round(know.GetValueOrDefault(tp, Bkt.PInit) * 100);
+                <div class="mb-3"><div class="flex justify-between text-sm"><span>@titles.GetValueOrDefault(tp, tp)</span><b>@pct%</b></div><span class="pknow"><i style="--p:@pct%"></i></span></div>
+            }
+        </section>
+        @if (best != null)
+        {
+            <section class="card card-soft">
+                <div class="card-title mb-2">@Html.Icon("quote", "icon-sm") @L.T("Ваша лучшая фраза", "Сіздің ең жақсы сөйлеміңіз", "Your best line")</div>
+                <p class="text-sm" style="white-space:pre-wrap">@best.Text</p>
+            </section>
+        }
+        @if (weak.Count > 0 && lessons.Count > 0)
+        {
+            <section class="card">
+                <div class="card-title mb-2">@L.T("Повторить", "Қайталау", "Review")</div>
+                <p class="text-sm muted mb-2">@L.T("Эти темы котёнок понял плохо:", "Бұл тақырыптарды мысық нашар түсінді:", "The kitten didn't get these:") @string.Join(", ", weak.Select(w => titles.GetValueOrDefault(w, w)))</p>
+                <ul class="col gap-1" style="list-style:none;margin:0;padding:0">
+                    @foreach (var l in lessons.Where(l => weak.Any(w => l.Title.Contains(titles.GetValueOrDefault(w, w), StringComparison.OrdinalIgnoreCase) || l.Title.Contains(w, StringComparison.OrdinalIgnoreCase))).DefaultIfEmpty().Where(l => l.Id > 0).Take(5))
+                    {
+                        <li><a class="text-sm" href="/Student/Lesson/@l.Id">@Html.Icon("book-open", "icon-sm") @l.Title</a></li>
+                    }
+                    <li><a class="text-sm" href="/Student/CourseDetails/@Model.CourseId">@Html.Icon("library", "icon-sm") @L.T("Все уроки курса", "Курстың барлық сабақтары", "All course lessons")</a></li>
+                </ul>
+            </section>
+        }
+    </aside>
+</div>
+@section Scripts {
+<script>
+    window.addEventListener("load", () => {
+        const k = document.getElementById("resKitten");
+        if (@Model.Stars >= 2) { window.eduOwl?.hop(k); if (@Model.Stars === 3) window.eduCelebrate?.({ xp: @Model.Xp }); }
+    });
+</script>
+}

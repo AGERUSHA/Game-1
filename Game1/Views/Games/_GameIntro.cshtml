@@ -1,4 +1,6 @@
 @model GameInfo
+@inject GameCatalog Catalog
+@inject IEduDataService Data
 @*
     Start screen shared by all games.
     ViewData["Rules"]   — (icon, text)[] shown as a checklist
@@ -8,14 +10,24 @@
     var rules = ViewData["Rules"] as (string Icon, string Text)[] ?? [];
     var options = ViewData["Options"] as (string Group, string Value, string Label)[] ?? [];
     var groupTitles = ViewData["OptionTitles"] as Dictionary<string, string> ?? new();
+    var guide = Catalog.Guide(Model.Id);
+    var course = guide?.CourseId is int cid ? Data.GetCourse(cid) : null;
+    // First time in this game (no round on the server yet) → the tutorial opens by itself
+    var firstTime = ViewData["Stat"] == null;
+    // "Try harder" / "Take it easier" from the last rounds (GamesController.Play)
+    var suggest = ViewData["Suggest"] as string;
+    var lvl = Model.Level;
+    var lvlName = lvl.Id switch { 1 => L.T("Лёгкая", "Жеңіл", "Easy"), 2 => L.T("Средняя", "Орташа", "Medium"), 3 => L.T("Сложная", "Күрделі", "Hard"), _ => L.T("Мастер", "Шебер", "Master") };
 }
-<section class="game-intro" data-game-intro>
+<section class="game-intro" data-game-intro data-first-time="@(firstTime ? "true" : "false")">
     <partial name="_GameCover" model="Model" />
     <div class="game-intro-body">
         <span class="g-tag">@Html.Icon(Model.Icon, "icon-sm") @Model.Skill</span>
+        <span class="g-tag gz-level lvl-@lvl.Id" title="@L.T("Уровень игры", "Ойын деңгейі", "Game level")">@lvl.Icon @lvlName</span>
         <h1 class="mt-3">@Model.Title</h1>
         <p class="muted mt-2">@Model.Tagline</p>
-        <ul class="game-rules">
+        <span class="label-caps mt-5 block">@Html.Icon("list-ordered", "icon-sm") @L.T("Как играть", "Қалай ойнайды", "How to play")</span>
+        <ul class="game-rules" data-how>
             @foreach (var (icon, text) in rules)
             {
                 <li><span class="ibox">@Html.Icon(icon)</span><span>@text</span></li>
@@ -35,9 +47,62 @@
                 </div>
             </div>
         }
+        <div class="mt-5">
+            <span class="label-caps">@L.T("Режим", "Режим", "Mode")</span>
+            <div class="game-options" data-opt-group="lvl" role="radiogroup" aria-label="@L.T("Режим", "Режим", "Mode")">
+                <button class="chip active" type="button" data-opt="lvl-easy" role="radio" aria-checked="true">🌱 @L.T("Легко", "Оңай", "Easy") <small>×1</small></button>
+                <button class="chip" type="button" data-opt="lvl-normal" role="radio" aria-checked="false">⭐ @L.T("Нормально", "Қалыпты", "Normal") <small>×1.5</small></button>
+                <button class="chip" type="button" data-opt="lvl-hard" role="radio" aria-checked="false">🔥 @L.T("Сложно", "Қиын", "Hard") <small>×2</small></button>
+            </div>
+            <p class="text-xs subtle mt-2">@L.T("Сложнее — меньше времени и подсказок, но больше XP.", "Қиынырақ — уақыт пен кеңес азырақ, бірақ XP көбірек.", "Harder means less time and fewer hints, but more XP.")</p>
+            @if (suggest == "harder")
+            {
+                <p class="game-suggest" role="status">@Html.Icon("trending-up", "icon-sm") @L.T("Вы выигрываете почти всё на три звезды — попробуйте режим посложнее!", "Сіз барлығын дерлік үш жұлдызбен жеңіп жүрсіз — қиынырақ режимді байқап көріңіз!", "You're winning almost everything with three stars — try a harder mode!")</p>
+            }
+            else if (suggest == "easier")
+            {
+                <p class="game-suggest" role="status">@Html.Icon("heart-handshake", "icon-sm") @L.T("Три поражения подряд — ничего страшного. Возьмите режим полегче и наберите уверенность.", "Қатарынан үш жеңіліс — оқасы жоқ. Жеңілірек режимді алып, сенім жинаңыз.", "Three losses in a row — no big deal. Pick an easier mode and build confidence.")</p>
+            }
+        </div>
         <div class="game-start flex gap-3 wrap items-center">
             <button class="btn btn-primary btn-lg" type="button" data-game-start>@Html.Icon("play") @L.T("Начать", "Бастау", "Start")</button>
-            <span class="text-sm subtle">@Html.Icon("zap", "icon-sm") @L.T("до", "дейін", "up to") @Model.MaxXp XP · ~@Model.Minutes @L.T("мин", "мин", "min")</span>
+            <span class="text-sm subtle">@Html.Icon("zap", "icon-sm") @L.T("до", "дейін", "up to") @Model.XpUpTo XP · ~@Model.Minutes @L.T("мин", "мин", "min")</span>
+            <button class="btn btn-ghost btn-sm" type="button" data-tutorial>@Html.Icon("graduation-cap", "icon-sm") @L.T("Показать обучение", "Оқытуды көрсету", "Show the tutorial")</button>
         </div>
+        @if (guide != null)
+        {
+            <div class="game-guide">
+                <div class="gg-card">
+                    <span class="label-caps">@Html.Icon("graduation-cap", "icon-sm") @L.T("Чему учит", "Не үйретеді", "What it teaches")</span>
+                    <p>@guide.Teaches</p>
+                    @if (course != null)
+                    {
+                        <a class="gg-course" href="/Student/CourseDetails/@course.Id">@Html.Icon(course.Icon, "icon-sm") <span>@L.T("Курс", "Курс", "Course"): <b>@course.Title</b></span> @Html.Icon("arrow-right", "icon-sm")</a>
+                    }
+                </div>
+                <div class="gg-card">
+                    <span class="label-caps">@Html.Icon("lightbulb", "icon-sm") @L.T("Советы", "Кеңестер", "Tips")</span>
+                    <ul data-tips>@foreach (var tip in guide.Tips) { <li>@tip</li> }</ul>
+                </div>
+            </div>
+        }
     </div>
 </section>
+
+@* ---------- Tutorial: the mascot walks through "How to play", then a practice round that is not scored ---------- *@
+<div class="tutorial" data-tutorial-box hidden role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="tutorial-card">
+        <div class="tutorial-cat" data-owl aria-hidden="true"><partial name="_Kitten" model="3" /></div>
+        <div class="tutorial-body">
+            <span class="label-caps" id="tutTitle">@L.T("Обучение", "Оқыту", "Tutorial") · <span data-tut-count></span></span>
+            <p class="tutorial-text" data-tut-text aria-live="polite"></p>
+            <div class="tutorial-dots" data-tut-dots></div>
+            <div class="flex gap-2 wrap justify-end mt-4">
+                <button class="btn btn-ghost btn-sm" type="button" data-tut-skip>@L.T("Пропустить", "Өткізу", "Skip")</button>
+                <button class="btn btn-outline btn-sm" type="button" data-tut-prev>@Html.Icon("arrow-left", "icon-sm") @L.T("Назад", "Артқа", "Back")</button>
+                <button class="btn btn-primary btn-sm" type="button" data-tut-next>@L.T("Далее", "Әрі қарай", "Next") @Html.Icon("arrow-right", "icon-sm")</button>
+                <button class="btn btn-primary btn-sm" type="button" data-tut-practice hidden>@Html.Icon("play", "icon-sm") @L.T("Пробный раунд без очков", "Ұпайсыз сынақ раунды", "Practice round, no score")</button>
+            </div>
+        </div>
+    </div>
+</div>

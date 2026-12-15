@@ -1,0 +1,101 @@
+@model Game1.Controllers.TeachController.HomeModel
+@{
+    ViewData["Title"] = L.T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai");
+    ViewData["Nav"] = "teach";
+    ViewData["Role"] = "student";
+}
+<section class="teach-hero card card-lg mb-6">
+    <div class="teach-hero-kitten" data-owl data-say-click="@L.T("Научи меня!|Я быстро учусь!|Объясни с примером?", "Мені үйрет!|Мен тез үйренемін!|Мысалмен түсіндіресің бе?", "Teach me!|I learn fast!|With an example?")">
+        <span class="owl-bubble" role="status" aria-live="polite"></span>
+        <partial name="_Kitten" model="1" />
+    </div>
+    <div class="grow">
+        <span class="badge badge-primary mb-2">@Html.Icon("graduation-cap") @L.T("Эффект протеже", "Протеже әсері", "Protégé effect")</span>
+        <h1>@ViewData["Title"]</h1>
+        <p class="muted">@L.T("Здесь отвечаете не вы — вы учите котёнка. Мысықай — новичок с типичными заблуждениями. Объясните ему тему, а потом он сдаст экзамен по настоящим вопросам курса. Как вы объяснили — так он и ответит: его оценка станет вашей.",
+            "Мұнда сіз жауап бермейсіз — мысықты үйретесіз. Мысықай — типтік қате түсініктері бар жаңадан бастаушы. Оған тақырыпты түсіндіріңіз, сосын ол курстың нақты сұрақтары бойынша емтихан тапсырады. Қалай түсіндірсеңіз — солай жауап береді: оның бағасы сіздің бағаңыз болады.",
+            "You don't answer here — you teach the kitten. Mysykai is a beginner with typical misconceptions. Explain the topic, then the kitten takes an exam of real course questions. It answers the way you taught it: its grade is yours.")</p>
+        <div class="flex gap-3 wrap mt-3 text-sm">
+            <span class="chip">@Html.Icon("brain", "icon-sm") @L.T("Знания котёнка — модель BKT", "Мысықтың білімі — BKT моделі", "Kitten's knowledge — BKT model")</span>
+            <span class="chip">@Html.Icon("cpu", "icon-sm") @L.T("Объяснения оценивает своя ML-модель", "Түсіндірмелерді өз ML-моделі бағалайды", "Our own ML model judges explanations")</span>
+        </div>
+    </div>
+</section>
+
+@if (Model.Courses.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("book-open", L.T("Нет курсов", "Курстар жоқ", "No courses"), L.T("Запишитесь на курс — темы для обучения котёнка берутся из его вопросов.", "Курсқа жазылыңыз — мысықты үйретуге арналған тақырыптар оның сұрақтарынан алынады.", "Enrol in a course — the topics come from its questions."), null, L.T("К курсам", "Курстарға", "Courses"), "/Student/Courses")' />
+}
+else
+{
+    <div class="grid cols-main-side">
+        <section class="card">
+            <form method="get" class="flex items-center gap-3 wrap mb-4">
+                <div class="card-title grow">@L.T("Что знает Мысықай", "Мысықай не біледі", "What Mysykai knows")</div>
+                <select class="select" name="course" style="width:auto" onchange="this.form.submit()" aria-label="@L.T("Курс", "Курс", "Course")">
+                    @foreach (var (id, title) in Model.Courses) { <option value="@id" selected="@(id == Model.CourseId)">@title</option> }
+                </select>
+            </form>
+            @if (Model.Concepts.Count == 0)
+            {
+                <p class="text-sm subtle">@L.T("В этом курсе пока нет тестовых вопросов с темами.", "Бұл курста әзірге тақырыбы бар тест сұрақтары жоқ.", "This course has no test questions with topics yet.")</p>
+            }
+            else
+            {
+                <form method="post" action="/Teach/Start" id="startForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="courseId" value="@Model.CourseId" />
+                    <p class="text-sm muted mb-3">@L.T("Отметьте 1–3 темы — начните с тех, где полоска короче.", "1–3 тақырыпты белгілеңіз — жолағы қысқасынан бастаңыз.", "Tick 1–3 topics — start with the shortest bars.")</p>
+                    <div class="concepts">
+                        @foreach (var c in Model.Concepts)
+                        {
+                            var pct = (int)Math.Round(c.PKnow * 100);
+                            <label class="concept">
+                                <input type="checkbox" name="topics" value="@c.Topic" data-max3 />
+                                <span class="concept-body">
+                                    <span class="flex justify-between gap-2"><b>@c.Title</b><span class="tabular text-sm">@pct%</span></span>
+                                    <span class="pknow"><i style="--p:@pct%"></i></span>
+                                    <small class="subtle">@c.Questions @L.T("вопр.", "сұрақ", "questions") · @c.Explanations @L.T("объясн.", "түсіндірме", "explanations")</small>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                    <button class="btn btn-primary btn-lg mt-4" type="submit">@Html.Icon("play") @L.T("Начать урок", "Сабақты бастау", "Start the lesson")</button>
+                </form>
+            }
+        </section>
+        <aside class="card">
+            <div class="card-title mb-3">@L.T("Как это работает", "Бұл қалай жұмыс істейді", "How it works")</div>
+            <ol class="teach-steps">
+                <li>@L.T("Мысықай признаётся, в чём запутался.", "Мысықай неде шатасқанын мойындайды.", "Mysykai confesses what it got wrong.")</li>
+                <li>@L.T("Вы объясняете своими словами, с примером или кодом.", "Сіз өз сөзіңізбен, мысалмен немесе кодпен түсіндіресіз.", "You explain in your own words, with an example or code.")</li>
+                <li>@L.T("Модель оценивает объяснение, знание котёнка растёт.", "Модель түсіндірмені бағалайды, мысықтың білімі өседі.", "The model scores the explanation and the kitten's knowledge grows.")</li>
+                <li>@L.T("Экзамен: 5 вопросов курса — котёнок отвечает по своим знаниям.", "Емтихан: курстың 5 сұрағы — мысық өз білімі бойынша жауап береді.", "Exam: 5 course questions — the kitten answers by what it knows.")</li>
+            </ol>
+            @if (Model.Recent.Count > 0)
+            {
+                <div class="card-title mt-5 mb-2">@L.T("Последние уроки", "Соңғы сабақтар", "Recent lessons")</div>
+                <ul class="col gap-2" style="list-style:none;margin:0;padding:0">
+                    @foreach (var s in Model.Recent)
+                    {
+                        <li><a class="flex justify-between gap-2 text-sm" href="/Teach/@(s.Status == "done" ? "Result" : "Session")/@s.Id">
+                            <span>@content(s)</span>
+                            <span>@(s.Status == "done" ? new string('★', s.Stars) + new string('☆', 3 - s.Stars) : L.T("идёт", "жүріп жатыр", "in progress"))</span></a></li>
+                    }
+                </ul>
+            }
+        </aside>
+    </div>
+}
+@functions {
+    string content(TeachSession s) => s.StartedAt.ToLocalTime().ToString("dd.MM HH:mm") + " · " + string.Join(", ", TeachService.TopicsOf(s));
+}
+@section Scripts {
+<script>
+    document.addEventListener("change", e => {
+        if (!e.target.matches("[data-max3]")) return;
+        const on = document.querySelectorAll("[data-max3]:checked");
+        if (on.length > 3) e.target.checked = false;
+    });
+</script>
+}

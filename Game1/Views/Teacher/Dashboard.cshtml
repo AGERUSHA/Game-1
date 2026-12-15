@@ -1,4 +1,4 @@
-@model IEduDataService
+﻿@model IEduDataService
 @{
     ViewData["Title"] = L.T("Панель преподавателя", "Оқытушы панелі", "Teacher dashboard");
     ViewData["Nav"] = "t-dashboard";
@@ -10,6 +10,14 @@
     var students = Model.GetStudents();
     var risk = students.Where(s => s.Status != "active").ToList();
     var top = students.OrderByDescending(s => s.Xp).Take(4).ToList();
+    var courses = Model.GetTeacherCourses();
+    var published = courses.Count(c => c.Status == "published");
+    var drafts = courses.Count - published;
+    var scored = students.Where(s => s.AvgScore > 0).ToList();
+    var avgScore = scored.Count == 0 ? 0 : (int)Math.Round(scored.Average(s => (double)s.AvgScore));
+    var studied = students.Where(s => s.IdleDays is >= 0 and <= 7).ToList();
+    var activeShare = students.Count == 0 ? 0 : studied.Count * 100 / students.Count;
+    var hardest = perf.Labels.Zip(perf.Series[0].Data).OrderBy(x => x.Second).FirstOrDefault();
 }
 
 <div class="page-head">
@@ -20,30 +28,35 @@
     </div>
     <div class="flex gap-2 wrap">
         <a class="btn btn-outline" href="/Teacher/Reports">@Html.Icon("file-down") @L.T("Отчёт", "Есеп", "Report")</a>
-        <a class="btn btn-primary" href="/Teacher/CreateCourse">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
+        <a class="btn btn-primary" href="/Studio/Create">@Html.Icon("plus") @L.T("Создать курс", "Курс жасау", "Create course")</a>
     </div>
 </div>
+
+@if (courses.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("book-plus", L.T("У вас пока нет курсов", "Сізде әлі курс жоқ", "You have no courses yet"), L.T("Создайте курс в студии — и здесь появятся ваши студенты, их прогресс и результаты тестов. Если курс уже существует, но закреплён за другим автором, попросите администратора передать его вам.", "Студияда курс жасаңыз — сонда мұнда студенттеріңіз, олардың прогресі және тест нәтижелері шығады. Курс бар, бірақ басқа авторға тіркелген болса, әкімшіден оны сізге беруді сұраңыз.", "Create a course in the studio and your students, their progress and test results will show up here. If the course already exists but belongs to another author, ask an admin to hand it over."), null, L.T("Создать курс", "Курс жасау", "Create course"), "/Studio/Create")' />
+}
 
 <div class="grid cols-4 stagger">
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">@L.T("Курсы", "Курстар", "Courses")</span><span class="ibox">@Html.Icon("book-marked")</span></div>
-        <div class="stat-value">@t.Courses</div>
-        <div class="flex items-center gap-2"><span class="badge badge-success">4 @L.T("опубликовано", "жарияланды", "published")</span><span class="badge">2 @L.T("черновика", "жоба", "drafts")</span></div>
+        <div class="stat-value">@courses.Count</div>
+        <div class="flex items-center gap-2"><span class="badge badge-success">@published @L.T("опубликовано", "жарияланды", "published")</span><span class="badge">@drafts @L.T("черновиков", "жоба", "drafts")</span></div>
     </div>
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">@L.T("Студенты", "Студенттер", "Students")</span><span class="ibox">@Html.Icon("users")</span></div>
-        <div class="stat-value" data-count="422">422</div>
-        <div class="flex items-center gap-2"><span class="trend trend-up">@Html.Icon("trending-up") +18</span><span class="text-xs subtle">@L.T("за неделю", "аптада", "this week")</span></div>
+        <div class="stat-value" data-count="@students.Count">@students.Count</div>
+        <div class="flex items-center gap-2"><span class="text-xs subtle">@L.T("записаны на ваши курсы", "курстарыңызға жазылған", "enrolled in your courses")</span></div>
     </div>
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">@L.T("Средний балл", "Орташа балл", "Average score")</span><span class="ibox">@Html.Icon("target")</span></div>
-        <div class="stat-value">@t.AverageScore<small>%</small></div>
-        <div class="flex items-center gap-2"><span class="trend trend-up">@Html.Icon("trending-up") +3.2%</span><span class="text-xs subtle">@L.T("к прошлому месяцу", "өткен айға", "vs last month")</span></div>
+        <div class="stat-value">@avgScore<small>%</small></div>
+        <div class="flex items-center gap-2"><span class="text-xs subtle">@L.T($"по тестам, {scored.Count} студ.", $"тесттер бойынша, {scored.Count} студ.", $"across tests, {scored.Count} students")</span></div>
     </div>
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">@L.T("Активность", "Белсенділік", "Activity")</span><span class="ibox">@Html.Icon("activity")</span></div>
-        <div class="stat-value">76<small>%</small></div>
-        <div class="flex items-center gap-2"><span class="trend trend-down">@Html.Icon("trending-down") −2%</span><span class="text-xs subtle">@L.T("активных за 7 дней", "7 күнде белсенді", "active in 7 days")</span></div>
+        <div class="stat-value">@activeShare<small>%</small></div>
+        <div class="flex items-center gap-2"><span class="text-xs subtle">@L.T($"учились за 7 дней: {studied.Count}", $"7 күнде оқыды: {studied.Count}", $"{studied.Count} studied in 7 days")</span></div>
     </div>
 </div>
 
@@ -56,10 +69,10 @@
         <div class="chart-box"><canvas data-chart="@UiHelpers.ChartJson(activity)" aria-label="@L.T("Активность студентов", "Студенттер белсенділігі", "Student activity")"></canvas></div>
     </div>
     <div class="card">
-        <div class="card-head"><div><div class="card-title">@L.T("Завершение курсов", "Курстарды аяқтау", "Course completion")</div><div class="card-sub">PHP &amp; Laravel</div></div></div>
+        <div class="card-head"><div><div class="card-title">@L.T("Завершение курсов", "Курстарды аяқтау", "Course completion")</div><div class="card-sub">@L.T("Все ваши курсы", "Барлық курстарыңыз", "All your courses")</div></div></div>
         <div class="donut-wrap">
             <canvas data-chart="@UiHelpers.ChartJson(completion)" aria-label="@L.T("Завершение курсов", "Курстарды аяқтау", "Course completion")"></canvas>
-            <div class="donut-center"><div><b>58%</b><small>@L.T("завершили", "аяқтады", "completed")</small></div></div>
+            <div class="donut-center"><div><b>@(completion.Series[0].Data[0])%</b><small>@L.T("завершили", "аяқтады", "completed")</small></div></div>
         </div>
         <div class="col gap-2 mt-5">
             @{ var dc = new[] { "lg-1", "", "" }; var styles = new[] { "", "background:var(--primary-300)", "background:var(--primary-100)" }; }
@@ -87,14 +100,19 @@
                 <div class="list-item">
                     <span class="avatar avatar-sm av-@(s.Id % 6 + 1)">@string.Concat(s.Name.Split(' ').Select(w => w[0]))</span>
                     <div class="grow"><div class="list-title">@s.Name</div><div class="list-meta">@L.T("Прогресс", "Прогресс", "Progress") @s.Progress% · @s.LastActive</div></div>
-                    <button class="btn btn-secondary btn-sm" data-toast="@L.T("Напоминание отправлено", "Еске салу жіберілді", "Reminder sent")" data-toast-icon="send">@Html.Icon("send", "icon-sm")</button>
+                    <form method="post" asp-action="Remind" asp-route-id="@s.Id">
+                        <button class="btn btn-secondary btn-sm" type="submit" title="@L.T("Напомнить", "Еске салу", "Send a reminder")">@Html.Icon("send", "icon-sm")</button>
+                    </form>
                 </div>
             }
         </div>
-        <div class="ai-callout mt-5" style="padding:14px">
-            <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
-            <p class="text-sm muted">@L.T("AI: у 3 студентов падает активность после темы «Eloquent». Добавьте практическое задание.", "AI: 3 студенттің белсенділігі «Eloquent» тақырыбынан кейін төмендеуде. Практикалық тапсырма қосыңыз.", "AI: 3 students lose momentum after “Eloquent”. Consider adding a practice task.")</p>
-        </div>
+        @if (hardest.First != null)
+        {
+            <div class="ai-callout mt-5" style="padding:14px">
+                <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
+                <p class="text-sm muted">@L.T($"Самый низкий средний балл — «{hardest.First}»: {hardest.Second}%. Стоит разобрать тему ещё раз.", $"Ең төмен орташа балл — «{hardest.First}»: {hardest.Second}%. Тақырыпты қайта талдаған жөн.", $"The lowest average score is “{hardest.First}”: {hardest.Second}%. Worth going over the topic again.")</p>
+            </div>
+        }
     </div>
 </div>
 

@@ -1,0 +1,109 @@
+@model Game1.Controllers.TournamentsController.IndexModel
+@{
+    ViewData["Title"] = L.T("Турниры", "Турнирлер", "Tournaments");
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    var li = L.Current == "kk" ? 1 : L.Current == "en" ? 2 : 0;
+    var staff = !User.IsInRole("student");
+    string StatusText(string s) => s switch
+    {
+        "registration" => L.T("Регистрация", "Тіркеу", "Registration"),
+        "running" => L.T("Идёт", "Жүріп жатыр", "Running"),
+        _ => L.T("Завершён", "Аяқталды", "Finished"),
+    };
+    string StatusClass(string s) => s switch { "registration" => "badge-primary", "running" => "badge-success", _ => "badge-outline" };
+    var noItems = new EmptyState("swords", L.T("Турниров пока нет", "Әзірге турнир жоқ", "No tournaments yet"),
+        staff ? L.T("Создайте первый турнир по своему курсу — студенты получат уведомление, когда их матч будет готов.", "Курсыңыз бойынша алғашқы турнирді құрыңыз — матч дайын болғанда студенттер хабарлама алады.", "Create the first tournament on your course — students get notified when their match is ready.")
+              : L.T("Когда преподаватель создаст турнир по вашему курсу, он появится здесь.", "Оқытушы курсыңыз бойынша турнир құрғанда, ол осында пайда болады.", "When a teacher creates a tournament on your course, it shows up here."));
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+
+<nav class="breadcrumbs">
+    <a href="/Party">@L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a> @Html.Icon("chevron-right") <span>@L.T("Турниры", "Турнирлер", "Tournaments")</span>
+</nav>
+<div class="page-head">
+    <div>
+        <h1>@L.T("Турниры", "Турнирлер", "Tournaments")</h1>
+        <p>@L.T("Дуэли один на один по вопросам курса: сетка строится по рейтингу Glicko-2 и обновляется в реальном времени.", "Курс сұрақтары бойынша бір-бірмен жекпе-жек: тор Glicko-2 рейтингі бойынша құрылып, нақты уақытта жаңарады.", "One-on-one duels on course questions: the bracket is seeded by Glicko-2 rating and updates live.")</p>
+    </div>
+</div>
+
+@* Daily events of the digital world (WorldService): a Match-3 cup for everybody and the weekly game-XP championship *@
+<div class="grid cols-2 gap-4 mb-6">
+    <a class="card flex items-center gap-3" href="/Arena#cup">
+        <span style="font-size:32px" aria-hidden="true">🏆</span>
+        <div class="grow"><b>Daily Cup · Puzzle Masters</b>
+            <div class="text-sm muted">@L.T("Один уровень Match-3 для всех, 3 попытки в день. Призы 100 / 60 / 40 Coins.", "Бәріне бір Match-3 деңгейі, күніне 3 әрекет. Жүлде 100 / 60 / 40 Coins.", "One Match-3 level for everyone, 3 tries a day. Prizes 100 / 60 / 40 Coins.")</div></div>
+        @Html.Icon("arrow-right")
+    </a>
+    <a class="card flex items-center gap-3" href="/World">
+        <span style="font-size:32px" aria-hidden="true">🥇</span>
+        <div class="grow"><b>Weekly Championship</b>
+            <div class="text-sm muted">@L.T("Рейтинг по XP из игр за неделю. Топ-3 получают 300 / 200 / 100 Coins.", "Апталық ойын XP рейтингі. Топ-3 300 / 200 / 100 Coins алады.", "A ranking by game XP for the week. The top 3 get 300 / 200 / 100 Coins.")</div></div>
+        @Html.Icon("arrow-right")
+    </a>
+</div>
+
+<div class="grid @(staff ? "cols-main-side" : "") gap-6">
+    <section class="card">
+        @if (Model.Items.Count == 0)
+        {
+            <partial name="_EmptyState" model="noItems" />
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>@L.T("Турнир", "Турнир", "Tournament")</th><th>@L.T("Курс", "Курс", "Course")</th><th>@L.T("Участники", "Қатысушылар", "Players")</th><th>@L.T("Статус", "Мәртебе", "Status")</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in Model.Items)
+                        {
+                            var game = PartyCatalog.Find(t.GameId);
+                            <tr>
+                                <td><a href="/Tournaments/@t.Id"><b>@t.Title</b></a>
+                                    <div class="list-meta">@(game?.Title[li]) · @(t.Format == "round" ? L.T("круговой", "айналмалы", "round robin") : L.T("плей-офф", "плей-офф", "play-off")) · @t.StartsAt.ToLocalTime().ToString("dd.MM HH:mm")</div>
+                                    @if (t.WinnerId is int w) { <div class="list-meta">🏆 @Model.Winners.GetValueOrDefault(w, "—")</div> }</td>
+                                <td class="text-sm">@Model.Courses.GetValueOrDefault(t.CourseId, "—")</td>
+                                <td class="tabular">@t.Entries.Count / @t.MaxPlayers</td>
+                                <td><span class="badge @StatusClass(t.Status)">@StatusText(t.Status)</span> @if (Model.Mine.Contains(t.Id)) { <span class="badge">@L.T("вы участвуете", "қатысасыз", "you're in")</span> }</td>
+                                <td><a class="btn btn-outline btn-sm" href="/Tournaments/@t.Id">@L.T("Открыть", "Ашу", "Open")</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (staff)
+    {
+        <aside>
+            <form method="post" action="/Tournaments/Create" class="card col gap-3">
+                @Html.AntiForgeryToken()
+                <div class="card-title">@Html.Icon("plus", "icon-sm") @L.T("Новый турнир", "Жаңа турнир", "New tournament")</div>
+                @if (Model.CreateCourses.Count == 0)
+                {
+                    <p class="text-sm subtle">@L.T("Нужен опубликованный курс с вопросами, у которых указаны темы.", "Тақырыптары көрсетілген сұрақтары бар жарияланған курс керек.", "You need a published course with questions that have topics.")</p>
+                }
+                else
+                {
+                    <label class="field"><span class="label">@L.T("Название", "Атауы", "Title")</span><input class="input" name="title" required minlength="3" maxlength="120" placeholder="@L.T("Кубок группы по SQL", "SQL бойынша топ кубогы", "Group SQL cup")" /></label>
+                    <label class="field"><span class="label">@L.T("Курс", "Курс", "Course")</span><select class="select" name="courseId">@foreach (var (id, title) in Model.CreateCourses) { <option value="@id">@title</option> }</select></label>
+                    <label class="field"><span class="label">@L.T("Игра", "Ойын", "Game")</span><select class="select" name="game">@foreach (var g in PartyCatalog.All.Where(x => Game1.Controllers.TournamentsController.DuelGames.Contains(x.Id))) { <option value="@g.Id">@g.Title[li]</option> }</select></label>
+                    <label class="field"><span class="label">@L.T("Формат", "Формат", "Format")</span><select class="select" name="format"><option value="single">@L.T("Плей-офф (на выбывание)", "Плей-офф (шығып қалу)", "Play-off (knockout)")</option><option value="round">@L.T("Круговой (до 12 игроков)", "Айналмалы (12 ойыншыға дейін)", "Round robin (up to 12)")</option></select></label>
+                    @if (Model.Groups.Count > 0)
+                    {
+                        <label class="field"><span class="label">@L.T("Только для группы", "Тек топ үшін", "Only for a group")</span><select class="select" name="groupId"><option value="">@L.T("Все студенты курса", "Курстың барлық студенттері", "All course students")</option>@foreach (var (id, name) in Model.Groups) { <option value="@id">@name</option> }</select></label>
+                    }
+                    <div class="grid cols-2" style="gap:10px">
+                        <label class="field"><span class="label">@L.T("Мест", "Орын", "Seats")</span><input class="input" type="number" name="maxPlayers" value="16" min="2" max="64" /></label>
+                        <label class="field"><span class="label">@L.T("Приз, XP", "Жүлде, XP", "Prize, XP")</span><input class="input" type="number" name="prizeXp" value="100" min="0" max="500" /></label>
+                    </div>
+                    <label class="field"><span class="label">@L.T("Начало", "Басталуы", "Starts")</span><input class="input" type="datetime-local" name="startsAt" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-ddTHH:00")" /></label>
+                    <button class="btn btn-primary" type="submit">@Html.Icon("swords", "icon-sm") @L.T("Создать турнир", "Турнир құру", "Create tournament")</button>
+                }
+            </form>
+        </aside>
+    }
+</div>

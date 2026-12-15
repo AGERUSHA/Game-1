@@ -1,0 +1,30 @@
+@* Texts shared by the simple games (truefalse, pairs, oddone, scramble) and the topic chips of their intro screens. *@
+<script>
+    window.SG_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        truth = L.T("Правда", "Шын", "True"),
+        lie = L.T("Ложь", "Өтірік", "False"),
+        isDef = L.T("— это", "— бұл", "is"),
+        rightDef = L.T("На самом деле {w} — это: {d}", "Шын мәнінде {w} — бұл: {d}", "Actually, {w} is: {d}"),
+        answered = L.T("Ответов", "Жауап", "Answered"),
+        correct = L.T("Верных", "Дұрыс", "Correct"),
+        mistakes = L.T("Ошибок", "Қате", "Mistakes"),
+        pairs = L.T("Пар", "Жұп", "Pairs"),
+        moves = L.T("Ходов", "Жүріс", "Moves"),
+        words = L.T("Слов", "Сөз", "Words"),
+        score = L.T("Очки", "Ұпай", "Score"),
+        time = L.T("Время", "Уақыт", "Time"),
+        hints = L.T("Подсказок", "Кеңес", "Hints"),
+        done = L.T("Раунд пройден!", "Раунд өтті!", "Round complete!"),
+        allPairs = L.T("Все пары найдены!", "Барлық жұп табылды!", "All pairs found!"),
+        overLives = L.T("Сердечки закончились", "Жүректер бітті", "Out of hearts"),
+        overTime = L.T("Время вышло", "Уақыт бітті", "Time's up"),
+        oddIs = L.T("Лишнее — {w}: это «{t}», а остальные — «{o}».", "Артығы — {w}: бұл «{t}», ал қалғаны — «{o}».", "The odd one is {w}: it's “{t}”, the rest are “{o}”."),
+        oddQ = L.T("Что лишнее: {list}?", "Қайсысы артық: {list}?", "Which is the odd one: {list}?"),
+        wordWas = L.T("Слово было: {w}", "Сөз мынау еді: {w}", "The word was: {w}"),
+        unscrambleQ = L.T("Собери слово: {d}", "Сөзді құра: {d}", "Unscramble: {d}"),
+        nudgeLetter = L.T("Следующая буква поставлена на место.", "Келесі әріп орнына қойылды.", "The next letter is in place."),
+        nudgeFirst = L.T("Слово начинается с «{c}».", "Сөз «{c}» әрпінен басталады.", "The word starts with “{c}”."),
+        clear = L.T("Стереть", "Өшіру", "Clear"),
+        swipeHint = L.T("Свайп вправо — правда, влево — ложь", "Оңға — шын, солға — өтірік", "Swipe right — true, left — false"),
+    }));
+</script>

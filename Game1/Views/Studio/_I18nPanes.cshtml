@@ -1,0 +1,28 @@
+@model I18nForm
+@* Kazakh and English tabs of a studio form. Empty fields fall back to the Russian text for students. *@
+@{
+    var t = ContentText.Parse(Model.Json);
+    var langs = new[] { ("kk", L.T("Казахский", "Қазақша", "Kazakh")), ("en", L.T("Английский", "Ағылшынша", "English")) };
+}
+@foreach (var (lang, name) in langs)
+{
+    var values = t.GetValueOrDefault(lang) ?? [];
+    <div data-lang-pane="@lang">
+        <p class="hint">@L.T($"{name} версия. Пустые поля студенты увидят на русском.", $"{name} нұсқа. Бос өрістерді студенттер орысша көреді.", $"{name} version. Students see the Russian text where a field is empty.")</p>
+        @foreach (var f in Model.Fields)
+        {
+            var id = $"{f.Input}_{lang}";
+            <div class="field">
+                <label class="label" for="@id">@f.Label</label>
+                @if (f.Rows > 0)
+                {
+                    <textarea class="textarea" id="@id" name="@id" rows="@f.Rows" style="@(f.Mono ? "font-family:var(--font-mono);font-size:13.5px" : "")">@values.GetValueOrDefault(f.Field)</textarea>
+                }
+                else
+                {
+                    <input class="input" id="@id" name="@id" value="@values.GetValueOrDefault(f.Field)" />
+                }
+            </div>
+        }
+    </div>
+}

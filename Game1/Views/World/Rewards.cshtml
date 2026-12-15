@@ -1,0 +1,112 @@
+@model Game1.Controllers.WorldController.RewardsModel
+@inject WalletService Wallet
+@inject GameCatalog Catalog
+@{
+    ViewData["Title"] = L.T("Награды", "Марапаттар", "Rewards");
+    ViewData["Nav"] = "rewards";
+    var owned = Model.Owned.ToDictionary(x => x.ItemKey);
+    var kinds = new[]
+    {
+        ("pet", L.T("Питомцы", "Үй жануарлары", "Pets"), L.T("Сопровождают ваш аватар. Можно выбрать одного.", "Аватарыңызбен бірге жүреді. Біреуін таңдауға болады.", "Follow your avatar around. Pick one.")),
+        ("frame", L.T("Рамки аватара", "Аватар жиектері", "Avatar frames"), L.T("Видны на экране мира. Одна за раз.", "Әлем экранында көрінеді. Бір уақытта біреу.", "Shown on your world screen. One at a time.")),
+        ("decor", L.T("Декор острова", "Арал декоры", "Island decor"), L.T("Появляется на вашем острове — сколько угодно.", "Аралыңызда пайда болады — қанша болса да.", "Shows up on your island — as many as you like.")),
+    };
+    string TxKind(string k) => k switch
+    {
+        "game" => L.T("Игра", "Ойын", "Game"), "island" => L.T("Остров", "Арал", "Island"), "mission" => L.T("Миссия", "Миссия", "Mission"),
+        "cup" => "Daily Cup", "weekly" => "Weekly Championship", "shop" => L.T("Покупка", "Сатып алу", "Purchase"), "chest" => L.T("Сундук", "Сандық", "Chest"), "admin" => L.T("Корректировка", "Түзету", "Correction"), _ => k,
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+<section class="wd-hero">
+    <span class="badge wd-badge">@Html.Icon("gift", "icon-sm") @L.T("Награды", "Марапаттар", "Rewards")</span>
+    <h1>@L.T("Магазин, инвентарь и достижения", "Дүкен, инвентарь және жетістіктер", "Shop, inventory and achievements")</h1>
+    <p>@L.T("Coins тратятся только на косметику — они не дают преимущества в играх. XP не тратится и растит уровень, Stars идут на остров.", "Coins тек косметикаға жұмсалады — ойында артықшылық бермейді. XP жұмсалмайды және деңгейді өсіреді, Stars аралға кетеді.", "Coins buy cosmetics only — never an advantage in games. XP is never spent and grows your level; Stars go to the island.")</p>
+    <div class="wd-res mt-4">
+        <div class="wd-pill"><span>🪙</span><div><b>@UiHelpers.Num(Model.Coins)</b><small>Coins</small></div></div>
+        <div class="wd-pill"><span>⚡</span><div><b>@UiHelpers.Num(Model.Xp)</b><small>XP · @L.T("ур.", "дең.", "lvl") @Model.Level</small></div></div>
+        <div class="wd-pill"><span>⭐</span><div><b>@Model.Stars</b><small>Stars</small></div></div>
+        <div class="wd-pill"><span>🏅</span><div><b>@Model.Achievements</b><small>Badges</small></div></div>
+        @if (Model.WeeklyWins > 0) { <div class="wd-pill"><span>🥇</span><div><b>@Model.WeeklyWins</b><small>@L.T("чемпион недели", "апта чемпионы", "weekly champion")</small></div></div> }
+    </div>
+</section>
+
+<section class="ga-sec" id="shop">
+    <div class="flex items-center justify-between gap-3 wrap">
+        <h2>@Html.Icon("store") @L.T("Магазин", "Дүкен", "Shop")</h2>
+        <span class="text-sm muted">@L.T("Как заработать: победы в играх (до 100 в день), миссии дня, Daily Cup и чемпионат недели.", "Қалай табуға болады: ойындағы жеңістер (күніне 100-ге дейін), күн миссиялары, Daily Cup және апта чемпионаты.", "How to earn: game wins (up to 100 a day), daily missions, the Daily Cup and the weekly championship.")</span>
+    </div>
+    @foreach (var (kind, title, text) in kinds)
+    {
+        <h3 class="mt-5">@title</h3>
+        <p class="text-sm muted mb-3">@text</p>
+        <div class="rw-shop">
+            @foreach (var s in WalletService.Shop.Where(x => x.Kind == kind))
+            {
+                var mine = owned.GetValueOrDefault(s.Key);
+                <div class="rw-item r-@s.Rarity">
+                    @if (mine?.Equipped == true) { <span class="badge badge-success on-tag">@L.T("Надето", "Киілген", "On")</span> }
+                    @if (kind == "frame") { <span class="rw-swatch @s.Key" aria-hidden="true"></span> } else { <span class="em" aria-hidden="true">@s.Emoji</span> }
+                    <b>@Wallet.Name(s)</b>
+                    <span class="rw-rar">@Wallet.RarityName(s.Rarity)</span>
+                    @if (mine != null)
+                    {
+                        <form method="post" action="/Rewards/Toggle">@Html.AntiForgeryToken()<input type="hidden" name="key" value="@s.Key" />
+                            <button class="btn btn-outline btn-sm" type="submit">@(mine.Equipped ? L.T("Снять", "Шешу", "Take off") : L.T("Надеть", "Кию", "Wear"))</button></form>
+                    }
+                    else
+                    {
+                        <form method="post" action="/Rewards/Buy">@Html.AntiForgeryToken()<input type="hidden" name="key" value="@s.Key" />
+                            <button class="btn @(Model.Coins >= s.Price ? "btn-primary" : "btn-secondary") btn-sm" type="submit" @(Model.Coins >= s.Price ? "" : "disabled")>🪙 @s.Price</button></form>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<div class="grid cols-2 ga-sec" style="align-items:start">
+    <section class="card card-lg" id="inventory">
+        <h2 class="h-section">@Html.Icon("backpack", "icon-sm") @L.T("Инвентарь", "Инвентарь", "Inventory")</h2>
+        @if (Model.Owned.Count == 0)
+        {
+            <p class="text-sm muted mt-3">@L.T("Пока пусто — купите первый предмет в магазине.", "Әзірге бос — дүкеннен алғашқы затты сатып алыңыз.", "Empty for now — buy your first item in the shop.")</p>
+        }
+        else
+        {
+            <ul class="col gap-2 mt-3">
+                @foreach (var it in Model.Owned)
+                {
+                    if (WalletService.Find(it.ItemKey) is not { } s) { continue; }
+                    <li class="flex items-center gap-3"><span style="font-size:24px">@s.Emoji</span><span class="grow">@Wallet.Name(s)</span>
+                        @if (it.Equipped) { <span class="badge badge-success">@L.T("Надето", "Киілген", "On")</span> }</li>
+                }
+            </ul>
+        }
+        <a class="btn btn-outline btn-sm mt-4" href="/Student/Achievements">@Html.Icon("trophy", "icon-sm") @L.T("Все достижения", "Барлық жетістіктер", "All achievements")</a>
+    </section>
+
+    <section class="card card-lg">
+        <h2 class="h-section">@Html.Icon("receipt", "icon-sm") @L.T("Журнал Coins", "Coins журналы", "Coins journal")</h2>
+        @if (Model.History.Count == 0)
+        {
+            <p class="text-sm muted mt-3">@L.T("Записей пока нет. Выиграйте раунд — и здесь появится первая.", "Әзірге жазба жоқ. Раунд ұтыңыз — алғашқысы осында шығады.", "No entries yet. Win a round and the first one shows up here.")</p>
+        }
+        else
+        {
+            <table class="wd-table mt-3">
+                <tbody>
+                    @foreach (var t in Model.History)
+                    {
+                        <tr>
+                            <td class="text-xs muted" style="white-space:nowrap">@t.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                            <td><b class="text-sm">@TxKind(t.Kind)</b><div class="text-xs muted truncate">@(t.Kind == "game" ? Catalog.Find(t.Title)?.Title ?? t.Title : t.Title)</div></td>
+                            <td class="wd-num @(t.Amount > 0 ? "rw-tx-plus" : "rw-tx-minus")">@(t.Amount > 0 ? "+" : "")@t.Amount</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>

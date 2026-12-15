@@ -108,11 +108,12 @@
             </div>
         </div>
 
+        @{ var (fStudents, fCourses, fTeachers, fGames) = ((int, int, int, int))ViewData["Figures"]!; }
         <div class="stats-strip reveal">
-            <div><b data-count="12000" data-suffix="+">12 000+</b><span>@L.T("студентов", "студент", "students")</span></div>
-            <div><b data-count="120" data-suffix="+">120+</b><span>@L.T("курсов", "курс", "courses")</span></div>
-            <div><b data-count="350" data-suffix="+">350+</b><span>@L.T("преподавателей", "оқытушы", "teachers")</span></div>
-            <div><b data-count="94" data-suffix="%">94%</b><span>@L.T("довольных студентов", "риза студенттер", "satisfied students")</span></div>
+            <div><b data-count="@fStudents">@UiHelpers.Num(fStudents)</b><span>@L.T("студентов", "студент", "students")</span></div>
+            <div><b data-count="@fCourses">@UiHelpers.Num(fCourses)</b><span>@L.T("курсов", "курс", "courses")</span></div>
+            <div><b data-count="@fTeachers">@UiHelpers.Num(fTeachers)</b><span>@L.T("преподавателей", "оқытушы", "teachers")</span></div>
+            <div><b data-count="@fGames">@fGames</b><span>@L.T("обучающих игр", "оқу ойыны", "learning games")</span></div>
         </div>
     </div>
 </section>
@@ -182,13 +183,13 @@
             <a class="btn btn-primary btn-lg mt-8" href="/Student/Ai">@L.T("Попробовать AI", "AI-ды қолданып көру", "Try the AI") @Html.Icon("arrow-right")</a>
         </div>
 
-        <div class="ai-mock ai-glow reveal">
+        <div class="ai-demo ai-glow reveal">
             <div class="ai-head">
                 <span class="ai-avatar">@Html.Icon("sparkles")</span>
                 <div class="grow"><b>AI Learning Assistant</b><div class="list-meta"><span class="c-success">●</span> @L.T("Онлайн · анализирует результаты", "Онлайн · нәтижелерді талдауда", "Online · analyzing results")</div></div>
                 <span class="badge badge-primary">Beta</span>
             </div>
-            <div class="ai-mock-body">
+            <div class="ai-demo-body">
                 <div class="msg msg-ai">
                     <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
                     <div class="msg-bubble">@L.T("Мы проанализировали ваши последние результаты. 📊", "Соңғы нәтижелеріңізді талдадық. 📊", "We analyzed your latest results. 📊")</div>
@@ -197,7 +198,7 @@
                     <span class="ai-avatar sm" style="visibility:hidden"></span>
                     <div class="msg-bubble">@L.T("Рекомендуем повторить", "Қайталауды ұсынамыз:", "We recommend reviewing") <b>SQL JOIN</b> — @L.T("3 из 5 ошибок связаны с этой темой.", "5 қатенің 3-еуі осы тақырыпқа қатысты.", "3 of 5 mistakes relate to this topic.")</div>
                 </div>
-                <div class="ai-mock-reco">
+                <div class="ai-demo-reco">
                     <span class="ibox ibox-sm">@Html.Icon("database")</span>
                     <div class="grow"><b class="text-sm">SQL JOIN: @L.T("шпаргалка + видео", "анықтамалық + бейне", "cheat sheet + video")</b><div class="list-meta">15 @L.T("минут", "минут", "minutes") · +40 XP</div></div>
                     <span class="btn btn-primary btn-sm">@L.T("Открыть", "Ашу", "Open")</span>
@@ -214,7 +215,7 @@
                     <div class="msg-bubble"><span class="typing"><i></i><i></i><i></i></span></div>
                 </div>
             </div>
-            <div class="ai-mock-input">@Html.Icon("paperclip") <span class="grow">@L.T("Задайте вопрос…", "Сұрақ қойыңыз…", "Ask a question…")</span><span class="btn btn-primary btn-sm btn-icon">@Html.Icon("arrow-up")</span></div>
+            <div class="ai-demo-input">@Html.Icon("paperclip") <span class="grow">@L.T("Задайте вопрос…", "Сұрақ қойыңыз…", "Ask a question…")</span><span class="btn btn-primary btn-sm btn-icon">@Html.Icon("arrow-up")</span></div>
         </div>
     </div>
 </section>
@@ -306,9 +307,9 @@
                 <partial name="_Logo" />
                 <p class="muted mt-4" style="max-width:320px">@L.T("Универсальная образовательная платформа с AI и геймификацией.", "AI және геймификациясы бар әмбебап білім беру платформасы.", "A universal learning platform with AI and gamification.")</p>
             </div>
-            <div><h5>@L.T("Платформа", "Платформа", "Platform")</h5><ul><li><a href="#features">@L.T("Возможности", "Мүмкіндіктер", "Features")</a></li><li><a href="/Student/Courses">@L.T("Курсы", "Курстар", "Courses")</a></li><li><a href="#ai">AI</a></li></ul></div>
-            <div><h5>@L.T("Для кого", "Кімге арналған", "For")</h5><ul><li><a href="/Student/Dashboard">@L.T("Студентам", "Студенттерге", "Students")</a></li><li><a href="/Teacher/Dashboard">@L.T("Преподавателям", "Оқытушыларға", "Teachers")</a></li><li><a href="/Admin/Dashboard">@L.T("Администраторам", "Әкімшілерге", "Admins")</a></li></ul></div>
-            <div><h5>@L.T("Ресурсы", "Ресурстар", "Resources")</h5><ul><li><a href="/Home/DesignSystem">Design System</a></li><li><a href="/Home/Privacy">@L.T("Конфиденциальность", "Құпиялылық", "Privacy")</a></li><li><a href="/Account/Login">@L.T("Вход", "Кіру", "Sign in")</a></li></ul></div>
+            <div><h2 class="footer-h">@L.T("Платформа", "Платформа", "Platform")</h2><ul><li><a href="#features">@L.T("Возможности", "Мүмкіндіктер", "Features")</a></li><li><a href="/Student/Courses">@L.T("Курсы", "Курстар", "Courses")</a></li><li><a href="#ai">AI</a></li></ul></div>
+            <div><h2 class="footer-h">@L.T("Для кого", "Кімге арналған", "For")</h2><ul><li><a href="/Student/Dashboard">@L.T("Студентам", "Студенттерге", "Students")</a></li><li><a href="/Teacher/Dashboard">@L.T("Преподавателям", "Оқытушыларға", "Teachers")</a></li><li><a href="/Admin/Dashboard">@L.T("Администраторам", "Әкімшілерге", "Admins")</a></li></ul></div>
+            <div><h2 class="footer-h">@L.T("Ресурсы", "Ресурстар", "Resources")</h2><ul><li><a href="/Home/Privacy">@L.T("Конфиденциальность", "Құпиялылық", "Privacy")</a></li><li><a href="/Account/Login">@L.T("Вход", "Кіру", "Sign in")</a></li></ul></div>
         </div>
         <div class="footer-bottom">
             <span>© 2026 EDU AI. @L.T("Все права защищены.", "Барлық құқықтар қорғалған.", "All rights reserved.")</span>

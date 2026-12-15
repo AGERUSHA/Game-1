@@ -1,4 +1,5 @@
 @inject IEduDataService Data
+@inject Game1.Data.AppDbContext Db
 @{
     var nav = ViewData["Nav"] as string ?? "";
     var leagueRank = Data.GetLeague().FirstOrDefault(r => r.IsMe)?.Rank;
@@ -7,6 +8,23 @@
     // Each role sees only its own section; the administrator sees everything.
     var me = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "student";
     bool Sees(string section) => me == "admin" || me == section;
+    // Real counters for the student menu (computed only for students — an admin's menu shows no badges).
+    int testsOpen = 0, cardsDue = 0, questsDone = 0, questsTotal = 0, invitesOpen = 0;
+    var uid = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var u0) ? u0 : 0;
+    var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+    // derived roles from the university structure (Services/AccessService)
+    var isLeader = me == "student" && Db.StudyGroups.Any(g => g.LeaderId == uid);
+    var isCurator = me is "teacher" or "admin" && Db.StudyGroups.Any(g => g.CuratorId == uid);
+    if (me == "student")
+    {
+        testsOpen = Data.GetTests().Count(t => t.Status is "available" or "retake");
+        cardsDue = Data.GetDecks().Sum(d => d.Due);
+        var quests = Data.GetDailyQuests();
+        questsTotal = quests.Count;
+        questsDone = quests.Count(q => q.Done >= q.Goal);
+        invitesOpen = Db.CourseInvites.Count(i => (i.UserId == uid || (email != null && i.Email == email)) && i.ExpiresAt > DateTime.UtcNow
+            && (i.Status == "sent" || i.Status == "opened" || i.Status == "registered"));
+    }
 }
 <aside class="sidebar" aria-label="@L.T("Главное меню", "Негізгі мәзір", "Main menu")">
     <div class="sidebar-brand">
@@ -21,21 +39,38 @@
         <a class="@A("dashboard")" aria-current="@Cur("dashboard")" href="/Student/Dashboard">@Html.Icon("layout-dashboard") @L.T("Главная", "Басты бет", "Home")</a>
         <a class="@A("courses")" aria-current="@Cur("courses")" href="/Student/Courses">@Html.Icon("library") @L.T("Курсы", "Курстар", "Courses")</a>
         <a class="@A("materials")" aria-current="@Cur("materials")" href="/Student/Materials">@Html.Icon("book-open-text") @L.T("Материалы", "Материалдар", "Materials")</a>
-        <a class="@A("tests")" aria-current="@Cur("tests")" href="/Student/Tests">@Html.Icon("clipboard-check") @L.T("Тесты", "Тесттер", "Tests") <span class="nav-badge soft">2</span></a>
+        <a class="@A("tests")" aria-current="@Cur("tests")" href="/Student/Tests">@Html.Icon("clipboard-check") @L.T("Тесты", "Тесттер", "Tests") @if (testsOpen > 0) { <span class="nav-badge soft">@testsOpen</span> }</a>
         <a class="@A("assignments")" aria-current="@Cur("assignments")" href="/Student/Assignments">@Html.Icon("clipboard-list") @L.T("Задания", "Тапсырмалар", "Assignments")</a>
-        <a class="@A("flashcards")" aria-current="@Cur("flashcards")" href="/Student/Flashcards">@Html.Icon("layers") @L.T("Карточки", "Карточкалар", "Flashcards") <span class="nav-badge soft">5</span></a>
+        <a class="@A("flashcards")" aria-current="@Cur("flashcards")" href="/Student/Flashcards">@Html.Icon("layers") @L.T("Карточки", "Карточкалар", "Flashcards") @if (cardsDue > 0) { <span class="nav-badge soft">@cardsDue</span> }</a>
         <a class="@A("calendar")" aria-current="@Cur("calendar")" href="/Student/Calendar">@Html.Icon("calendar-days") @L.T("Календарь", "Күнтізбе", "Calendar")</a>
+        <a class="@A("invites")" aria-current="@Cur("invites")" href="/Invites">@Html.Icon("key-round") @L.T("Приглашения и код", "Шақырулар және код", "Invites & code") @if (invitesOpen > 0) { <span class="nav-badge">@invitesOpen</span> }</a>
+        @if (isLeader)
+        {
+            <a class="@A("leader")" aria-current="@Cur("leader")" href="/Leader">@Html.Icon("star") @L.T("Моя группа", "Менің тобым", "My group")</a>
+        }
 
         <div class="nav-section">@L.T("Помощники", "Көмекшілер", "Helpers")</div>
-        <a class="@A("ai")" aria-current="@Cur("ai")" href="/Student/Ai">@Html.Icon("sparkles") AI <span class="nav-badge">New</span></a>
+        <a class="@A("teach")" aria-current="@Cur("teach")" href="/Teach">@Html.Icon("graduation-cap") @L.T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai")</a>
+        <a class="@A("ai")" aria-current="@Cur("ai")" href="/Student/Ai">@Html.Icon("sparkles") @L.T("ИИ-тьютор", "ЖИ-тьютор", "AI tutor")</a>
         <a class="@A("focus")" aria-current="@Cur("focus")" href="/Student/Focus">@Html.Icon("timer") @L.T("Фокус-режим", "Фокус-режим", "Focus mode")</a>
 
         <div class="nav-section">@L.T("Мотивация", "Мотивация", "Motivation")</div>
+        <a class="@A("world")" aria-current="@Cur("world")" href="/World">@Html.Icon("globe") @L.T("Мой мир", "Менің әлемім", "My world")</a>
+        <a class="@A("arena")" aria-current="@Cur("arena")" href="/Arena">@Html.Icon("dice-5") Game Arena</a>
+        <a class="@A("code")" aria-current="@Cur("code")" href="/Code">@Html.Icon("code-2") @L.T("Программирование", "Бағдарламалау", "Programming")</a>
+        <a class="@A("rewards")" aria-current="@Cur("rewards")" href="/Rewards">@Html.Icon("gift") @L.T("Награды и Coins", "Марапаттар мен Coins", "Rewards & Coins")</a>
         <a class="@A("games") nav-games" aria-current="@Cur("games")" href="/Games">@Html.Icon("gamepad-2") @L.T("Игровая зона", "Ойын аймағы", "Game zone") <span class="nav-badge">New</span></a>
+        <a class="@A("island")" aria-current="@Cur("island")" href="/Island">@Html.Icon("palmtree") @L.T("Мой остров", "Менің аралым", "My island")</a>
+        <a class="@A("friends")" aria-current="@Cur("friends")" href="/Friends">@Html.Icon("users") @L.T("Друзья", "Достар", "Friends")</a>
+        <a class="@A("party")" aria-current="@Cur("party")" href="/Party">@Html.Icon("moon-star") @L.T("Алтыбақан", "Алтыбақан", "Altybakan")</a>
+        <a class="@A("tournaments")" aria-current="@Cur("tournaments")" href="/Tournaments">@Html.Icon("swords") @L.T("Турниры", "Турнирлер", "Tournaments")</a>
         <a class="@A("progress")" aria-current="@Cur("progress")" href="/Student/Progress">@Html.Icon("trending-up") @L.T("Прогресс", "Прогресс", "Progress")</a>
         <a class="@A("xp")" aria-current="@Cur("xp")" href="/Student/Xp">@Html.Icon("zap") @L.T("XP и уровни", "XP және деңгейлер", "XP & Levels")</a>
-        <a class="@A("quests")" aria-current="@Cur("quests")" href="/Student/Quests">@Html.Icon("gift") @L.T("Квесты и магазин", "Квесттер және дүкен", "Quests & shop") <span class="nav-badge soft">1/3</span></a>
-        <a class="@A("league")" aria-current="@Cur("league")" href="/Student/League">@Html.Icon("swords") @L.T("Лига недели", "Апта лигасы", "Weekly league") @if (leagueRank is int lr) { <span class="nav-badge soft">#@lr</span> }</a>
+        <a class="@A("quests")" aria-current="@Cur("quests")" href="/Student/Quests">@Html.Icon("gift") @L.T("Квесты и магазин", "Квесттер және дүкен", "Quests & shop") @if (questsTotal > 0) { <span class="nav-badge soft">@questsDone/@questsTotal</span> }</a>
+        @if (PlatformSettings.Current.ShowLeague)
+        {
+            <a class="@A("league")" aria-current="@Cur("league")" href="/Student/League">@Html.Icon("swords") @L.T("Лига недели", "Апта лигасы", "Weekly league") @if (leagueRank is int lr) { <span class="nav-badge soft">#@lr</span> }</a>
+        }
         <a class="@A("achievements")" aria-current="@Cur("achievements")" href="/Student/Achievements">@Html.Icon("trophy") @L.T("Достижения", "Жетістіктер", "Achievements")</a>
         }
 
@@ -46,8 +81,27 @@
         <a class="@A("t-review")" aria-current="@Cur("t-review")" href="/Teacher/Review">@Html.Icon("clipboard-check") @L.T("Проверка работ", "Жұмыстарды тексеру", "Grading") <span class="nav-badge">@Data.GetSubmissions().Count(x => x.Status is "new" or "review")</span></a>
         <a class="@A("t-students")" aria-current="@Cur("t-students")" href="/Teacher/Students">@Html.Icon("users") @L.T("Студенты", "Студенттер", "Students")</a>
         <a class="@A("t-courses")" aria-current="@Cur("t-courses")" href="/Teacher/Courses">@Html.Icon("book-marked") @L.T("Мои курсы", "Менің курстарым", "My courses")</a>
+        @if (isCurator)
+        {
+            <a class="@A("t-groups")" aria-current="@Cur("t-groups")" href="/Curator">@Html.Icon("user-round-check") @L.T("Мои группы", "Менің топтарым", "My groups")</a>
+        }
+        <a class="@A("t-teach")" aria-current="@Cur("t-teach")" href="/Teacher/Teach">@Html.Icon("graduation-cap") @L.T("Научи Мысықай", "Мысықайды үйрет", "Teach Mysykai")</a>
+        <a class="@A("t-party")" aria-current="@Cur("t-party")" href="/Party">@Html.Icon("moon-star") @L.T("Командные игры", "Командалық ойындар", "Team games")</a>
+        <a class="@A("t-tournaments")" aria-current="@Cur("t-tournaments")" href="/Tournaments">@Html.Icon("swords") @L.T("Турниры", "Турнирлер", "Tournaments")</a>
         <a class="@A("t-analytics")" aria-current="@Cur("t-analytics")" href="/Teacher/Analytics">@Html.Icon("bar-chart-3") @L.T("Аналитика", "Аналитика", "Analytics")</a>
         <a class="@A("t-reports")" aria-current="@Cur("t-reports")" href="/Teacher/Reports">@Html.Icon("file-text") @L.T("Отчёты", "Есептер", "Reports")</a>
+        }
+
+        @if (Sees("dean"))
+        {
+        <div class="nav-section">@L.T("Деканат", "Деканат", "Dean's office")</div>
+        <a class="@A("d-dashboard")" aria-current="@Cur("d-dashboard")" href="/Dean">@Html.Icon("landmark") @L.T("Факультет", "Факультет", "Faculty")</a>
+        <a class="@A("d-students")" aria-current="@Cur("d-students")" href="/Dean/Students">@Html.Icon("graduation-cap") @L.T("Студенты", "Студенттер", "Students")</a>
+        @if (me == "dean")
+        {
+            <a class="@A("d-structure")" aria-current="@Cur("d-structure")" href="/Structure">@Html.Icon("network") @L.T("Группы и кураторы", "Топтар мен кураторлар", "Groups & curators")</a>
+        }
+        <a class="@A("d-reports")" aria-current="@Cur("d-reports")" href="/Dean/Reports">@Html.Icon("file-down") @L.T("Отчёты", "Есептер", "Reports")</a>
         }
 
         @if (Sees("admin"))
@@ -55,20 +109,28 @@
         <div class="nav-section">@L.T("Администратор", "Әкімші", "Admin")</div>
         <a class="@A("a-dashboard")" aria-current="@Cur("a-dashboard")" href="/Admin/Dashboard">@Html.Icon("shield-check") @L.T("Панель", "Панель", "Overview")</a>
         <a class="@A("a-users")" aria-current="@Cur("a-users")" href="/Admin/Users">@Html.Icon("user-cog") @L.T("Пользователи", "Пайдаланушылар", "Users")</a>
+        <a class="@A("a-structure")" aria-current="@Cur("a-structure")" href="/Structure">@Html.Icon("network") @L.T("Структура", "Құрылым", "Structure")</a>
         <a class="@A("a-roles")" aria-current="@Cur("a-roles")" href="/Admin/Roles">@Html.Icon("key-round") @L.T("Роли", "Рөлдер", "Roles")</a>
         <a class="@A("a-courses")" aria-current="@Cur("a-courses")" href="/Admin/Courses">@Html.Icon("layers") @L.T("Курсы", "Курстар", "Courses")</a>
+        <a class="@A("a-mascot")" aria-current="@Cur("a-mascot")" href="/Admin/Mascot">@Html.Icon("cpu") @L.T("Модель Мысықай", "Мысықай моделі", "Mysykai's model")</a>
+        <a class="@A("a-games")" aria-current="@Cur("a-games")" href="/Admin/Games">@Html.Icon("gamepad-2") @L.T("Игры", "Ойындар", "Games")</a>
+        <a class="@A("a-economy")" aria-current="@Cur("a-economy")" href="/Admin/Economy">@Html.Icon("coins") @L.T("Экономика", "Экономика", "Economy")</a>
+        <a class="@A("a-moderation")" aria-current="@Cur("a-moderation")" href="/Admin/Moderation">@Html.Icon("flag") @L.T("Модерация", "Модерация", "Moderation") @if (me == "admin" && Db.PlayerReports.Any(r => r.Status == "open")) { <span class="nav-badge">@Db.PlayerReports.Count(r => r.Status == "open")</span> }</a>
         <a class="@A("a-audit")" aria-current="@Cur("a-audit")" href="/Admin/Audit">@Html.Icon("scroll-text") @L.T("Журнал и безопасность", "Журнал және қауіпсіздік", "Audit & security")</a>
         <a class="@A("a-center")" aria-current="@Cur("a-center")" href="/Admin/Center">@Html.Icon("server-cog") @L.T("Центр управления", "Басқару орталығы", "Control center")</a>
         <a class="@A("a-settings")" aria-current="@Cur("a-settings")" href="/Admin/Settings">@Html.Icon("sliders-horizontal") @L.T("Система", "Жүйе", "System")</a>
+        <a class="@A("a-design")" aria-current="@Cur("a-design")" href="/Home/DesignSystem">@Html.Icon("palette") Design System</a>
         }
     </nav>
 
     @if (me == "student")
     {
+    var st = Data.GetStudent();
+    var left = Math.Max(0, st.NextLevelXp - st.Xp);
     <a class="sidebar-promo" href="/Student/Xp" style="color:#fff">
-        <b>@L.T("Уровень 8", "8-деңгей", "Level 8") · 1 250 XP</b>
-        <p>@L.T("Ещё 250 XP до уровня 9 — вы почти у цели!", "9-деңгейге дейін тағы 250 XP — мақсатқа жақынсыз!", "250 XP to level 9 — almost there!")</p>
-        @Html.Progress(50, "progress-sm progress-white")
+        <b>@L.T($"Уровень {st.Level}", $"{st.Level}-деңгей", $"Level {st.Level}") · @UiHelpers.Num(st.Xp) XP</b>
+        <p>@L.T($"Ещё {UiHelpers.Num(left)} XP до уровня {st.Level + 1}", $"{st.Level + 1}-деңгейге дейін тағы {UiHelpers.Num(left)} XP", $"{UiHelpers.Num(left)} XP to level {st.Level + 1}")</p>
+        @Html.Progress(st.LevelPercent, "progress-sm progress-white")
     </a>
     }
 

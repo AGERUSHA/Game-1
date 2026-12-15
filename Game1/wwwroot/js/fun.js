@@ -4,7 +4,7 @@
    - learning streak (topbar flame): goes out when a day is missed
    - Pomodoro focus mode (topbar timer): owl wears headphones, distractions hidden
    - floating owl buddy: greetings, tips, sleeps in the night theme
-   - secret "Owl Friend" achievement card
+   - secret "Kitty Friend" achievement card
    ========================================================================== */
 (function () {
   "use strict";
@@ -110,14 +110,15 @@
   function initStreak() {
     const btn = $("[data-streak]");
     if (!btn) return;
-    const today = new Date(), tk = dayKey(today), yk = dayKey(addDays(today, -1));
-    let st = store.get("edu_streak");
+    // The streak is counted on the server from real activity (Services/Progression.cs).
+    // Locally we only remember the last value seen, to notice that it was lost.
+    const today = new Date(), tk = dayKey(today);
+    const st = { count: +btn.dataset.streak || 0 };
+    const seen = store.get("edu_streak") || {};
     let lost = 0;
-    if (!st || typeof st.count !== "number") st = { count: +btn.dataset.streak || 1, last: tk };
-    else if (st.last === yk) { st.count++; st.last = tk; }
-    else if (st.last !== tk) { lost = st.count; st = { count: 1, last: tk, lostAt: tk, lost }; }
-    if (st.lostAt === tk) lost = st.lost;
-    store.set("edu_streak", st);
+    if (st.count === 0 && seen.count > 1 && seen.last !== tk) { lost = seen.count; st.lostAt = tk; }
+    else if (seen.lostAt === tk) lost = seen.lost || 0;
+    store.set("edu_streak", { count: st.count, last: tk, lostAt: lost ? tk : undefined, lost });
 
     $$("[data-streak-count]").forEach(el => el.textContent = st.count);
     document.documentElement.classList.toggle("streak-lost", !!lost);
@@ -162,14 +163,26 @@
   }
   function pomoSave() { store.set(POMO_KEY, pomo); pomoRender(); }
 
+  // A finished focus block is logged on the server (1 XP / min, quests, achievements).
+  // Several open tabs may all report it — the server accepts only one block per its length.
+  function focusDone(minutes, task) {
+    const token = $('input[name="__RequestVerificationToken"]')?.value;
+    if (!token) return;
+    const body = new FormData(); body.append("minutes", minutes); body.append("task", task);
+    fetch("/Student/FocusDone", { method: "POST", body, headers: { RequestVerificationToken: token } })
+      .then(r => r.ok ? r.json() : null)
+      .then(r => { if (r?.ok && r.xp > 0) celebrate({ xp: r.xp, quiet: true, x: innerWidth - 60, y: innerHeight - 90 }); })
+      .catch(() => { });
+  }
+
   function pomoTick() {
     if (pomo.end && Date.now() >= pomo.end) {
-      const wasFocus = pomo.mode === "focus";
+      const wasFocus = pomo.mode === "focus", task = pomo.task || "";
       pomo = { mode: wasFocus ? "break" : "focus", end: null, left: wasFocus ? DUR.break : DUR.focus };
       pomoSave();
       window.eduToast?.(wasFocus ? T.pomoFocusDone : T.pomoBreakDone, wasFocus ? "coffee" : "timer");
       const buddy = $("[data-owl-buddy]:not([hidden])");
-      if (wasFocus) celebrate({ xp: 25, quiet: true, x: innerWidth - 60, y: innerHeight - 90 });
+      if (wasFocus) focusDone(DUR.focus / 60, task);
       if (buddy) owl()?.say(buddy, wasFocus ? T.pomoFocusDone : T.pomoBreakDone, 4500);
       return;
     }
@@ -181,9 +194,9 @@
     if (!a) return;
     const act = a.dataset.pomoAction;
     if (act === "toggle") {
-      if (pomo.end) pomo = { mode: pomo.mode, end: null, left: pomoLeft() };
+      if (pomo.end) pomo = { mode: pomo.mode, end: null, left: pomoLeft(), task: pomo.task };
       else {
-        pomo = { mode: pomo.mode, end: Date.now() + pomoLeft() * 1000, left: null };
+        pomo = { mode: pomo.mode, end: Date.now() + pomoLeft() * 1000, left: null, task: $("#focusTask")?.value || pomo.task || "" };
         const buddy = $("[data-owl-buddy]:not([hidden])");
         if (pomo.mode === "focus" && buddy) owl()?.say(buddy, T.pomoStart);
       }
@@ -252,7 +265,7 @@
     $$("[data-secret-ach]").forEach(card => {
       if (!date) return;
       card.classList.remove("locked");
-      card.querySelector("[data-secret-medal]").textContent = "🦉";
+      card.querySelector("[data-secret-medal]").textContent = "🐱";
       card.querySelector("[data-secret-title]").textContent = T.secretTitle;
       card.querySelector("[data-secret-desc]").textContent = T.secretDesc;
       const foot = card.querySelector("[data-secret-foot]");

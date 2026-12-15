@@ -4,14 +4,14 @@ namespace Game1.Services;
 
 /// <summary>
 /// Stops password guessing on one account (sign-in form and the password checks in Settings):
-/// after 10 wrong passwords in a row the account is locked for 10 minutes.
+/// after N wrong passwords in a row the account is locked for M minutes. N, M and whether the lock is on
+/// at all come from Admin → Audit → Security policy (PlatformSettings; defaults 10 attempts / 10 minutes).
 /// The counter lives on the user row (Users.FailedLogins / LockoutEnd), so it survives a restart.
 /// Callers save the changes.
 /// </summary>
 public static class PasswordGuard
 {
-    private const int MaxFailures = 10;
-    private static readonly TimeSpan LockoutTime = TimeSpan.FromMinutes(10);
+    private static PlatformConfig Policy => PlatformSettings.Current;
 
     public static bool IsLocked(User user) => user.LockoutEnd > DateTime.UtcNow;
 
@@ -19,11 +19,14 @@ public static class PasswordGuard
     public static int MinutesLeft(User user) =>
         Math.Max(1, (int)Math.Ceiling(((user.LockoutEnd ?? DateTime.UtcNow) - DateTime.UtcNow).TotalMinutes));
 
-    public static void Failed(User user)
+    /// <summary>Counts a wrong password; true when this one locked the account.</summary>
+    public static bool Failed(User user)
     {
-        if (++user.FailedLogins < MaxFailures) return;
-        user.LockoutEnd = DateTime.UtcNow + LockoutTime;
+        if (!Policy.LockoutEnabled) return false;
+        if (++user.FailedLogins < Policy.LockoutAttempts) return false;
+        user.LockoutEnd = DateTime.UtcNow.AddMinutes(Policy.LockoutMinutes);
         user.FailedLogins = 0;
+        return true;
     }
 
     /// <summary>Right password, or the address was proven by email — start counting from zero.</summary>

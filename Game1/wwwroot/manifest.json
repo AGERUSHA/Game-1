@@ -1,0 +1,22 @@
+{
+  "name": "EDU AI — учёба и игры",
+  "short_name": "EDU AI",
+  "description": "Курсы, ИИ-тьютор, игровая зона и командные игры",
+  "start_url": "/Student?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FC",
+  "theme_color": "#7C3AED",
+  "lang": "ru",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Мой мир", "url": "/World", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Игровая зона", "url": "/Games", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Алтыбақан", "url": "/Party", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,155 @@
+@model PartyRoom
+@{
+    var info = (PartyGameInfo)ViewData["Info"]!;
+    var li = L.Current == "kk" ? 1 : L.Current == "en" ? 2 : 0;
+    ViewData["Title"] = info.Title[li] + " · " + Model.Code;
+    ViewData["Nav"] = User.IsInRole("student") ? "party" : "t-party";
+    ViewData["Role"] = User.IsInRole("student") ? "student" : "teacher";
+    var watch = ViewData["Watch"] as bool? == true;
+    var me = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    var strings = new Dictionary<string, string>
+    {
+        ["lobby"] = L.T("Лобби", "Лобби", "Lobby"), ["waiting"] = L.T("Ждём игроков…", "Ойыншыларды күтеміз…", "Waiting for players…"),
+        ["start"] = L.T("Начать игру", "Ойынды бастау", "Start the game"), ["onlyHost"] = L.T("Игру начинает хозяин комнаты.", "Ойынды бөлме иесі бастайды.", "The room host starts the game."),
+        ["roomNo"] = L.T("Комната", "Бөлме", "Room"), ["ready"] = L.T("Готов", "Дайын", "Ready"), ["imReady"] = L.T("Я готов", "Мен дайынмын", "I'm ready"),
+        ["notReady"] = L.T("Не готов", "Дайын емес", "Not ready"), ["seatFree"] = L.T("Свободно", "Бос", "Free seat"), ["voice"] = L.T("Голос", "Дауыс", "Voice"),
+        ["allReady"] = L.T("Все готовы — можно начинать!", "Бәрі дайын — бастауға болады!", "Everyone's ready — let's go!"),
+        ["code"] = L.T("Код комнаты", "Бөлме коды", "Room code"), ["copy"] = L.T("Скопировать ссылку", "Сілтемені көшіру", "Copy link"),
+        ["players"] = L.T("Игроки", "Ойыншылар", "Players"), ["host"] = L.T("хозяин", "иесі", "host"), ["offline"] = L.T("не в сети", "желіде емес", "offline"),
+        ["chat"] = L.T("Чат", "Чат", "Chat"), ["send"] = L.T("Отправить", "Жіберу", "Send"), ["say"] = L.T("Написать…", "Жазу…", "Write…"),
+        ["team"] = L.T("Команда", "Команда", "Team"), ["teamA"] = L.T("Команда А", "А командасы", "Team A"), ["teamB"] = L.T("Команда Б", "Б командасы", "Team B"),
+        ["round"] = L.T("Раунд", "Раунд", "Round"), ["of"] = L.T("из", "/", "of"), ["sec"] = L.T("с", "с", "s"),
+        ["writeFake"] = L.T("Ваш ложный ответ", "Сіздің жалған жауабыңыз", "Your false answer"), ["submit"] = L.T("Готово", "Дайын", "Done"),
+        ["submitted"] = L.T("Ответ принят. Ждём остальных…", "Жауап қабылданды. Басқаларды күтеміз…", "Got it. Waiting for the others…"),
+        ["pick"] = L.T("Какой ответ верный?", "Қай жауап дұрыс?", "Which answer is right?"), ["yours"] = L.T("ваш", "сіздікі", "yours"),
+        ["right"] = L.T("верный", "дұрыс", "right"), ["fooled"] = L.T("поверили", "сенді", "fooled"),
+        ["buzz"] = L.T("Я знаю!", "Мен білемін!", "I know!"), ["answering"] = L.T("отвечает", "жауап береді", "answers"), ["locked"] = L.T("Вы уже ошиблись на этом вопросе.", "Сіз бұл сұрақта қателестіңіз.", "You already missed this one."),
+        ["yourCard"] = L.T("Ваше понятие", "Сіздің ұғымыңыз", "Your concept"), ["traitor"] = L.T("Вы — предатель! Ваше понятие отличается. Не выдавайте себя.", "Сіз — сатқынсыз! Ұғымыңыз басқа. Өзіңізді білдірмеңіз.", "You are the traitor! Your concept is different. Don't give yourself away."),
+        ["clueTurn"] = L.T("Ваша подсказка (одно слово или строка кода)", "Сіздің кеңесіңіз (бір сөз немесе код жолы)", "Your clue (one word or a line of code)"),
+        ["cluesBy"] = L.T("подсказку даёт", "кеңес береді", "clue by"), ["discuss"] = L.T("Обсуждение в чате", "Чатта талқылау", "Discuss in the chat"), ["skipDiscuss"] = L.T("К голосованию", "Дауыс беруге", "To the vote"),
+        ["voteWho"] = L.T("Кто предатель?", "Сатқын кім?", "Who is the traitor?"), ["skipVote"] = L.T("Воздержаться", "Қалыс қалу", "Abstain"),
+        ["guess"] = L.T("Угадайте понятие команды", "Команданың ұғымын табыңыз", "Guess the team's concept"), ["concept"] = L.T("Понятие", "Ұғым", "Concept"),
+        ["youSpy"] = L.T("Вы — шпион!", "Сіз — тыңшысыз!", "You are the spy!"),
+        ["spyHelp"] = L.T("Вы не знаете понятия. Слушайте вопросы и ответы, делайте вид, что в теме, и назовите понятие, когда догадаетесь.", "Сіз ұғымды білмейсіз. Сұрақ-жауапты тыңдап, білетін адамдай болыңыз да, түсінген кезде ұғымды атаңыз.", "You don't know the concept. Listen, play along and name the concept when you figure it out."),
+        ["spyKnow"] = L.T("Отвечайте так, чтобы свои поняли, а шпион — нет. Не называйте понятие прямо.", "Өзіңдікілер түсінетіндей, ал тыңшы түсінбейтіндей жауап беріңіз. Ұғымды тура атамаңыз.", "Answer so your side gets it and the spy doesn't. Don't name the concept."),
+        ["questionsLeft"] = L.T("До голосования", "Дауыс беруге дейін", "Until the vote"),
+        ["asks"] = L.T("Спрашивает", "Сұрайды", "Asking"), ["askWho"] = L.T("Кого спросить и о чём", "Кімнен және не сұрау", "Whom to ask and what"),
+        ["askPh"] = L.T("Например: это ускоряет работу?", "Мысалы: бұл жұмысты жылдамдата ма?", "E.g.: does it make things faster?"),
+        ["yourAnswer"] = L.T("Ваш ответ", "Сіздің жауабыңыз", "Your answer"),
+        ["iKnow"] = L.T("Я знаю, кто шпион!", "Тыңшының кім екенін білемін!", "I know who the spy is!"),
+        ["nameIt"] = L.T("Назвать понятие", "Ұғымды атау", "Name the concept"),
+        ["spyGuessWarn"] = L.T("Одна попытка: угадаете — победа, ошибётесь — проигрыш.", "Бір мүмкіндік: тапсаңыз — жеңіс, қателессеңіз — жеңіліс.", "One try: right wins, wrong loses."),
+        ["voteSpy"] = L.T("Кто шпион?", "Тыңшы кім?", "Who is the spy?"), ["wasSpy"] = L.T("Шпион", "Тыңшы", "The spy"),
+        ["spyNamed"] = L.T("шпион назвал", "тыңшы атады", "the spy said"), ["aboutConcept"] = L.T("О понятии", "Ұғым туралы", "About the concept"),
+        ["e_used"] = L.T("Вы уже вызывали голосование в этой партии.", "Сіз бұл ойында дауыс беруді шақырдыңыз.", "You've already called a vote this game."),
+        ["yourRole"] = L.T("Ваша роль", "Сіздің рөліңіз", "Your role"), ["cell"] = L.T("ячейка", "ұяшық", "cell"),
+        ["r_hacker"] = L.T("Хакер", "Хакер", "Hacker"), ["d_hacker"] = L.T("Ночью выбирайте, чей аккаунт взломать, и подменяйте чужой ответ. Не выдайте себя днём.", "Түнде кімнің аккаунтын бұзатыныңызды таңдап, біреудің жауабын ауыстырыңыз. Күндіз өзіңізді білдірмеңіз.", "At night pick whose account to hack and swap someone's answer. Don't give yourself away by day."),
+        ["r_admin"] = L.T("Админ", "Админ", "Admin"), ["d_admin"] = L.T("Ночью защищаете одного игрока от взлома (себя — один раз за игру). Сработает, только если решите задачу верно.", "Түнде бір ойыншыны бұзудан қорғайсыз (өзіңізді — ойында бір рет). Есепті дұрыс шығарсаңыз ғана іске асады.", "At night you protect one player (yourself once a game). Works only if you solve the task right."),
+        ["r_auditor"] = L.T("Аудитор", "Аудитор", "Auditor"), ["d_auditor"] = L.T("Ночью проверяете одного игрока: хакер или нет. Результат — только если решите задачу верно. Видите «грязные следы» хакеров.", "Түнде бір ойыншыны тексересіз: хакер ме, жоқ па. Нәтиже — есепті дұрыс шығарсаңыз ғана. Хакерлердің «лас ізін» көресіз.", "At night you check one player: hacker or not. You get the result only for a right answer. You see the hackers' dirty traces."),
+        ["r_tester"] = L.T("Тестировщик Тікен", "Тестілеуші Тікен", "Tester Tiken"), ["d_tester"] = L.T("Один раз за игру днём запускаете тесты — все узнают, сколько хакеров осталось.", "Ойында бір рет күндіз тест іске қосасыз — бәрі қанша хакер қалғанын біледі.", "Once a game, by day, you run the tests — everyone learns how many hackers are left."),
+        ["r_student"] = L.T("Студент", "Студент", "Student"), ["d_student"] = L.T("Решайте ночную задачу, изучайте лог ответов и голосуйте днём.", "Түнгі есепті шығарып, жауаптар журналын зерттеп, күндіз дауыс беріңіз.", "Solve the night task, study the answer log and vote by day."),
+        ["partners"] = L.T("Ваши сообщники", "Сыбайластарыңыз", "Your partners"), ["youOut"] = L.T("Вы выбыли. Можно смотреть и писать только выбывшим.", "Сіз шықтыңыз. Тек шыққандарға жазып, бақылауға болады.", "You're out. You can watch and talk to the other knocked-out players only."),
+        ["hackersChannel"] = L.T("Закрытый канал хакеров", "Хакерлердің жабық арнасы", "Hackers' closed channel"), ["hackersPh"] = L.T("Только для своих…", "Тек өзіміздікілерге…", "Crew only…"),
+        ["night"] = L.T("ночь", "түн", "night"), ["cellLog"] = L.T("Лог ответов по ячейкам", "Ұяшықтар бойынша жауаптар журналы", "Answer log by cell"),
+        ["edited"] = L.T("Ответ подменён", "Жауап ауыстырылды", "Answer swapped"), ["evidence"] = L.T("Улика: правка пришла из ячейки {from} в ячейку {to}.", "Дәлел: түзету {from} ұяшығынан {to} ұяшығына келді.", "Evidence: an edit came from cell {from} into cell {to}."),
+        ["noEdit"] = L.T("Подмен этой ночью не было.", "Бұл түні ауыстыру болмады.", "No swaps tonight."),
+        ["auditRes"] = L.T("Проверка: {n} —", "Тексеру: {n} —", "Check: {n} —"), ["isHacker"] = L.T("ХАКЕР", "ХАКЕР", "A HACKER"), ["notHacker"] = L.T("не хакер", "хакер емес", "not a hacker"),
+        ["dirty"] = L.T("Грязный след хакера в ячейках", "Хакердің лас ізі ұяшықтарда", "A hacker's dirty trace in cells"), ["testsRes"] = L.T("Тесты: хакеров в системе", "Тесттер: жүйедегі хакерлер", "Tests: hackers in the system"),
+        ["nightOut"] = L.T("Вы выбыли — наблюдайте за игрой.", "Сіз шықтыңыз — ойынды бақылаңыз.", "You're out — watch the game."),
+        ["answered"] = L.T("Ответили", "Жауап берді", "Answered"), ["powerNeedsRight"] = L.T("способность сработает только при верном ответе", "қабілет тек дұрыс жауапта іске асады", "your power works only with a right answer"),
+        ["hackWho"] = L.T("Чей аккаунт взломать?", "Кімнің аккаунтын бұзамыз?", "Whose account to hack?"), ["swapWhich"] = L.T("Подменить ответ ячейки", "Ұяшық жауабын ауыстыру", "Swap the answer of a cell"),
+        ["swapHelp"] = L.T("Утром все увидят, из какой ячейки пришла правка, — но не кто за ней.", "Таңертең бәрі түзету қай ұяшықтан келгенін көреді — бірақ кім екенін емес.", "In the morning everyone sees which cell the edit came from — not who's behind it."),
+        ["protectWho"] = L.T("Кого защитить?", "Кімді қорғаймыз?", "Whom to protect?"), ["checkWho"] = L.T("Кого проверить?", "Кімді тексереміз?", "Whom to check?"),
+        ["saved"] = L.T("Админ отбил атаку!", "Админ шабуылға тойтарыс берді!", "The Admin blocked the attack!"), ["hacked"] = L.T("Аккаунт заблокирован", "Аккаунт бұғатталды", "Account locked"),
+        ["runTests"] = L.T("Запустить тесты", "Тесттерді іске қосу", "Run the tests"), ["voteOut"] = L.T("Кого отчислить?", "Кімді шығарамыз?", "Whom to expel?"),
+        ["expelledNow"] = L.T("отчисляется", "шығарылады", "is expelled"), ["lastWord"] = L.T("Ваше последнее слово", "Соңғы сөзіңіз", "Your last words"),
+        ["lastWordWait"] = L.T("Последнее слово…", "Соңғы сөз…", "Last words…"), ["winnerIs"] = L.T("Итог партии", "Ойын қорытындысы", "The outcome"),
+        ["winStudents"] = L.T("Победа студентов", "Студенттер жеңді", "The students win"), ["winHackers"] = L.T("Победа хакеров", "Хакерлер жеңді", "The hackers win"),
+        ["e_out"] = L.T("Вы выбыли из партии.", "Сіз ойыннан шықтыңыз.", "You're out of this game."), ["e_self"] = L.T("Себя можно защитить только один раз за игру.", "Өзіңізді ойында бір рет қана қорғауға болады.", "You can protect yourself only once a game."),
+        ["e_night"] = L.T("Ночью кампус спит — чат откроется утром.", "Түнде кампус ұйықтайды — чат таңертең ашылады.", "The campus sleeps at night — chat opens in the morning."),
+        ["wasTraitor"] = L.T("Предатель", "Сатқын", "Traitor"), ["explainer"] = L.T("Объясняет", "Түсіндіреді", "Explaining"), ["forbidden"] = L.T("Нельзя говорить", "Айтуға болмайды", "Forbidden"),
+        ["hint"] = L.T("Подсказка команде", "Командаға кеңес", "Hint for your team"), ["guessIt"] = L.T("Ваша догадка", "Сіздің болжамыңыз", "Your guess"), ["skip"] = L.T("Пропустить", "Өткізу", "Skip"),
+        ["watchTeam"] = L.T("Ход другой команды — следите за честностью!", "Басқа команданың жүрісі — адалдығын бақылаңыз!", "The other team's turn — keep it fair!"),
+        ["final"] = L.T("Итоги", "Қорытынды", "Results"), ["again"] = L.T("Ещё раз", "Тағы бір рет", "Play again"), ["bracket"] = L.T("К сетке турнира", "Турнир торына", "Back to the bracket"), ["review"] = L.T("Разбор матча", "Матч талдауы", "Match review"),
+        ["voice"] = L.T("Голос", "Дауыс", "Voice"), ["joinVoice"] = L.T("Включить голос", "Дауысты қосу", "Join voice"), ["leaveVoice"] = L.T("Выключить голос", "Дауысты өшіру", "Leave voice"),
+        ["ptt"] = L.T("Говорить: удерживайте V", "Сөйлеу: V басып тұрыңыз", "Talk: hold V"), ["open"] = L.T("Открытый микрофон", "Ашық микрофон", "Open mic"),
+        ["muteAll"] = L.T("Выключить звук всех", "Барлығының дыбысын өшіру", "Mute everyone"), ["voiceOff"] = L.T("Учитель выключил голос в комнате.", "Мұғалім бөлмеде дауысты өшірді.", "The teacher switched voice off in this room."),
+        ["consent"] = L.T("Голос идёт напрямую между игроками этой комнаты и нигде не записывается. Включить микрофон?", "Дауыс осы бөлме ойыншыларының арасында тікелей жүреді және еш жерде жазылмайды. Микрофонды қосу керек пе?", "Voice goes directly between the players of this room and is never recorded. Turn on your microphone?"),
+        ["micFail"] = L.T("Нет доступа к микрофону — можно играть с текстовым чатом.", "Микрофонға рұқсат жоқ — мәтіндік чатпен ойнауға болады.", "No microphone access — you can play with text chat."),
+        ["mute"] = L.T("Заглушить", "Үнін өшіру", "Mute"), ["unmute"] = L.T("Вернуть голос", "Дауысын қайтару", "Unmute"), ["report"] = L.T("Пожаловаться", "Шағымдану", "Report"),
+        ["reported"] = L.T("Жалоба отправлена модераторам.", "Шағым модераторларға жіберілді.", "Report sent to moderators."), ["muted"] = L.T("Вам выключили чат.", "Сізге чат өшірілді.", "Your chat is muted."),
+        ["kick"] = L.T("Убрать из комнаты", "Бөлмеден шығару", "Remove"), ["volume"] = L.T("Громкость", "Дыбыс деңгейі", "Volume"),
+        ["reconnecting"] = L.T("Связь потеряна — переподключаемся…", "Байланыс үзілді — қайта қосыламыз…", "Connection lost — reconnecting…"), ["reconnected"] = L.T("Снова в игре!", "Қайтадан ойындасыз!", "Back in the game!"),
+        ["spectator"] = L.T("Режим зрителя", "Көрермен режимі", "Spectator mode"), ["explanation"] = L.T("Пояснение", "Түсініктеме", "Explanation"),
+        ["e_few"] = L.T("Нужно больше игроков в сети.", "Желіде ойыншылар көбірек керек.", "More players online are needed."), ["e_started"] = L.T("Игра уже идёт.", "Ойын жүріп жатыр.", "The game is already on."),
+        ["e_full"] = L.T("Комната заполнена.", "Бөлме толы.", "The room is full."), ["e_blocked"] = L.T("В этой комнате игрок, с которым у вас блокировка.", "Бұл бөлмеде сізбен бұғатталған ойыншы бар.", "A player you have a block with is in this room."), ["e_no_room"] = L.T("Комната закрылась.", "Бөлме жабылды.", "The room has closed."),
+        ["e_too_right"] = L.T("Это же правильный ответ! Придумайте неверный.", "Бұл дұрыс жауап қой! Қате жауап ойлап табыңыз.", "That's the right answer! Make up a wrong one."),
+        ["e_named"] = L.T("Нельзя называть понятие.", "Ұғымды атауға болмайды.", "You can't name the concept."), ["e_forbidden"] = L.T("Запрещённое слово! −1 очко команде.", "Тыйым салынған сөз! Командаға −1 ұпай.", "Forbidden word! −1 point for your team."),
+        ["e_own"] = L.T("Нельзя голосовать за свой ответ.", "Өз жауабыңызға дауыс беруге болмайды.", "You can't vote for your own answer."), ["e_slow"] = L.T("Слишком быстро — подождите секунду.", "Тым жылдам — бір секунд күтіңіз.", "Too fast — wait a second."),
+        ["e_banned"] = L.T("Вам временно запрещены командные игры.", "Сізге командалық ойындарға уақытша тыйым салынған.", "You are temporarily banned from team games."), ["e_private"] = L.T("Это комната турнирного матча.", "Бұл турнир матчының бөлмесі.", "This is a tournament match room."),
+        ["e_quiet"] = L.T("Во время подсказок чат молчит.", "Кеңес кезінде чат үнсіз.", "The chat is quiet during clues."), ["e_topics"] = L.T("Для этой игры в курсе нужно хотя бы 2 темы.", "Бұл ойынға курста кемінде 2 тақырып керек.", "This game needs at least 2 topics in the course."),
+        ["e_length"] = L.T("Слишком длинно или пусто.", "Тым ұзын немесе бос.", "Too long or empty."), ["e_phase"] = L.T("Сейчас нельзя.", "Қазір болмайды.", "Not now."),
+        ["e_many"] = L.T("Слишком много игроков для этой игры.", "Бұл ойынға ойыншы тым көп.", "Too many players for this game."), ["e_turn"] = L.T("Сейчас ход соперника.", "Қазір қарсыластың жүрісі.", "It's your opponent's turn."),
+        ["e_watch"] = L.T("Вы наблюдаете за игрой.", "Сіз ойынды бақылап отырсыз.", "You are watching this game."), ["e_done"] = L.T("Вы уже ответили.", "Сіз жауап бердіңіз.", "You already answered."),
+        ["e_locked"] = L.T("Штраф: подождите пару секунд.", "Айып: бірнеше секунд күтіңіз.", "Penalty: wait a couple of seconds."), ["e_bad"] = L.T("Так нельзя.", "Олай болмайды.", "Not allowed."),
+        ["runYou"] = L.T("Вы", "Сіз", "You"), ["runFinish"] = L.T("Финиш", "Мәре", "Finish"), ["runFast"] = L.T("Быстро — два шага", "Жылдам — екі қадам", "Fast = two steps"),
+        ["runDone"] = L.T("Вы на финише! Место:", "Сіз мәредесіз! Орын:", "You're home! Place:"), ["runPenalty"] = L.T("Штраф…", "Айып…", "Penalty…"),
+        ["runRight"] = L.T("Верно!", "Дұрыс!", "Right!"), ["runWrong"] = L.T("Ошибка — шаг назад", "Қате — бір қадам артқа", "Wrong — a step back"),
+        ["answeredN"] = L.T("Ответили", "Жауап берді", "Answered"), ["yourPick"] = L.T("Ваш ответ принят — ждём остальных.", "Жауабыңыз қабылданды — басқаларды күтеміз.", "Your answer is in — waiting for the others."),
+        ["duelTurn"] = L.T("Ваш ход — откройте две карточки", "Сіздің жүрісіңіз — екі карточка ашыңыз", "Your turn — turn two cards"), ["duelWait"] = L.T("Ходит", "Жүреді", "Turn:"),
+        ["leader"] = L.T("Ведущий", "Жүргізуші", "Leader"), ["yourWord"] = L.T("Ваше слово — объясните его, не называя", "Сіздің сөзіңіз — атамай түсіндіріңіз", "Your word — explain it without naming it"),
+        ["letters"] = L.T("букв", "әріп", "letters"), ["clueHere"] = L.T("Подсказка…", "Кеңес…", "A clue…"), ["guessHere"] = L.T("Ваш вариант…", "Сіздің нұсқаңыз…", "Your guess…"),
+        ["solvedYou"] = L.T("Вы угадали! Ждём остальных.", "Сіз таптыңыз! Басқаларды күтеміз.", "You got it! Waiting for the others."), ["gotIt"] = L.T("угадал(а)!", "тапты!", "got it!"),
+        ["hero"] = L.T("Герой раунда", "Раунд кейіпкері", "Round hero"), ["youHero"] = L.T("Вы — герой! Кто вы? Спрашивайте «да / нет».", "Сіз — кейіпкерсіз! Сіз кімсіз? «Иә / жоқ» деп сұраңыз.", "You're the hero! Who are you? Ask yes / no."),
+        ["heroIs"] = L.T("Герой не знает, что он —", "Кейіпкер өзінің кім екенін білмейді —", "The hero doesn't know they are"), ["askHere"] = L.T("Например: это бывает в базе данных?", "Мысалы: бұл деректер қорында бола ма?", "E.g.: is it something in a database?"),
+        ["ask"] = L.T("Спросить", "Сұрау", "Ask"), ["guessWho"] = L.T("Я — это…", "Мен —…", "I am…"), ["tries"] = L.T("Попыток", "Әрекет", "Tries"),
+        ["yes"] = L.T("Да", "Иә", "Yes"), ["no"] = L.T("Нет", "Жоқ", "No"), ["maybe"] = L.T("Отчасти", "Ішінара", "Sort of"),
+        ["waitQ"] = L.T("Ждём вопрос героя…", "Кейіпкердің сұрағын күтеміз…", "Waiting for the hero's question…"),
+        ["pairsLeft"] = L.T("Осталось пар", "Қалған жұп", "Pairs left"), ["cardQ"] = L.T("Вопрос", "Сұрақ", "Question"), ["cardA"] = L.T("Ответ", "Жауап", "Answer"),
+        ["q_suspect"] = L.T("Подозреваю…", "Күдіктенемін…", "I suspect…"), ["q_help"] = L.T("Нужна помощь!", "Көмек керек!", "Need help!"), ["q_ready"] = L.T("Готов!", "Дайынмын!", "Ready!"),
+        ["q_good"] = L.T("Отлично!", "Керемет!", "Nice!"), ["q_wait"] = L.T("Подождите…", "Күте тұрыңыз…", "Wait…"), ["q_gg"] = L.T("Хорошая игра!", "Жақсы ойын!", "Good game!"),
+        ["q_think"] = L.T("Думаю…", "Ойланып жатырмын…", "Thinking…"), ["q_agree"] = L.T("Согласен", "Келісемін", "Agree"),
+    };
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/party.css" asp-append-version="true" />
+}
+<div class="party-room" id="party" data-code="@Model.Code" data-game="@Model.GameId" data-me="@me" data-watch="@(watch ? "1" : "0")" data-tour="@ViewData["Tournament"]">
+    <header class="party-top card">
+        <span class="ibox">@Html.Icon(info.Icon)</span>
+        <div class="grow" style="min-width:160px"><b>@info.Title[li]</b><div class="list-meta">@Model.CourseTitle</div></div>
+        <span class="party-code" title="@strings["code"]">@Model.Code</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-copy="@($"{Context.Request.Scheme}://{Context.Request.Host}/Party/Room/{Model.Code}")">@Html.Icon("link", "icon-sm") @strings["copy"]</button>
+        <span class="party-timer" id="pTimer" aria-live="off"></span>
+    </header>
+    <div class="party-host card" id="pHost" aria-live="polite"><span class="party-host-cat" data-owl id="pCat"><span class="owl-bubble"></span><partial name="_Kitten" model="1" /></span><span id="pHostText">@strings["waiting"]</span></div>
+    <div class="party-grid">
+        <main class="card party-stage" id="pStage"><div class="skeleton" style="height:200px"></div></main>
+        <aside class="col gap-4">
+            <section class="card">
+                <div class="card-title mb-2 flex items-center gap-2">@Html.Icon("users", "icon-sm") @strings["players"] <span class="grow"></span>
+                    <button class="btn btn-ghost btn-sm" type="button" id="pVoiceBtn" hidden>@Html.Icon("mic", "icon-sm") <span>@strings["joinVoice"]</span></button></div>
+                <div class="voice-bar" id="pVoiceBar" hidden>
+                    <label class="check"><input type="checkbox" id="pOpenMic" /> <span>@strings["open"]</span></label>
+                    <button class="btn btn-outline btn-sm" type="button" id="pPtt">@Html.Icon("mic", "icon-sm") @strings["ptt"]</button>
+                    <button class="btn btn-ghost btn-sm" type="button" id="pDeafen">@Html.Icon("volume-x", "icon-sm") @strings["muteAll"]</button>
+                </div>
+                <ul class="party-players" id="pPlayers"></ul>
+            </section>
+            <section class="card party-chat">
+                <div class="card-title mb-2">@Html.Icon("message-circle", "icon-sm") @strings["chat"]</div>
+                <div class="party-log" id="pChat" aria-live="polite"></div>
+                <div class="chips mt-2" id="pPhrases">
+                    @foreach (var q in new[] { "suspect", "help", "ready", "good", "wait", "gg", "think", "agree" }) { <button class="chip" type="button" data-phrase="@q">@strings["q_" + q]</button> }
+                </div>
+                <form class="flex gap-2 mt-2" id="pChatForm"><input class="input input-sm grow" maxlength="300" placeholder="@strings["say"]" aria-label="@strings["say"]" /><button class="btn btn-primary btn-sm" type="submit" aria-label="@strings["send"]">@Html.Icon("send", "icon-sm")</button></form>
+            </section>
+        </aside>
+    </div>
+</div>
+<div class="toast-host" id="pToast" role="status" aria-live="polite"></div>
+@section Scripts {
+<script>window.PARTY_T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(strings)); window.PARTY_ICE = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["Turn"]));</script>
+<script src="~/lib/signalr/signalr.min.js"></script>
+<script src="~/js/party.js" asp-append-version="true"></script>
+}

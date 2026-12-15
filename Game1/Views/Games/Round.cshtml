@@ -1,0 +1,60 @@
+@model Game1.Models.GameSession
+@{
+    var game = ViewData["Game"] as GameInfo;
+    ViewData["Title"] = L.T("Разбор раунда", "Раунд талдауы", "Round review");
+    ViewData["Nav"] = "games";
+    var steps = GameService.StepsOf(Model);
+}
+@section Head {
+    <link rel="stylesheet" href="~/css/games.css" asp-append-version="true" />
+}
+
+<nav class="breadcrumbs">
+    <a href="/Games">@L.T("Игровая зона", "Ойын аймағы", "Game zone")</a> @Html.Icon("chevron-right")
+    <a href="/Games/History">@L.T("Моя история", "Менің тарихым", "My history")</a> @Html.Icon("chevron-right")
+    <span>@L.T("Разбор раунда", "Раунд талдауы", "Round review")</span>
+</nav>
+
+<section class="card card-lg mb-6">
+    <div class="flex items-center gap-4 wrap">
+        <span class="ibox ibox-lg">@Html.Icon(game?.Icon ?? "gamepad-2")</span>
+        <div class="grow">
+            <h1 style="font-size:26px">@(game?.Title ?? Model.GameId)</h1>
+            <div class="muted">@Model.FinishedAt!.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(Model.DurationSec / 60):@((Model.DurationSec % 60).ToString("00"))</div>
+        </div>
+        <div class="gh-stats" style="grid-template-columns:repeat(4,minmax(70px,1fr));margin:0">
+            <div><small>@L.T("Очки", "Ұпай", "Score")</small><b>@UiHelpers.Num(Model.Score)</b></div>
+            <div><small>@L.T("Звёзды", "Жұлдыз", "Stars")</small><b class="c-warning">@(new string('★', Model.Stars))<span class="subtle">@(new string('★', 3 - Model.Stars))</span></b></div>
+            <div><small>@L.T("Верно", "Дұрыс", "Right")</small><b>@Model.Correct/@Model.Steps</b></div>
+            <div><small>XP</small><b>+@Model.XpAwarded</b></div>
+        </div>
+    </div>
+    @if (Model.Flag != null)
+    {
+        <div class="lang-note mt-4" role="status">@Html.Icon("shield-alert", "icon-sm") <span>@L.T("Этот раунд не засчитан: результат вне правил игры.", "Бұл раунд есептелмеді: нәтиже ойын ережесінен тыс.", "This round wasn't counted: the result is outside the game's rules.")</span></div>
+    }
+</section>
+
+<section class="card">
+    <div class="card-head"><div class="card-title">@L.T("Каждый шаг", "Әр қадам", "Every step")</div>
+        @if (game != null) { <a class="btn btn-primary btn-sm" href="/Games/Play/@game.Id">@Html.Icon("rotate-ccw", "icon-sm") @L.T("Сыграть снова", "Қайта ойнау", "Play again")</a> }
+    </div>
+    @if (steps.Count == 0)
+    {
+        <p class="muted">@L.T("Для этого раунда шаги не сохранены.", "Бұл раунд үшін қадамдар сақталмаған.", "No steps were saved for this round.")</p>
+    }
+    <ol class="rv-list">
+        @foreach (var x in steps.Where(s => !string.IsNullOrEmpty(s.Q)))
+        {
+            <li class="rv @(x.Ok ? "ok" : "bad")">
+                <div class="rv-q"><span class="rv-mark">@(x.Ok ? "✓" : "✗")</span><span>@x.Q</span></div>
+                @if (!x.Ok)
+                {
+                    <div class="rv-a"><small>@L.T("Ваш ответ:", "Сіздің жауабыңыз:", "Your answer:")</small> <s>@(string.IsNullOrEmpty(x.Answer) ? "—" : x.Answer)</s> · <small>@L.T("Верно:", "Дұрысы:", "Right:")</small> <b>@x.Right</b></div>
+                }
+                @if (!string.IsNullOrEmpty(x.Explain)) { <div class="rv-why">@x.Explain</div> }
+                @if (x.Ms > 0) { <div class="text-xs subtle mt-1">@Html.Icon("timer", "icon-xs") @((x.Ms / 1000.0).ToString("0.0")) @L.T("с", "с", "s")</div> }
+            </li>
+        }
+    </ol>
+</section>

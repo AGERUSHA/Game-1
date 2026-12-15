@@ -1,0 +1,65 @@
+@model StudyGroup
+@{
+    var isAdmin = User.IsInRole("admin");
+    ViewData["Title"] = L.T($"Группа {Model.Name}", $"{Model.Name} тобы", $"Group {Model.Name}");
+    ViewData["Nav"] = isAdmin ? "a-structure" : "d-structure";
+    ViewData["Role"] = isAdmin ? "admin" : "dean";
+    var students = ViewData["Students"] as List<User> ?? [];
+    var targets = ((List<(int Id, string Name)>)ViewData["Targets"]!).Where(t => t.Id != Model.Id).ToList();
+}
+<div class="page-head">
+    <div>
+        <a class="back-link" href="/Structure#f@(Model.FacultyId)">@Html.Icon("arrow-left", "icon-sm") @Model.Faculty.Name</a>
+        <h1>@Model.Name</h1>
+        <p>@(Model.Year > 0 ? L.T($"Поток {Model.Year}", $"{Model.Year} ағыны", $"Cohort {Model.Year}") + " · " : "")@L.T("Куратор", "Куратор", "Curator"): @(Model.Curator != null ? $"{Model.Curator.FirstName} {Model.Curator.LastName}" : "—") · @L.T("Староста", "Топ басшысы", "Class leader"): @(Model.Leader != null ? $"{Model.Leader.FirstName} {Model.Leader.LastName}" : "—")</p>
+    </div>
+</div>
+
+<div class="grid cols-main-side">
+    <section class="card card-flush">
+        <div class="card-head" style="padding:18px 20px 0"><div class="card-title">@L.T("Студенты", "Студенттер", "Students") <span class="badge">@students.Count</span></div></div>
+        @if (students.Count == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("users", L.T("В группе нет студентов", "Топта студенттер жоқ", "No students in the group"), L.T("Добавьте студентов по email или импортируйте список.", "Студенттерді email арқылы қосыңыз немесе тізімді импорттаңыз.", "Add students by email or import a list."))' />
+        }
+        else
+        {
+            <form method="post" action="/Structure/Group/@Model.Id/Move">
+                @Html.AntiForgeryToken()
+                <div class="table-wrap">
+                    <table class="table table-stack" id="grpTable">
+                        <thead><tr><th style="width:36px"><input type="checkbox" data-check-all="#grpTable" aria-label="@L.T("Отметить все", "Барлығын белгілеу", "Select all")" /></th><th>@L.T("Студент", "Студент", "Student")</th><th>Email</th><th>@L.T("Последний вход", "Соңғы кіру", "Last sign-in")</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in students)
+                            {
+                                <tr>
+                                    <td><input type="checkbox" name="ids" value="@s.Id" aria-label="@s.Email" /></td>
+                                    <td class="cell-main"><b>@s.FirstName @s.LastName</b> @if (Model.LeaderId == s.Id) { <span class="badge badge-warning">@L.T("староста", "топ басшысы", "leader")</span> }</td>
+                                    <td data-label="Email" class="text-sm">@s.Email</td>
+                                    <td data-label="@L.T("Последний вход", "Соңғы кіру", "Last sign-in")" class="text-sm">@(s.LastLoginAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? L.T("не входил", "кірмеген", "never"))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex gap-2 wrap items-center" style="padding:14px 16px;border-top:1px solid var(--border)">
+                    <span class="text-sm muted">@L.T("Отмеченных:", "Белгіленгендерді:", "Selected:")</span>
+                    <select class="select select-sm" name="target" style="width:auto" aria-label="@L.T("Перевести в группу", "Топқа ауыстыру", "Move to group")">
+                        <option value="">@L.T("убрать из группы", "топтан алу", "remove from the group")</option>
+                        @foreach (var (tid, tname) in targets) { <option value="@tid">@L.T("перевести в", "ауыстыру:", "move to") @tname</option> }
+                    </select>
+                    <button class="btn btn-outline btn-sm" type="submit">@Html.Icon("arrow-right-left", "icon-sm") @L.T("Применить", "Қолдану", "Apply")</button>
+                </div>
+            </form>
+        }
+    </section>
+    <aside class="card">
+        <div class="card-title mb-2">@Html.Icon("user-plus", "icon-sm") @L.T("Добавить студентов", "Студенттерді қосу", "Add students")</div>
+        <p class="text-sm muted mb-3">@L.T("Email уже зарегистрированных студентов, через запятую или с новой строки. Новые аккаунты создаёт импорт.", "Тіркелген студенттердің email-дері, үтір арқылы немесе жаңа жолдан. Жаңа аккаунттарды импорт жасайды.", "Emails of registered students, comma- or line-separated. New accounts are created by the import.")</p>
+        <form method="post" action="/Structure/Group/@Model.Id/Students" class="col gap-3">
+            @Html.AntiForgeryToken()
+            <textarea class="input textarea" name="emails" rows="5" required></textarea>
+            <button class="btn btn-primary" type="submit">@Html.Icon("plus", "icon-sm") @L.T("Добавить", "Қосу", "Add")</button>
+        </form>
+    </aside>
+</div>

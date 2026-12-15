@@ -1,8 +1,10 @@
+@inject IEduDataService Data
 @model List<Question>
 @{
     var test = (TestItem)ViewData["Test"]!;
     var answers = (List<int>)ViewData["Answers"]!;
     var seconds = (int)ViewData["Seconds"]!;
+    var attemptId = (int)ViewData["AttemptId"]!;
     ViewData["Title"] = L.T("Результат теста", "Тест нәтижесі", "Test result");
     ViewData["Nav"] = "tests";
 
@@ -46,14 +48,14 @@
         <div class="flex gap-2 wrap mt-6">
             @if (wrong + skipped > 0)
             {
-                <a class="btn btn-primary" href="/Student/AiAnalysis">@Html.Icon("sparkles") @L.T("Разобрать ошибки с AI", "Қателерді AI-мен талдау", "Review mistakes with AI")</a>
+                <a class="btn btn-primary" href="/Student/AiAnalysis/@attemptId">@Html.Icon("sparkles") @L.T("Разобрать ошибки с AI", "Қателерді AI-мен талдау", "Review mistakes with AI")</a>
             }
             <a class="btn btn-outline" href="/Student/TakeTest/@test.Id">@Html.Icon("rotate-ccw") @L.T("Пройти ещё раз", "Қайта өту", "Retake")</a>
             <a class="btn btn-ghost" href="/Student/Tests">@L.T("Все тесты", "Барлық тесттер", "All tests")</a>
         </div>
     </div>
     <div class="result-side">
-        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Owl" model="8" /></div>
+        <div class="result-owl @(passed ? "is-cheer" : "is-sad")" data-owl aria-hidden="true"><partial name="_Kitten" model="Data.GetStudent().Level" /></div>
         @Html.Ring(pct, 150, 12, null, passed ? null : "ring-warn")
     </div>
 </section>
@@ -128,7 +130,11 @@
                                      $"The correct answer is “{q.Options[q.Correct]}”. Revisit “{q.Topic}” with a short example."))
                             </p>
                             <div class="flex gap-2 wrap mt-3">
-                                <a class="btn btn-secondary btn-sm" href="/Student/Ai">@Html.Icon("message-circle", "icon-sm") @L.T("Объяснить подробнее", "Толығырақ түсіндіру", "Explain more")</a>
+                                <button class="btn btn-secondary btn-sm" type="button" data-ai-explain="@i">@Html.Icon("sparkles", "icon-sm") @L.T("Объяснить с AI", "AI-мен түсіндіру", "Explain with AI")</button>
+                                <form method="post" asp-action="AddCardFromQuestion">
+                                    <input type="hidden" name="attemptId" value="@attemptId" /><input type="hidden" name="index" value="@i" />
+                                    <button class="btn btn-ghost btn-sm" type="submit">@Html.Icon("layers", "icon-sm") @L.T("В карточки", "Карточкаға", "To flashcards")</button>
+                                </form>
                             </div>
                         </div>
                     }
@@ -139,6 +145,7 @@
     </section>
 </div>
 
+@Html.AntiForgeryToken()
 @section Scripts {
 <script>
     // Celebrate a passed test once the page is visible
@@ -146,5 +153,27 @@
     {
         <text>window.addEventListener("load", () => setTimeout(() => window.eduCelebrate?.({ xp: @xp }), 500));</text>
     }
+</script>
+<script>
+(function () {
+    const token = document.querySelector("input[name=__RequestVerificationToken]").value;
+    document.querySelectorAll("[data-ai-explain]").forEach(btn => btn.addEventListener("click", async () => {
+        const block = btn.closest(".ai-explain");
+        let out = block.querySelector(".ai-answer");
+        if (!out) { out = document.createElement("div"); out.className = "ai-answer mt-3"; block.appendChild(out); }
+        btn.disabled = true;
+        out.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+        const body = new FormData();
+        body.set("__RequestVerificationToken", token);
+        body.set("attemptId", "@attemptId");
+        body.set("index", btn.dataset.aiExplain);
+        try {
+            const r = await fetch("/Ai/Explain", { method: "POST", body });
+            const res = r.ok ? await r.json() : { ok: false, error: "@L.T("Ошибка сервера.", "Сервер қатесі.", "Server error.")" };
+            if (res.ok) { out.innerHTML = res.html; window.eduIcons?.(); btn.remove(); }   // server-rendered, escaped
+            else { out.textContent = res.error; btn.disabled = false; }
+        } catch { out.textContent = "@L.T("Нет связи с сервером.", "Сервермен байланыс жоқ.", "No connection.")"; btn.disabled = false; }
+    }));
+})();
 </script>
 }

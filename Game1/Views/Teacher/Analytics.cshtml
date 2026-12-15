@@ -9,6 +9,14 @@
     var xp = Model.GetXpEarned();
     var completion = Model.GetCourseCompletion();
     var courses = Model.GetTeacherCourses().Where(c => c.Status == "published").ToList();
+    var students = Model.GetStudents();
+    var scored = students.Where(s => s.AvgScore > 0).ToList();
+    var kpi = new[] {
+        (L.T("Студенты", "Студенттер", "Students"), students.Count.ToString(), L.T("на ваших курсах", "курстарыңызда", "in your courses"), "users"),
+        (L.T("Завершаемость", "Аяқталу деңгейі", "Completion rate"), $"{completion.Series[0].Data[0]}%", L.T("прошли курс полностью", "курсты толық өтті", "finished a course"), "check-circle-2"),
+        (L.T("Средний балл тестов", "Тесттердің орташа балы", "Avg test score"), scored.Count == 0 ? "—" : $"{(int)Math.Round(scored.Average(s => (double)s.AvgScore))}%", L.T($"{scored.Count} студ. с результатами", $"{scored.Count} студ. нәтижесі бар", $"{scored.Count} students with results"), "target"),
+        (L.T("Начислено XP", "Есептелген XP", "XP awarded"), UiHelpers.Num(xp.Series[0].Data.Sum()), L.T("за 8 недель", "8 аптада", "over 8 weeks"), "zap"),
+    };
     var progressChart = new ChartSpec("bar", courses.Select(c => c.Title.Length > 18 ? c.Title[..18] + "…" : c.Title).ToArray(),
         [new ChartSeries(L.T("Средний прогресс", "Орташа прогресс", "Average progress"), courses.Select(c => c.Completion).ToArray())], Horizontal: true, Suffix: "%");
 }
@@ -31,16 +39,12 @@
 </div>
 
 <div class="grid cols-4 stagger">
-    @foreach (var (label, value, trend, up, icon) in new[] {
-        (L.T("Активные студенты", "Белсенді студенттер", "Active students"), "321", "+8.4%", true, "users"),
-        (L.T("Завершаемость", "Аяқталу деңгейі", "Completion rate"), "63%", "+5.1%", true, "check-circle-2"),
-        (L.T("Средний балл тестов", "Тесттердің орташа балы", "Avg test score"), "78%", "+2.3%", true, "target"),
-        (L.T("Начислено XP", "Есептелген XP", "XP awarded"), "51.7K", "−1.2%", false, "zap") })
+    @foreach (var (label, value, note, icon) in kpi)
     {
         <div class="card stat">
             <div class="stat-top"><span class="stat-label">@label</span><span class="ibox">@Html.Icon(icon)</span></div>
             <div class="stat-value">@value</div>
-            <div class="flex items-center gap-2"><span class="trend @(up ? "trend-up" : "trend-down")">@Html.Icon(up ? "trending-up" : "trending-down") @trend</span><span class="text-xs subtle">@L.T("к прошлому периоду", "өткен кезеңге", "vs previous period")</span></div>
+            <div class="flex items-center gap-2"><span class="text-xs subtle">@note</span></div>
         </div>
     }
 </div>
@@ -54,10 +58,10 @@
         <div class="chart-box lg"><canvas data-chart="@UiHelpers.ChartJson(activity)" aria-label="@L.T("Активность студентов", "Студенттер белсенділігі", "Student activity")"></canvas></div>
     </div>
     <div class="card">
-        <div class="card-head"><div><div class="card-title">@L.T("Завершаемость", "Аяқталу деңгейі", "Completion rate")</div><div class="card-sub">@L.T("Все курсы", "Барлық курстар", "All courses")</div></div></div>
+        <div class="card-head"><div><div class="card-title">@L.T("Завершаемость", "Аяқталу деңгейі", "Completion rate")</div><div class="card-sub">@L.T($"Студентов: {students.Count}", $"Студенттер: {students.Count}", $"{students.Count} students")</div></div></div>
         <div class="donut-wrap">
             <canvas data-chart="@UiHelpers.ChartJson(completion)" aria-label="@L.T("Завершаемость", "Аяқталу деңгейі", "Completion rate")"></canvas>
-            <div class="donut-center"><div><b>58%</b><small>@L.T("завершили", "аяқтады", "completed")</small></div></div>
+            <div class="donut-center"><div><b>@(completion.Series[0].Data[0])%</b><small>@L.T("завершили", "аяқтады", "completed")</small></div></div>
         </div>
         <div class="col gap-2 mt-5">
             @{ var sw = new[] { "var(--chart-1)", "var(--primary-300)", "var(--primary-100)" }; }
@@ -95,11 +99,16 @@
                 <b>@score%</b>
             </div>
         }
-        <div class="ai-callout mt-6" style="padding:16px">
-            <span class="ai-avatar sm">@Html.Icon("sparkles")</span>
-            <p class="text-sm muted">@L.T("AI: темы «SQL JOIN» и «Eloquent» связаны — 72% студентов, ошибшихся в одной, ошибаются и в другой. Рекомендуем объединить практику.", "AI: «SQL JOIN» және «Eloquent» тақырыптары байланысты — біреуінде қателескен студенттердің 72%-ы екіншісінде де қателеседі. Практиканы біріктіруді ұсынамыз.", "AI: “SQL JOIN” and “Eloquent” are linked — 72% of students who miss one also miss the other. Consider combining the practice.")</p>
-        </div>
+        @if (perf.Labels.Length == 0)
+        {
+            <partial name="_EmptyState" model='new EmptyState("clipboard-list", L.T("Тестов пока никто не проходил", "Тесттерді әлі ешкім өтпеген", "Nobody has taken a test yet"), L.T("Здесь появятся темы с самым низким средним баллом.", "Мұнда орташа балы ең төмен тақырыптар шығады.", "Topics with the lowest average score will show up here."))' />
+        }
     </div>
 </div>
+
+@if (ViewData["Games"] is GameStatsPanel gamePanel)
+{
+    <div class="mt-6"><partial name="~/Views/Games/_StatsPanel.cshtml" model="gamePanel" /></div>
+}
 
 <partial name="_ExportModal" />

@@ -1,0 +1,52 @@
+@{
+    ViewData["Title"] = L.T("Отчёты деканата", "Деканат есептері", "Dean's reports");
+    ViewData["Nav"] = "d-reports";
+    ViewData["Role"] = "dean";
+    var faculties = ViewData["Faculties"] as List<Faculty> ?? [];
+    var history = ViewData["History"] as List<AuditEvent> ?? [];
+}
+<div class="page-head"><div><h1>@ViewData["Title"]</h1><p>@L.T("Отчёты для деканата и аккредитации одним кликом: охват, результаты обучения, вовлечённость.", "Деканат пен аккредиттеуге арналған есептер бір басуда: қамту, оқу нәтижелері, тартылу.", "One-click reports for the dean's office and accreditation: coverage, learning results, engagement.")</p></div></div>
+<form method="get" class="flex gap-2 mb-4 wrap items-end">
+    <label class="field"><span class="label">@L.T("Факультет", "Факультет", "Faculty")</span>
+        <select class="select" name="faculty" id="repFaculty"><option value="">@L.T("Все мои факультеты", "Менің барлық факультеттерім", "All my faculties")</option>@foreach (var f in faculties) { <option value="@f.Id">@f.Name</option> }</select></label>
+</form>
+<div class="grid cols-3 stagger">
+    <div class="card card-hover">
+        <span class="ibox mb-3">@Html.Icon("file-text")</span>
+        <div class="card-title">@L.T("Сводка для аккредитации", "Аккредиттеуге арналған жиынтық", "Accreditation summary")</div>
+        <p class="text-sm muted mt-2 mb-4">@L.T("Охват, прогресс и баллы по группам, вовлечённость, студенты в зоне риска. Печать или сохранение в PDF.", "Топтар бойынша қамту, прогресс және балдар, тартылу, қауіп аймағындағы студенттер. Басып шығару немесе PDF-ке сақтау.", "Coverage, progress and scores by group, engagement, at-risk students. Print or save as PDF.")</p>
+        <a class="btn btn-primary btn-block" data-rep="/Dean/Report" href="/Dean/Report" target="_blank">@Html.Icon("printer", "icon-sm") PDF</a>
+    </div>
+    <div class="card card-hover">
+        <span class="ibox mb-3">@Html.Icon("file-spreadsheet")</span>
+        <div class="card-title">@L.T("Все студенты (Excel)", "Барлық студенттер (Excel)", "All students (Excel)")</div>
+        <p class="text-sm muted mt-2 mb-4">@L.T("Каждый студент: группа, курсы, прогресс, средний балл, XP, просрочки, риск.", "Әр студент: топ, курстар, прогресс, орташа балл, XP, мерзімі өткендер, қауіп.", "Every student: group, courses, progress, average score, XP, overdue work, risk.")</p>
+        <a class="btn btn-outline btn-block" data-rep="/Dean/Report.csv" href="/Dean/Report.csv">@Html.Icon("download", "icon-sm") CSV</a>
+    </div>
+    <div class="card card-hover">
+        <span class="ibox ibox-warning mb-3">@Html.Icon("alert-triangle")</span>
+        <div class="card-title">@L.T("Зона риска (Excel)", "Қауіп аймағы (Excel)", "At risk (Excel)")</div>
+        <p class="text-sm muted mt-2 mb-4">@L.T("Только студенты в зоне риска с причинами — для кураторов.", "Тек қауіп аймағындағы студенттер себептерімен — кураторларға.", "Only at-risk students with reasons — for curators.")</p>
+        <a class="btn btn-outline btn-block" data-rep="/Dean/Report.csv?riskOnly=true" href="/Dean/Report.csv?riskOnly=true">@Html.Icon("download", "icon-sm") CSV</a>
+    </div>
+</div>
+@if (history.Count > 0)
+{
+    <section class="card mt-6">
+        <div class="card-title mb-3">@L.T("Последние выгрузки", "Соңғы жүктеулер", "Recent exports")</div>
+        <ul class="col gap-2" style="list-style:none;margin:0;padding:0">
+            @foreach (var h in history) { <li class="text-sm">@h.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <span class="muted">@h.Detail</span></li> }
+        </ul>
+    </section>
+}
+@section Scripts {
+<script>
+    document.getElementById("repFaculty").addEventListener("change", e => {
+        document.querySelectorAll("[data-rep]").forEach(a => {
+            const u = new URL(a.dataset.rep, location.origin);
+            if (e.target.value) u.searchParams.set("faculty", e.target.value); else u.searchParams.delete("faculty");
+            a.href = u.pathname + u.search;
+        });
+    });
+</script>
+}

@@ -1,0 +1,60 @@
+@model Game1.Controllers.DeanController.DashboardModel
+@{
+    Layout = null;
+    var s = Model.Students;
+    var scored = s.Where(r => r.AvgScore != null).ToList();
+    var names = Model.FacultyId is int fid ? Model.Faculties.Where(f => f.Id == fid).Select(f => f.Name) : Model.Faculties.Select(f => f.Name);
+    var withCourse = s.Count(r => r.Courses > 0);
+}
+<!DOCTYPE html>
+<html lang="@L.Current">
+<head>
+    <meta charset="utf-8" />
+    <title>@L.T("Отчёт деканата", "Деканат есебі", "Dean's report") · @DateTime.Now.ToString("dd.MM.yyyy")</title>
+    <style>
+        body { font-family: Arial, sans-serif; color: #1f2937; margin: 32px; font-size: 13px; }
+        h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 8px; }
+        .muted { color: #6b7280; }
+        .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+        .kpi { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; } .kpi b { display: block; font-size: 22px; }
+        table { width: 100%; border-collapse: collapse; } th, td { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; } th { background: #f5f3ff; }
+        td.n, th.n { text-align: right; }
+        .bar { margin-bottom: 16px; } @@media print { .bar { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="bar"><button onclick="window.print()">@L.T("Печать / Сохранить в PDF", "Басып шығару / PDF-ке сақтау", "Print / Save as PDF")</button></div>
+    <h1>@PlatformSettings.Current.PlatformName — @L.T("отчёт деканата", "деканат есебі", "dean's report")</h1>
+    <div class="muted">@string.Join(", ", names) · @(Model.Semester?.Name ?? "") · @L.T("сформирован", "жасалды", "generated") @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+
+    <div class="kpis">
+        <div class="kpi"><span class="muted">@L.T("Студентов", "Студенттер", "Students")</span><b>@s.Count</b></div>
+        <div class="kpi"><span class="muted">@L.T("Охват курсами", "Курстармен қамту", "Course coverage")</span><b>@(s.Count == 0 ? 0 : withCourse * 100 / s.Count)%</b></div>
+        <div class="kpi"><span class="muted">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><b>@(s.Count == 0 ? 0 : (int)Math.Round(s.Average(r => r.Progress)))%</b></div>
+        <div class="kpi"><span class="muted">@L.T("Средний балл", "Орташа балл", "Avg score")</span><b>@(scored.Count == 0 ? "—" : (int)Math.Round(scored.Average(r => r.AvgScore!.Value)) + "%")</b></div>
+    </div>
+    <p class="muted">@L.T("Курсов", "Курстар", "Courses"): @Model.Courses · @L.T("преподавателей", "оқытушылар", "teachers"): @Model.Teachers · @L.T("активны за 14 дней", "14 күнде белсенді", "active in 14 days"): @(s.Count == 0 ? 0 : s.Count(r => r.ActiveDays14 > 0) * 100 / s.Count)% · @L.T("в зоне риска", "қауіп аймағында", "at risk"): @s.Count(r => r.Risk)</p>
+
+    <h2>@L.T("Результаты по группам", "Топтар бойынша нәтижелер", "Results by group")</h2>
+    <table>
+        <thead><tr><th>@L.T("Группа", "Топ", "Group")</th><th>@L.T("Факультет", "Факультет", "Faculty")</th><th class="n">@L.T("Студ.", "Студ.", "Stud.")</th><th class="n">@L.T("Прогресс", "Прогресс", "Progress")</th><th class="n">@L.T("Ср. балл", "Орт. балл", "Avg score")</th><th class="n">@L.T("Активны", "Белсенді", "Active")</th><th class="n">@L.T("Риск", "Қауіп", "Risk")</th></tr></thead>
+        <tbody>
+            @foreach (var g in Model.Groups)
+            {
+                <tr><td>@g.Name</td><td>@g.Faculty</td><td class="n">@g.Students</td><td class="n">@g.Progress%</td><td class="n">@(g.AvgScore?.ToString() ?? "—")@(g.AvgScore != null ? "%" : "")</td><td class="n">@g.ActivePct%</td><td class="n">@g.AtRisk</td></tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>@L.T("Студенты в зоне риска", "Қауіп аймағындағы студенттер", "At-risk students")</h2>
+    @if (!s.Any(r => r.Risk)) { <p class="muted">@L.T("Нет.", "Жоқ.", "None.")</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@L.T("Студент", "Студент", "Student")</th><th>@L.T("Группа", "Топ", "Group")</th><th>@L.T("Причины", "Себептер", "Reasons")</th></tr></thead>
+            <tbody>@foreach (var r in s.Where(r => r.Risk)) { <tr><td>@r.Name</td><td>@r.Group</td><td>@string.Join(", ", r.Reasons.Select(x => CohortStats.ReasonText(x, L)))</td></tr> }</tbody>
+        </table>
+    }
+    <script>window.addEventListener("load", () => setTimeout(() => window.print(), 300));</script>
+</body>
+</html>

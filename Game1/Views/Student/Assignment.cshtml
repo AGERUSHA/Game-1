@@ -75,7 +75,7 @@
             </label>
         }
 
-        <div class="label-caps mt-6 mb-2" data-files-title>@L.T("Прикреплено", "Тіркелген", "Attached") (<span data-files-count>@Model.Files.Count</span>)</div>
+        <div class="label-caps mt-6 mb-2" data-files-title>@L.T("Прикреплено", "Тіркелген", "Attached") (<span data-files-count>@(canSubmit ? 0 : Model.Files.Count)</span>)</div>
         <ul class="file-list" id="asgFiles" data-empty-text="@L.T("Файлы ещё не прикреплены", "Файлдар әлі тіркелмеген", "No files attached yet")"
             data-t-uploaded="@L.T("Загружено", "Жүктелді", "Uploaded")" data-t-ready="@L.T("готов к отправке", "жіберуге дайын", "ready to send")" data-t-too-big="@L.T("Файл больше лимита", "Файл шектен үлкен", "File exceeds the limit")" data-t-bad-type="@L.T("Неподдерживаемый формат", "Қолдау көрсетілмейтін пішім", "Unsupported format")" data-t-remove="@L.T("Удалить", "Жою", "Remove")">
             @foreach (var f in canSubmit ? [] : Model.Files)

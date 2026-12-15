@@ -3,16 +3,27 @@
     ViewData["Title"] = L.T("Курсы платформы", "Платформа курстары", "Platform courses");
     ViewData["Nav"] = "a-courses";
     ViewData["Role"] = "admin";
-    string[] statuses = ["published", "published", "review", "published", "published", "draft", "review", "published"];
+    var inReview = Model.Count(c => c.Status == "review");
+    (string Cls, string Text) StatusOf(string s) => s switch
+    {
+        "published" => ("badge-success", L.T("Опубликован", "Жарияланған", "Published")),
+        "review" => ("badge-warning", L.T("На проверке", "Тексеруде", "In review")),
+        "archived" => ("", L.T("В архиве", "Мұрағатта", "Archived")),
+        _ => ("", L.T("Черновик", "Жоба", "Draft")),
+    };
 }
 
 <div class="page-head">
     <div>
         <h1>@L.T("Курсы платформы", "Платформа курстары", "Platform courses")</h1>
-        <p>@L.T("Модерация, публикация и статистика всех курсов.", "Барлық курстарды модерациялау, жариялау және статистикасы.", "Moderation, publishing and statistics for all courses.")</p>
+        <p>@L.T("Создание, модерация, публикация и архив всех курсов. Преподаватели меняют только свои курсы, администратор — любые.", "Барлық курстарды жасау, модерациялау және жариялау.", "Create, review, publish and archive every course. Teachers change only their own; admins change any.")</p>
     </div>
-    <div class="flex gap-3">
-        <span class="badge badge-lg badge-warning">@Html.Icon("hourglass") 2 @L.T("на модерации", "модерацияда", "in review")</span>
+    <div class="flex gap-3 items-center wrap">
+        @if (inReview > 0)
+        {
+            <span class="badge badge-lg badge-warning">@Html.Icon("hourglass") @inReview @L.T("на проверке", "тексеруде", "in review")</span>
+        }
+        <a class="btn btn-primary" href="/Studio/Create">@Html.Icon("plus", "icon-sm") @L.T("Создать курс", "Курс жасау", "Create course")</a>
     </div>
 </div>
 
@@ -23,49 +34,42 @@
             <input class="input input-sm" type="search" placeholder="@L.T("Поиск курса…", "Курс іздеу…", "Search course…")" data-search-target="#adminCourses" />
         </div>
         <div class="segmented ml-auto" data-filter-target="#adminCourses">
-            <button class="active" data-filter="all">@L.T("Все", "Барлығы", "All")</button>
+            <button class="active" data-filter="all">@L.T("Все", "Барлығы", "All") · @Model.Count</button>
+            <button data-filter="review">@L.T("На проверке", "Тексеруде", "In review") · @inReview</button>
             <button data-filter="published">@L.T("Опубликованы", "Жарияланған", "Published")</button>
-            <button data-filter="review">@L.T("Модерация", "Модерация", "Review")</button>
             <button data-filter="draft">@L.T("Черновики", "Жобалар", "Drafts")</button>
+            <button data-filter="archived">@L.T("Архив", "Мұрағат", "Archive")</button>
         </div>
     </div>
     <div class="table-wrap">
         <table class="table table-stack" id="adminCourses">
-            <thead><tr><th>@L.T("Курс", "Курс", "Course")</th><th>@L.T("Преподаватель", "Оқытушы", "Teacher")</th><th class="sortable">@L.T("Студенты", "Студенттер", "Students") @Html.Icon("chevrons-up-down")</th><th class="sortable">@L.T("Рейтинг", "Рейтинг", "Rating") @Html.Icon("chevrons-up-down")</th><th>@L.T("Статус", "Мәртебе", "Status")</th><th></th></tr></thead>
+            <thead><tr><th>@L.T("Курс", "Курс", "Course")</th><th>@L.T("Автор", "Автор", "Author")</th><th>@L.T("Уроки", "Сабақтар", "Lessons")</th><th>@L.T("Студенты", "Студенттер", "Students")</th><th>@L.T("Рейтинг", "Рейтинг", "Rating")</th><th>@L.T("Статус", "Мәртебе", "Status")</th><th></th></tr></thead>
             <tbody>
-                @for (var i = 0; i < Model.Count; i++)
+                @foreach (var c in Model)
                 {
-                    var c = Model[i];
-                    var st = statuses[i % statuses.Length];
-                    var (cls, label) = st switch
-                    {
-                        "review" => ("badge-warning", L.T("На модерации", "Модерацияда", "In review")),
-                        "draft" => ("", L.T("Черновик", "Жоба", "Draft")),
-                        _ => ("badge-success", L.T("Опубликован", "Жарияланған", "Published"))
-                    };
-                    <tr data-tags="all @st">
-                        <td class="cell-main"><div class="cell-user"><span class="cover cover-@c.Cover shrink-0" style="width:40px;height:40px;border-radius:12px">@Html.Icon(c.Icon, "icon-sm")</span><div><b>@c.Title</b><small>@c.Category · @c.Lessons @L.T("уроков", "сабақ", "lessons")</small></div></div></td>
-                        <td data-label="@L.T("Преподаватель", "Оқытушы", "Teacher")" class="muted">@c.Teacher</td>
-                        <td data-label="@L.T("Студенты", "Студенттер", "Students")" data-value="@c.Students">@UiHelpers.Num(c.Students)</td>
-                        <td data-label="@L.T("Рейтинг", "Рейтинг", "Rating")" data-value="@c.Rating.ToString(System.Globalization.CultureInfo.InvariantCulture)">⭐ @c.Rating.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</td>
+                    var (cls, label) = StatusOf(c.Status);
+                    <tr data-tags="all @c.Status">
+                        <td class="cell-main"><div class="cell-user"><span class="cover cover-@c.Cover shrink-0" style="width:40px;height:40px;border-radius:12px">@Html.Icon(c.Icon, "icon-sm")</span><div><b>@c.Title</b><small>@c.Category · @c.Level</small></div></div></td>
+                        <td data-label="@L.T("Автор", "Автор", "Author")" class="muted">@(string.IsNullOrEmpty(c.Teacher) ? "—" : c.Teacher)</td>
+                        <td data-label="@L.T("Уроки", "Сабақтар", "Lessons")">@c.Lessons</td>
+                        <td data-label="@L.T("Студенты", "Студенттер", "Students")">@UiHelpers.Num(c.Students)</td>
+                        <td data-label="@L.T("Рейтинг", "Рейтинг", "Rating")">@(c.Rating > 0 ? "⭐ " + c.Rating.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "—")</td>
                         <td data-label="@L.T("Статус", "Мәртебе", "Status")"><span class="badge badge-dot @cls">@label</span></td>
                         <td class="text-right">
-                            @if (st == "review")
-                            {
-                                <div class="flex gap-1 justify-end">
-                                    <button class="btn btn-primary btn-sm" data-toast="@L.T("Курс одобрен", "Курс мақұлданды", "Course approved")">@L.T("Одобрить", "Мақұлдау", "Approve")</button>
-                                    <button class="btn btn-danger-soft btn-sm" data-toast="@L.T("Курс отклонён", "Курс қабылданбады", "Course rejected")" data-toast-icon="x-circle">@L.T("Отклонить", "Қабылдамау", "Reject")</button>
-                                </div>
-                            }
-                            else
-                            {
-                                <a class="btn btn-ghost btn-sm" href="/Student/CourseDetails/@c.Id">@L.T("Открыть", "Ашу", "Open") @Html.Icon("chevron-right", "icon-sm")</a>
-                            }
+                            <div class="flex gap-1 justify-end">
+                                @if (c.Status == "review")
+                                {
+                                    <form method="post" action="/Studio/Status/@c.Id"><input type="hidden" name="status" value="published" />@Html.AntiForgeryToken()<button class="btn btn-primary btn-sm">@L.T("Одобрить", "Мақұлдау", "Approve")</button></form>
+                                    <a class="btn btn-danger-soft btn-sm" href="/Studio/Edit/@c.Id?tab=publish">@L.T("Вернуть", "Қайтару", "Return")</a>
+                                }
+                                <a class="btn btn-ghost btn-sm" href="/Studio/Open/@c.Id" aria-label="@L.T("Просмотр", "Қарау", "View")">@Html.Icon("eye", "icon-sm")</a>
+                                <a class="btn btn-secondary btn-sm" href="/Studio/Edit/@c.Id" aria-label="@L.T("Изменить", "Өзгерту", "Edit")">@Html.Icon("pencil", "icon-sm")</a>
+                            </div>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
-        <partial name="_EmptyState" model='new EmptyState("search-x", L.T("Ничего не найдено", "Ештеңе табылмады", "Nothing found"), L.T("Попробуйте изменить запрос или фильтр.", "Сұрауды немесе сүзгіні өзгертіп көріңіз.", "Try a different query or filter."), "#adminCourses")' />
+    <partial name="_EmptyState" model='new EmptyState("search-x", L.T("Ничего не найдено", "Ештеңе табылмады", "Nothing found"), L.T("Попробуйте изменить запрос или фильтр.", "Сұрауды немесе сүзгіні өзгертіп көріңіз.", "Try a different query or filter."), "#adminCourses")' />
 </section>

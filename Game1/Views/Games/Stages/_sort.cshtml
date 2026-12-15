@@ -1,10 +1,11 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
         ("git-compare-arrows", L.T("Пузырёк: сравнивайте подсвеченную пару — «Поменять», если левый больше, иначе «Оставить».", "Көпіршік: жұпты салыстырыңыз — сол жақтағы үлкен болса «Ауыстыру», әйтпесе «Қалдыру».", "Bubble: compare the highlighted pair — Swap if the left one is bigger, otherwise Keep.")),
         ("mouse-pointer-click", L.T("Выбор: нажимайте на самый маленький кристалл в несортированной части.", "Таңдау: сұрыпталмаған бөліктегі ең кіші кристалды басыңыз.", "Selection: click the smallest crystal in the unsorted part.")),
-        ("heart", L.T("3 жизни — ошибка в шаге алгоритма отнимает одну.", "3 өмір — алгоритм қадамындағы қате біреуін алады.", "3 lives — a wrong algorithm step costs one.")),
+        ("heart", L.T("3 жизни — ошибка в шаге алгоритма отнимает одну. Жизни кончились — игра окончена.", "3 өмір — алгоритм қадамындағы қате біреуін алады. Өмір бітсе — ойын бітті.", "3 lives — a wrong algorithm step costs one. Out of lives means game over.")),
+        ("lightbulb", L.T("Подсказки — 2 на раунд (клавиша H): напомнят правило алгоритма и куда смотреть, но сам ход не сделают.", "Кеңес — раундқа 2 (H пернесі): алгоритм ережесін және қайда қарау керегін айтады, бірақ жүрісті жасамайды.", "2 hints per round (key H): they recall the rule and where to look, but never make the move.")),
         ("keyboard", L.T("Клавиши: ← поменять, → оставить.", "Пернелер: ← ауыстыру, → қалдыру.", "Keys: ← swap, → keep.")),
     };
     ViewData["Options"] = new (string, string, string)[]
@@ -48,6 +49,12 @@
         wrongMin = L.T("Минимум здесь — {m}", "Мұндағы минимум — {m}", "The minimum here is {m}"),
         sorted = L.T("Отсортировано!", "Сұрыпталды!", "Sorted!"),
         fail = L.T("Алгоритм сбился", "Алгоритм адасты", "The algorithm went off track"),
+        failText = L.T("Жизни закончились — продолжать алгоритм нечем. Разберите ошибки ниже и попробуйте снова.", "Өмірлер бітті — алгоритмді жалғастыруға мүмкіндік жоқ. Қателерді төменде қарап, қайта көріңіз.", "Out of lives — the algorithm can't go on. Look through the mistakes below and try again."),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        nudgeBubble = L.T("Правило пузырька: сравнивается только подсвеченная пара, и слева должно остаться меньшее число.", "Көпіршік ережесі: тек белгіленген жұп салыстырылады, сол жақта кіші сан қалуы керек.", "The bubble rule: only the highlighted pair matters, and the smaller number must end up on the left."),
+        nudgeBubble2 = L.T("Сравните эти два числа между собой: {a} и {b}. Решение — ваше.", "Осы екі санды салыстырыңыз: {a} және {b}. Шешім — сіздікі.", "Compare these two numbers: {a} and {b}. The call is yours."),
+        nudgeSelection = L.T("Правило выбора: минимум ищут только в несортированной части, слева от неё уже всё готово.", "Таңдау ережесі: минимум тек сұрыпталмаған бөлікте, оның сол жағы дайын.", "The selection rule: the minimum lives only in the unsorted part — everything left of it is done."),
+        nudgeSelection2 = L.T("Осталось {k} несортированных кристаллов, они начинаются с позиции {i}. Сравнивайте только их.", "{k} сұрыпталмаған кристалл қалды, олар {i}-орыннан басталады. Тек соларды салыстырыңыз.", "{k} unsorted crystals left, starting at position {i}. Compare only those."),
         steps = L.T("Верных шагов", "Дұрыс қадам", "Correct steps"),
         time = L.T("Время", "Уақыт", "Time"),
         score = L.T("Очки", "Ұпай", "Score"),

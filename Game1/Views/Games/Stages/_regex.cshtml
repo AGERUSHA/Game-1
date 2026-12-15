@@ -1,4 +1,4 @@
-@model GameInfo
+﻿@model GameInfo
 @{
     ViewData["Rules"] = new (string, string)[]
     {
@@ -6,6 +6,8 @@
         ("x", L.T("…и НИ ОДНОЙ строки справа.", "…және оң жақтағы БІРДЕ-БІР жолды таппауы керек.", "…and NONE on the right.")),
         ("ruler", L.T("Чем короче выражение, тем больше звёзд.", "Өрнек неғұрлым қысқа болса, соғұрлым көп жұлдыз.", "Shorter expressions earn more stars.")),
         ("unlock", L.T("10 уровней: от якорей ^$ до времени и hex-цветов.", "10 деңгей: ^$ зәкірлерінен уақыт пен hex-түстерге дейін.", "10 levels: from ^$ anchors to times and hex colors.")),
+        ("lightbulb", L.T("Подсказки — 2 на уровень (клавиша H): покажут, какой пример ещё не сходится и какой приём нужен. Само выражение — ваше.", "Кеңес — деңгейге 2 (H пернесі): қай мысал сәйкеспейтінін және қандай әдіс керегін айтады. Өрнекті өзіңіз жазасыз.", "2 hints per level (key H): they show which example still fails and which tool is needed. The pattern stays yours.")),
+        ("flag", L.T("«Сдаться» покажет решение, но закроет уровень без звёзд — игра окончена.", "«Бас тарту» шешімді көрсетеді, бірақ деңгей жұлдызсыз жабылады — ойын бітті.", "“Give up” reveals the solution but closes the level with no stars — game over.")),
     };
 }
 <partial name="_GameIntro" model="Model" />
@@ -41,6 +43,24 @@
         par = L.T("Эталон: {n} симв.", "Эталон: {n} таңба", "Par: {n} chars"),
         solved = L.T("Решено! Длина {n} — {s}", "Шешілді! Ұзындығы {n} — {s}", "Solved! Length {n} — {s}"),
         given = L.T("Одно из решений: {r}", "Шешімдердің бірі: {r}", "One solution: {r}"),
+        gaveUp = L.T("Вы сдались — уровень закрыт", "Сіз бас тарттыңыз — деңгей жабылды", "You gave up — level closed"),
+        gaveUpText = L.T("Решение показано, но звёзд за него нет. Разберите его и пройдите уровень сами.", "Шешім көрсетілді, бірақ жұлдыз жоқ. Талдап, деңгейді өзіңіз өтіңіз.", "The solution is shown, but it earns no stars. Study it and solve the level yourself."),
+        hints = L.T("Подсказок", "Кеңестер", "Hints"),
+        nudgeEmpty = L.T("Начните с простого: напишите выражение, которое точно подходит к «{w}», и смотрите, что ломается справа.", "Қарапайымнан бастаңыз: «{w}»-ға сәйкес өрнек жазып, оң жақта не бұзылатынын қараңыз.", "Start simple: write something that certainly matches “{w}”, then watch what breaks on the right."),
+        nudgeMissed = L.T("Выражение не ловит «{w}» — а должно. Подумайте, чего в нём не хватает именно для этой строки.", "Өрнек «{w}»-ды ұстамайды — ұстауы керек. Осы жол үшін неден кем екенін ойлаңыз.", "Your pattern misses “{w}” — but it should match it. Think what it lacks for that one string."),
+        nudgeCaught = L.T("Выражение зря ловит «{w}». Чем эта строка отличается от нужных — на это и ставьте ограничение.", "Өрнек «{w}»-ды тегін ұстап алады. Бұл жолдың өзгешелігі неде — соған шектеу қойыңыз.", "Your pattern wrongly matches “{w}”. What makes that string different — restrict exactly that."),
+        nudgeShort = L.T("Эталонное решение — около {n} символов, так что лишние скобки можно убрать.", "Эталон шешім — шамамен {n} таңба, сондықтан артық жақшаларды алып тастауға болады.", "The par solution is about {n} characters, so extra brackets can go."),
+        tools = new {
+            anchors = L.T("Нужны оба якоря: ^ в начале и $ в конце — иначе совпадёт часть строки.", "Екі зәкір де керек: басында ^, соңында $ — әйтпесе жолдың бөлігі сәйкеседі.", "You need both anchors: ^ at the start and $ at the end, or a substring will match."),
+            start = L.T("Нужен якорь начала строки ^.", "Жол басының ^ зәкірі керек.", "You need the start anchor ^."),
+            end = L.T("Нужен якорь конца строки $.", "Жол соңының $ зәкірі керек.", "You need the end anchor $."),
+            escape = L.T("Точка в регулярке означает «любой символ» — чтобы совпала настоящая точка, её экранируют.", "Нүкте «кез келген таңба» дегенді білдіреді — нақты нүкте үшін оны экрандайды.", "A dot means “any character” — escape it to match a real dot."),
+            repeat = L.T("Количество повторов задают в фигурных скобках: {n} или {n,m}.", "Қайталану санын қолжақшада береді: {n} немесе {n,m}.", "Repetition counts go in braces: {n} or {n,m}."),
+            alt = L.T("Здесь два допустимых варианта — их объединяют через | в скобках.", "Мұнда екі рұқсат нұсқа бар — оларды жақша ішінде | арқылы біріктіреді.", "There are two allowed shapes here — join them with | inside a group."),
+            cls = L.T("Нужен класс символов в квадратных скобках: перечислите допустимые символы или диапазон.", "Шаршы жақшадағы таңба класы керек: рұқсат таңбаларды не ауқымды жазыңыз.", "You need a character class in square brackets: list the allowed characters or a range."),
+            backref = L.T("«Такой же символ ещё раз» запоминают группой (.) и повторяют обратной ссылкой.", "«Сол таңба тағы бір рет» — (.) тобымен есте сақтап, кері сілтемемен қайталайды.", "“The same character again” is captured with (.) and repeated with a backreference."),
+            quant = L.T("Посмотрите на квантификаторы: + — один и больше, * — ноль и больше, ? — необязательно.", "Квантификаторларға қараңыз: + — бір және одан көп, * — нөл және көп, ? — міндетті емес.", "Look at the quantifiers: + is one or more, * is zero or more, ? is optional."),
+        },
         level = L.T("Уровень", "Деңгей", "Level"),
         solvedCount = L.T("Уровней", "Деңгейлер", "Levels"),
         stars = L.T("Звёзд", "Жұлдыз", "Stars"),

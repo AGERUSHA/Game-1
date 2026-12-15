@@ -2,7 +2,15 @@
 @{
     var nav = ViewData["Nav"] as string ?? "";
     var me = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "student";
-    var items = me == "teacher"
+    var items = me == "dean"
+        ? new[]
+        {
+            ("d-dashboard", "/Dean", "landmark", L.T("Факультет", "Факультет", "Faculty")),
+            ("d-groups", "/Dean/Groups", "users", L.T("Группы", "Топтар", "Groups")),
+            ("d-reports", "/Dean/Reports", "file-text", L.T("Отчёты", "Есептер", "Reports")),
+            ("profile", "/Profile", "user-round", L.T("Профиль", "Профиль", "Profile")),
+        }
+        : me == "teacher"
         ? new[]
         {
             ("t-dashboard", "/Teacher/Dashboard", "layout-dashboard", L.T("Главная", "Басты бет", "Home")),
@@ -11,22 +19,34 @@
             ("t-analytics", "/Teacher/Analytics", "bar-chart-3", L.T("Аналитика", "Аналитика", "Analytics")),
             ("profile", "/Profile", "user-round", L.T("Профиль", "Профиль", "Profile")),
         }
+        : me == "admin"
+        ? new[]
+        {
+            ("a-dashboard", "/Admin/Dashboard", "shield-check", L.T("Панель", "Панель", "Overview")),
+            ("a-users", "/Admin/Users", "user-cog", L.T("Люди", "Адамдар", "Users")),
+            ("a-economy", "/Admin/Economy", "coins", L.T("Экономика", "Экономика", "Economy")),
+            ("a-moderation", "/Admin/Moderation", "flag", L.T("Жалобы", "Шағымдар", "Reports")),
+            ("menu", "", "menu", L.T("Меню", "Мәзір", "Menu")),
+        }
         : new[]
         {
             ("dashboard", "/Student/Dashboard", "graduation-cap", L.T("Учёба", "Оқу", "Learn")),
-            ("games", "/Games", "gamepad-2", L.T("Игры", "Ойындар", "Games")),
+            ("world", "/World", "globe", L.T("Мир", "Әлем", "World")),
             ("ai", "/Student/Ai", "sparkles", "AI"),
-            ("progress", "/Student/Progress", "trending-up", L.T("Прогресс", "Прогресс", "Progress")),
-            ("profile", "/Profile", "user-round", L.T("Профиль", "Профиль", "Profile")),
+            ("games", "/Games", "gamepad-2", L.T("Игры", "Ойындар", "Games")),
+            ("menu", "", "menu", L.T("Меню", "Мәзір", "Menu")),
         };
 }
-@if (me != "admin")
-{
-    <nav class="bottom-nav" aria-label="@L.T("Быстрая навигация", "Жылдам навигация", "Quick navigation")">
-        @foreach (var (key, href, icon, label) in items)
+@* Every role gets the bar; "Menu" opens the full sidebar with all the other sections *@
+<nav class="bottom-nav" aria-label="@L.T("Быстрая навигация", "Жылдам навигация", "Quick navigation")">
+    @foreach (var (key, href, icon, label) in items)
+    {
+        var on = nav == key || (key == "profile" && Context.Request.Path.StartsWithSegments("/Profile"));
+        if (key == "menu")
         {
-            var on = nav == key || (key == "profile" && Context.Request.Path.StartsWithSegments("/Profile"));
-            <a class="@(on ? "active" : "") @(key == "ai" ? "is-ai" : "")" href="@href" aria-current="@(on ? "page" : null)">@Html.Icon(icon)<span>@label</span></a>
+            <button type="button" data-sidebar-toggle aria-label="@label">@Html.Icon(icon)<span>@label</span></button>
+            continue;
         }
-    </nav>
-}
+        <a class="@(on ? "active" : "") @(key == "ai" ? "is-ai" : "")" href="@href" aria-current="@(on ? "page" : null)">@Html.Icon(icon)<span>@label</span></a>
+    }
+</nav>

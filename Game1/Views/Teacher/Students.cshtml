@@ -9,6 +9,9 @@
         "risk" => ("badge-warning", L.T("В зоне риска", "Қауіп аймағында", "At risk")),
         _ => ("", L.T("Неактивен", "Белсенді емес", "Inactive"))
     };
+    var groups = Model.Select(s => s.Group).Where(g => !string.IsNullOrWhiteSpace(g) && g != "—").Distinct().OrderBy(g => g).ToList();
+    var avgProgress = Model.Count == 0 ? 0 : (int)Math.Round(Model.Average(s => (double)s.Progress));
+    var myCourses = ViewData["MyCourses"] as List<(int Id, string Title)> ?? [];
 }
 
 <div class="page-head">
@@ -23,12 +26,18 @@
 </div>
 
 <div class="grid cols-4 mb-6 stagger">
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Всего", "Барлығы", "Total")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">422</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активные", "Белсенді", "Active")</span><span class="ibox ibox-success">@Html.Icon("user-check")</span></div><div class="stat-value">321</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В зоне риска", "Қауіп аймағында", "At risk")</span><span class="ibox ibox-warning">@Html.Icon("alert-triangle")</span></div><div class="stat-value">27</div></div>
-    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">65<small>%</small></div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Всего", "Барлығы", "Total")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">@Model.Count</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активные", "Белсенді", "Active")</span><span class="ibox ibox-success">@Html.Icon("user-check")</span></div><div class="stat-value">@Model.Count(s => s.Status == "active")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("В зоне риска", "Қауіп аймағында", "At risk")</span><span class="ibox ibox-warning">@Html.Icon("alert-triangle")</span></div><div class="stat-value">@Model.Count(s => s.Status == "risk")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Средний прогресс", "Орташа прогресс", "Avg progress")</span><span class="ibox">@Html.Icon("trending-up")</span></div><div class="stat-value">@avgProgress<small>%</small></div></div>
 </div>
 
+@if (Model.Count == 0)
+{
+    <partial name="_EmptyState" model='new EmptyState("users", L.T("Студентов пока нет", "Студенттер әлі жоқ", "No students yet"), L.T("Здесь появятся студенты, записавшиеся на ваши курсы. Если курс ведёте вы, но он закреплён за другим автором, попросите администратора передать его вам.", "Мұнда курстарыңызға жазылған студенттер шығады. Курсты сіз жүргізсеңіз, бірақ ол басқа авторға тіркелген болса, әкімшіден оны сізге беруді сұраңыз.", "Students enrolled in your courses will show up here. If you teach a course that is assigned to another author, ask an admin to hand it over."), null, L.T("Мои курсы", "Курстарым", "My courses"), "/Teacher/Courses")' />
+}
+else
+{
 <section class="card card-flush">
     <div class="toolbar" style="padding:16px;margin:0;border-bottom:1px solid var(--border)">
         <div class="input-group search">
@@ -37,7 +46,7 @@
         </div>
         <select class="select select-sm" style="width:auto" data-select-filter="#studentsTable" aria-label="@L.T("Группа", "Топ", "Group")">
             <option value="all">@L.T("Все группы", "Барлық топтар", "All groups")</option>
-            <option value="IT-2101">IT-2101</option><option value="IT-2102">IT-2102</option><option value="IT-2103">IT-2103</option>
+            @foreach (var g in groups) { <option value="@g">@g</option> }
         </select>
         <div class="segmented ml-auto" data-filter-target="#studentsTable">
             <button class="active" data-filter="all">@L.T("Все", "Барлығы", "All")</button>
@@ -81,7 +90,7 @@
                         <td data-label="@L.T("Статус", "Мәртебе", "Status")"><span class="badge badge-dot @st.cls">@st.label</span></td>
                         <td class="text-right">
                             <div class="flex gap-1 justify-end">
-                                <button class="icon-btn" title="@L.T("Написать", "Жазу", "Message")" data-toast="@L.T("Сообщение отправлено", "Хабарлама жіберілді", "Message sent")" data-toast-icon="send">@Html.Icon("message-square")</button>
+                                <button class="icon-btn" type="button" title="@L.T("Написать", "Жазу", "Message")" data-modal-open="#msgModal" data-msg-id="@s.Id" data-msg-name="@s.Name">@Html.Icon("send")</button>
                                 <a class="icon-btn" title="@L.T("Профиль", "Профиль", "Profile")" href="/Profile">@Html.Icon("chevron-right")</a>
                             </div>
                         </td>
@@ -92,28 +101,47 @@
     </div>
         <partial name="_EmptyState" model='new EmptyState("search-x", L.T("Ничего не найдено", "Ештеңе табылмады", "Nothing found"), L.T("Попробуйте изменить запрос или фильтр.", "Сұрауды немесе сүзгіні өзгертіп көріңіз.", "Try a different query or filter."), "#studentsTable")' />
     <div class="flex items-center justify-between wrap gap-3" style="padding:14px 16px;border-top:1px solid var(--border)">
-        <span class="text-sm muted">@L.T("Показано", "Көрсетілді", "Showing") 1–10 @L.T("из", "/", "of") 422</span>
-        <div class="flex gap-1">
-            <button class="btn btn-outline btn-sm btn-icon" disabled aria-label="Prev">@Html.Icon("chevron-left", "icon-sm")</button>
-            <button class="btn btn-primary btn-sm btn-icon">1</button>
-            <button class="btn btn-ghost btn-sm btn-icon">2</button>
-            <button class="btn btn-ghost btn-sm btn-icon">3</button>
-            <button class="btn btn-ghost btn-sm btn-icon">…</button>
-            <button class="btn btn-ghost btn-sm btn-icon">43</button>
-            <button class="btn btn-outline btn-sm btn-icon" aria-label="Next">@Html.Icon("chevron-right", "icon-sm")</button>
-        </div>
+        <span class="text-sm muted">@L.T($"Всего студентов: {Model.Count}", $"Барлық студенттер: {Model.Count}", $"{Model.Count} students in total")</span>
     </div>
 </section>
+}
 
 <div class="modal-backdrop" id="inviteModal">
-    <div class="modal">
-        <div class="flex items-center justify-between mb-4"><h2>@L.T("Пригласить студентов", "Студенттерді шақыру", "Invite students")</h2><button class="icon-btn" data-modal-close aria-label="Close">@Html.Icon("x")</button></div>
-        <div class="col gap-4">
-            <div class="field"><label class="label">Email</label><textarea class="textarea" placeholder="student1@edu.ai, student2@edu.ai"></textarea><span class="hint">@L.T("Несколько адресов через запятую", "Бірнеше мекенжай үтір арқылы", "Separate multiple addresses with commas")</span></div>
-            <div class="field"><label class="label">@L.T("Курс", "Курс", "Course")</label><select class="select"><option>PHP &amp; Laravel</option><option>@L.T("Laravel: продвинутый уровень", "Laravel: жоғары деңгей", "Advanced Laravel")</option></select></div>
-            <div class="flex gap-3 justify-end mt-2"><button class="btn btn-ghost" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" data-modal-close data-toast="@L.T("Приглашения отправлены", "Шақырулар жіберілді", "Invitations sent")" data-toast-icon="send">@L.T("Отправить", "Жіберу", "Send")</button></div>
-        </div>
-    </div>
+    <form class="modal" method="post" asp-action="Invite">
+        <div class="flex items-center justify-between mb-4"><h2>@L.T("Пригласить студентов", "Студенттерді шақыру", "Invite students")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        @if (myCourses.Count == 0)
+        {
+            <p class="text-sm muted">@L.T("Пригласить можно на опубликованный курс — опубликуйте курс в студии.", "Жарияланған курсқа ғана шақыруға болады — курсты студияда жариялаңыз.", "You can invite to a published course — publish one in the studio first.")</p>
+            <div class="flex justify-end mt-4"><a class="btn btn-primary" href="/Teacher/Courses">@L.T("К курсам", "Курстарға", "My courses")</a></div>
+        }
+        else
+        {
+            <div class="col gap-4">
+                <div class="field"><label class="label" for="invEmails">Email</label><textarea class="textarea" id="invEmails" name="emails" required placeholder="student1@edu.kz, student2@edu.kz"></textarea><span class="hint">@L.T("Любое количество адресов через запятую или с новой строки. Группы, коды и QR — на странице курса «Секции и приглашения».", "Үтір арқылы немесе жаңа жолдан кез келген мекенжай саны. Топтар, кодтар мен QR — курстың «Секциялар мен шақырулар» бетінде.", "Any number of addresses, comma- or line-separated. Groups, codes and QR are on the course page “Sections & invitations”.")</span></div>
+                <div class="field"><label class="label" for="invCourse">@L.T("Курс", "Курс", "Course")</label><select class="select" id="invCourse" name="courseId">@foreach (var c in myCourses) { <option value="@c.Id">@c.Title</option> }</select></div>
+                <div class="field"><label class="label" for="invText">@L.T("Сообщение (необязательно)", "Хабарлама (міндетті емес)", "Message (optional)")</label><textarea class="textarea" id="invText" name="text" maxlength="500" rows="2"></textarea></div>
+                <p class="text-xs subtle">@L.T("Каждый получит письмо с кнопкой «Принять приглашение»; зарегистрированные — ещё и уведомление. Статус виден в воронке курса.", "Әркім «Шақыруды қабылдау» батырмасы бар хат алады; тіркелгендер — хабарландыру да. Күйі курс воронкасында көрінеді.", "Everyone gets a letter with an “Accept invitation” button; registered students also get a notification. The status shows in the course funnel.")</p>
+                <div class="flex gap-3 justify-end mt-2"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+            </div>
+        }
+    </form>
 </div>
+
+<div class="modal-backdrop" id="msgModal">
+    <form class="modal" method="post" asp-action="Message" data-msg-form>
+        <input type="hidden" name="id" data-msg-input />
+        <div class="flex items-center justify-between mb-4"><h2>@L.T("Сообщение студенту", "Студентке хабарлама", "Message a student")</h2><button class="icon-btn" type="button" data-modal-close aria-label="@L.T("Закрыть", "Жабу", "Close")">@Html.Icon("x")</button></div>
+        <p class="text-sm muted mb-3"><b data-msg-to></b> · @L.T("придёт уведомлением на платформе и письмом", "платформада хабарламамен және хатпен келеді", "arrives as an in-app notification and an email")</p>
+        <textarea class="textarea" name="text" rows="5" maxlength="1000" required placeholder="@L.T("Например: не забудьте сдать лабораторную до пятницы", "Мысалы: зертханалық жұмысты жұмаға дейін тапсыруды ұмытпаңыз", "e.g. Don't forget to hand in the lab by Friday")"></textarea>
+        <div class="flex gap-3 justify-end mt-4"><button class="btn btn-ghost" type="button" data-modal-close>@L.T("Отмена", "Болдырмау", "Cancel")</button><button class="btn btn-primary" type="submit">@Html.Icon("send", "icon-sm") @L.T("Отправить", "Жіберу", "Send")</button></div>
+    </form>
+</div>
+<script>
+document.addEventListener("click", e => {
+    const b = e.target.closest("[data-msg-id]"); if (!b) return;
+    document.querySelector("[data-msg-input]").value = b.dataset.msgId;
+    document.querySelector("[data-msg-to]").textContent = b.dataset.msgName;
+});
+</script>
 
 <partial name="_ExportModal" />

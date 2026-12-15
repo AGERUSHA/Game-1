@@ -1,51 +1,79 @@
+@inject Game1.Data.AppDbContext Db
+@inject IConfiguration Config
+@inject EmailSender Mail
+@inject AiTutor Ai
 @{
     ViewData["Title"] = L.T("Настройки системы", "Жүйе баптаулары", "System settings");
     ViewData["Nav"] = "a-settings";
     ViewData["Role"] = "admin";
+    var c = PlatformSettings.Current;
+    string On(bool b) => b ? "checked" : "";
 }
 
+<form method="post" asp-action="SaveSettings">
 <div class="page-head">
     <div>
         <h1>@L.T("Настройки системы", "Жүйе баптаулары", "System settings")</h1>
-        <p>@L.T("Общие параметры платформы, регистрация, геймификация и интеграции.", "Платформаның жалпы параметрлері, тіркелу, геймификация және интеграциялар.", "General platform options, registration, gamification and integrations.")</p>
+        <p>@L.T("Общие параметры платформы, регистрация, геймификация и интеграции. Изменения действуют сразу после сохранения.", "Платформаның жалпы параметрлері, тіркелу, геймификация және интеграциялар. Өзгерістер сақтағаннан кейін бірден күшіне енеді.", "General platform options, registration, gamification and integrations. Changes apply as soon as you save.")</p>
     </div>
-    <button class="btn btn-primary" data-toast="@L.T("Настройки сохранены", "Баптаулар сақталды", "Settings saved")" data-toast-icon="save">@Html.Icon("save") @L.T("Сохранить", "Сақтау", "Save")</button>
+    <button class="btn btn-primary" type="submit">@Html.Icon("save") @L.T("Сохранить", "Сақтау", "Save")</button>
 </div>
+
+<partial name="_FormError" />
 
 <div class="grid cols-2">
     <section class="card card-lg">
         <div class="card-title mb-4">@Html.Icon("building-2", "c-primary") @L.T("Платформа", "Платформа", "Platform")</div>
         <div class="col gap-4">
-            <div class="field"><label class="label">@L.T("Название", "Атауы", "Name")</label><input class="input" value="EDU AI" /></div>
-            <div class="field"><label class="label">@L.T("Язык по умолчанию", "Әдепкі тіл", "Default language")</label>
-                <select class="select"><option>Қазақша (KZ)</option><option selected>Русский (RU)</option><option>English (EN)</option></select>
+            <div class="field"><label class="label" for="pName">@L.T("Название", "Атауы", "Name")</label><input class="input" id="pName" name="platformName" maxlength="60" value="@c.PlatformName" /></div>
+            <div class="field"><label class="label" for="pLang">@L.T("Язык по умолчанию", "Әдепкі тіл", "Default language")</label>
+                <select class="select" id="pLang" name="defaultLanguage">
+                    <option value="kk" selected="@(c.DefaultLanguage == "kk")">Қазақша (KZ)</option>
+                    <option value="ru" selected="@(c.DefaultLanguage == "ru")">Русский (RU)</option>
+                    <option value="en" selected="@(c.DefaultLanguage == "en")">English (EN)</option>
+                </select>
+                <small class="text-xs subtle">@L.T("Для тех, кто ещё не выбрал язык в переключателе.", "Ауыстырғышта тіл таңдамағандар үшін.", "For visitors who haven't picked a language yet.")</small>
             </div>
-            <div class="field"><label class="label">@L.T("Часовой пояс", "Уақыт белдеуі", "Time zone")</label><select class="select"><option>(UTC+05:00) Астана</option></select></div>
+            <div class="field"><label class="label" for="pDean">@L.T("Email деканата", "Деканат email-і", "Dean's office email")</label><input class="input" id="pDean" name="deanEmail" type="email" maxlength="256" value="@c.DeanEmail" placeholder="dean@university.kz" />
+                <small class="text-xs subtle">@L.T("Сюда преподаватели отправляют отчёты кнопкой «В деканат». Пусто — кнопка скрыта.", "Оқытушылар есептерді «Деканатқа» батырмасымен осында жібереді. Бос болса — батырма жасырын.", "Teachers send reports here with “To the dean's office”. Empty hides the button.")</small>
+            </div>
         </div>
     </section>
     <section class="card card-lg">
         <div class="card-title mb-2">@Html.Icon("user-plus", "c-primary") @L.T("Регистрация", "Тіркелу", "Registration")</div>
-        <div class="setting-row"><div><b>@L.T("Открытая регистрация", "Ашық тіркелу", "Open registration")</b><small>@L.T("Любой может создать аккаунт студента", "Кез келген адам студент аккаунтын жасай алады", "Anyone can create a student account")</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
-        <div class="setting-row"><div><b>@L.T("Подтверждение преподавателей", "Оқытушыларды растау", "Teacher approval")</b><small>@L.T("Админ одобряет новых преподавателей", "Әкімші жаңа оқытушыларды мақұлдайды", "Admins approve new teachers")</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
-        <div class="setting-row"><div><b>@L.T("Двухфакторная аутентификация", "Екі факторлы аутентификация", "Two-factor authentication")</b><small>@L.T("Обязательна для администраторов", "Әкімшілер үшін міндетті", "Required for admins")</small></div><label class="switch"><input type="checkbox" /><span></span></label></div>
+        <div class="setting-row"><div><b>@L.T("Открытая регистрация", "Ашық тіркелу", "Open registration")</b><small>@L.T("Любой может создать аккаунт студента (форма, Google, Microsoft)", "Кез келген адам студент аккаунтын жасай алады (форма, Google, Microsoft)", "Anyone can create a student account (form, Google, Microsoft)")</small></div><label class="switch"><input type="checkbox" name="openRegistration" value="true" @On(c.OpenRegistration) /><span></span></label></div>
+        <div class="setting-row"><div><b>@L.T("Подтверждение преподавателей", "Оқытушыларды растау", "Teacher approval")</b><small>@L.T("Админ одобряет новых преподавателей", "Әкімші жаңа оқытушыларды мақұлдайды", "Admins approve new teachers")</small></div><label class="switch"><input type="checkbox" name="teacherApproval" value="true" @On(c.TeacherApproval) /><span></span></label></div>
     </section>
     <section class="card card-lg">
         <div class="card-title mb-2">@Html.Icon("gamepad-2", "c-primary") @L.T("Геймификация", "Геймификация", "Gamification")</div>
-        <div class="setting-row"><div><b>XP @L.T("за урок", "сабақ үшін", "per lesson")</b><small>@L.T("Базовое начисление", "Негізгі есептеу", "Base reward")</small></div><input class="input input-sm" style="width:100px" value="40" /></div>
-        <div class="setting-row"><div><b>XP @L.T("за тест", "тест үшін", "per quiz")</b><small>@L.T("При результате 80%+", "80%+ нәтижеде", "For 80%+ score")</small></div><input class="input input-sm" style="width:100px" value="120" /></div>
-        <div class="setting-row"><div><b>@L.T("Рейтинг групп", "Топ рейтингі", "Group leaderboards")</b><small>@L.T("Показывать студентам рейтинг", "Студенттерге рейтингті көрсету", "Show leaderboards to students")</small></div><label class="switch"><input type="checkbox" checked /><span></span></label></div>
+        <div class="setting-row"><div><b>XP @L.T("за урок", "сабақ үшін", "per lesson")</b><small>@L.T("Базовое начисление, 0–500", "Негізгі есептеу, 0–500", "Base reward, 0–500")</small></div><input class="input input-sm" style="width:100px" type="number" min="0" max="500" name="lessonXp" value="@c.LessonXp" /></div>
+        <div class="setting-row"><div><b>XP @L.T("за сдачу теста", "тест тапсырғаны үшін", "for passing a quiz")</b><small>@L.T("Бонус сверх 5 XP за каждый верный ответ", "Әр дұрыс жауапқа 5 XP-ден бөлек бонус", "Bonus on top of 5 XP per right answer")</small></div><input class="input input-sm" style="width:100px" type="number" min="0" max="500" name="testPassBonus" value="@c.TestPassBonus" /></div>
+        <div class="setting-row"><div><b>@L.T("Лига недели", "Апта лигасы", "Weekly league")</b><small>@L.T("Показывать студентам рейтинг лиги", "Студенттерге лига рейтингін көрсету", "Show the league leaderboard to students")</small></div><label class="switch"><input type="checkbox" name="showLeague" value="true" @On(c.ShowLeague) /><span></span></label></div>
     </section>
     <section class="card card-lg">
         <div class="card-title mb-2">@Html.Icon("plug", "c-primary") @L.T("Интеграции", "Интеграциялар", "Integrations")</div>
-        @foreach (var (icon, name, desc) in new[] {
-            ("database", "SQL Server", L.T("Хранение данных платформы", "Платформа деректерін сақтау", "Platform data storage")),
-            ("sparkles", "AI API", L.T("Рекомендации и чат-ассистент", "Ұсыныстар және чат-ассистент", "Recommendations and chat assistant")),
-            ("mail", "SMTP", L.T("Email-уведомления", "Email-хабарландырулар", "Email notifications")) })
+        @foreach (var (icon, name, desc, ok) in new[] {
+            ("database", "SQL Server", L.T("Хранение данных платформы", "Платформа деректерін сақтау", "Platform data storage"), true),
+            ("sparkles", Ai.IsConfigured ? "AI · " + Ai.Provider : "AI API", L.T("Рекомендации и чат-ассистент", "Ұсыныстар және чат-ассистент", "Recommendations and chat assistant"), Ai.IsConfigured),
+            ("mail", "SMTP", L.T("Email-уведомления", "Email-хабарландырулар", "Email notifications"), Mail.IsConfigured) })
         {
             <div class="setting-row">
                 <div class="flex items-center gap-3"><span class="ibox ibox-sm">@Html.Icon(icon)</span><div><b>@name</b><small>@desc</small></div></div>
-                <span class="badge">@L.T("Не подключено", "Қосылмаған", "Not connected")</span>
+                @if (ok) { <span class="badge badge-success">@L.T("Подключено", "Қосылған", "Connected")</span> }
+                else { <span class="badge">@L.T("Не подключено", "Қосылмаған", "Not connected")</span> }
             </div>
         }
+        <p class="text-xs subtle mt-3">@L.T("Ключи задаются в user-secrets на сервере, не в интерфейсе.", "Кілттер серверде user-secrets арқылы беріледі, интерфейсте емес.", "Keys are set in user-secrets on the server, not in the UI.")</p>
     </section>
 </div>
+</form>
+
+@{ var demo = await Game1.Services.DemoSeed.CountAsync(Db); }
+<section class="card card-lg mt-4">
+    <div class="card-title mb-2">@Html.Icon("users", "c-primary") @L.T("Демо-данные", "Демо-деректер", "Demo data")</div>
+    <p class="text-sm muted mb-3">@L.T($"{Game1.Services.DemoSeed.Count} демо-студентов с прогрессом за 4 недели — чтобы рейтинги и дашборды не были пустыми на показе. Войти под ними нельзя. Сейчас: {demo}.", $"Көрсетілімде рейтинг пен дашбордтар бос болмауы үшін 4 апталық прогресі бар {Game1.Services.DemoSeed.Count} демо-студент. Олармен кіруге болмайды. Қазір: {demo}.", $"{Game1.Services.DemoSeed.Count} demo students with 4 weeks of progress, so leaderboards and dashboards aren't empty in a demo. They can't sign in. Now: {demo}.")</p>
+    <div class="flex gap-2 wrap">
+        <form method="post" action="/Admin/DemoCreate">@Html.AntiForgeryToken()<button class="btn btn-primary" @(demo > 0 ? "disabled" : "")>@Html.Icon("user-plus", "icon-sm") @L.T("Создать демо", "Демо құру", "Create demo")</button></form>
+        <form method="post" action="/Admin/DemoDelete" onsubmit="return confirm('@L.T("Удалить всех демо-студентов и их данные?", "Барлық демо-студенттер мен деректерін жою керек пе?", "Delete all demo students and their data?")')">@Html.AntiForgeryToken()<button class="btn btn-danger" @(demo == 0 ? "disabled" : "")>@Html.Icon("trash-2", "icon-sm") @L.T("Удалить демо", "Демоны жою", "Delete demo")</button></form>
+    </div>
+</section>

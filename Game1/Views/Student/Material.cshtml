@@ -37,18 +37,21 @@
     {
         <div style="position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000">
             <iframe src="@Model.VideoEmbed" title="@m.Title" style="position:absolute;inset:0;width:100%;height:100%;border:0"
-                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
+        @if (Model.ForeignVideo)
+        {
+            <div class="flex items-center gap-2 text-sm muted mt-2">@Html.Icon("captions", "icon-sm")
+                <span>@L.T("Видео на другом языке. Субтитры: ⚙ Настройки → Субтитры → Перевести → Русский.",
+                           "Бейне басқа тілде. Қазақша субтитр: ⚙ Баптаулар → Субтитрлер → Автоаудару → Қазақ тілі.",
+                           "The video is in another language. Subtitles: ⚙ Settings → Subtitles → Auto-translate → English.")</span>
+            </div>
+        }
     }
 
     @if (paragraphs.Length > 0)
     {
-        <div class="col gap-4" style="font-size:16px;line-height:1.7">
-            @foreach (var p in paragraphs)
-            {
-                <p style="margin:0">@Html.Raw(string.Join("<br>", p.Split('\n').Select(System.Net.WebUtility.HtmlEncode)))</p>
-            }
-        </div>
+        @Html.Rich(Model.Body)
     }
 
     @if (Model.FileUrl != null)

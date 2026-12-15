@@ -31,7 +31,7 @@
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">XP</span><span class="ibox">@Html.Icon("zap")</span></div>
         <div class="stat-value" data-count="@s.Xp">@UiHelpers.Num(s.Xp)</div>
-        <div class="flex items-center gap-2"><span class="trend trend-up">@Html.Icon("trending-up") +310</span><span class="text-xs subtle">@L.T("за неделю", "аптада", "this week")</span></div>
+        <div class="flex items-center gap-2"><span class="trend trend-up">@Html.Icon("trending-up") +@Model.GetWeeklyActivity().Series[0].Data.Sum()</span><span class="text-xs subtle">@L.T("за неделю", "аптада", "this week")</span></div>
     </div>
     <div class="card card-hover stat">
         <div class="stat-top"><span class="stat-label">@L.T("Уровень", "Деңгей", "Level")</span><span class="ibox">@Html.Icon("award")</span></div>
@@ -152,7 +152,7 @@
 <div class="grid cols-2 mt-6">
     <section class="card">
         <div class="card-head">
-            <div><div class="card-title">@Html.Icon("gift", "icon-sm") @L.T("Квесты дня", "Күн квесттері", "Daily quests")</div><div class="card-sub">@L.T("Все три — бонус +100 XP", "Үшеуі де — +100 XP бонус", "All three — +100 XP bonus")</div></div>
+            <div><div class="card-title">@Html.Icon("gift", "icon-sm") @L.T("Квесты дня", "Күн квесттері", "Daily quests")</div><div class="card-sub">@L.T($"Все три — бонус +{Progression.AllQuestsBonus} XP", $"Үшеуі де — +{Progression.AllQuestsBonus} XP бонус", $"All three — +{Progression.AllQuestsBonus} XP bonus")</div></div>
             <a class="btn btn-ghost btn-sm" href="/Student/Quests">@L.T("Все", "Барлығы", "All") @Html.Icon("arrow-right", "icon-sm")</a>
         </div>
         <div class="col gap-3">

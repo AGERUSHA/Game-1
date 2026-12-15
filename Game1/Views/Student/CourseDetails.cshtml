@@ -37,6 +37,7 @@
 
 <section class="card course-hero">
     <div class="course-hero-body">
+        <partial name="_CourseLangSwitch" model="Model.Id" />
         <div class="flex gap-2 wrap">
             <span class="badge badge-primary">@Model.Category</span>
             <span class="badge">@Html.Icon("signal") @Model.Level</span>
@@ -105,7 +106,7 @@
 
         @if (flat.Count == 0)
         {
-            <partial name="_EmptyState" model='new EmptyState("book-dashed", L.T("Программа скоро появится", "Бағдарлама жақында шығады", "Curriculum coming soon"), L.T("Преподаватель ещё добавляет уроки.", "Оқытушы әлі сабақтарды қосып жатыр.", "The teacher is still adding lessons."))' />
+            <partial name="_EmptyState" model='new EmptyState("book-dashed", L.T("Уроков пока нет", "Әзірге сабақ жоқ", "No lessons yet"), L.T("Преподаватель ещё добавляет уроки.", "Оқытушы әлі сабақтарды қосып жатыр.", "The teacher is still adding lessons."))' />
         }
         <div class="cur-panel active" data-tab-panel="list">
             <div class="flex gap-3 text-xs muted wrap hide-sm mb-4">
@@ -177,7 +178,7 @@
                     {
                         <div class="lmap-owl" data-owl id="mapOwl" style="left:@F(x)%;top:@(MapY(i) - 34)px">
                             <span class="owl-bubble"></span>
-                            <partial name="_Owl" model="Data.GetStudent().Level" />
+                            <partial name="_Kitten" model="Data.GetStudent().Level" />
                         </div>
                     }
                     if (l.Status == "locked")
@@ -220,7 +221,7 @@
         <div class="card">
             <div class="card-title mb-4">@L.T("Награды курса", "Курс марапаттары", "Course rewards")</div>
             <div class="list">
-                <div class="list-item"><span class="ibox ibox-sm">@Html.Icon("zap")</span><div class="grow list-title">@L.T("За каждый урок", "Әр сабақ үшін", "Per lesson")</div><span class="xp-chip">+40 XP</span></div>
+                <div class="list-item"><span class="ibox ibox-sm">@Html.Icon("zap")</span><div class="grow list-title">@L.T("За каждый урок", "Әр сабақ үшін", "Per lesson")</div><span class="xp-chip">+@Progression.LessonXp XP</span></div>
                 <div class="list-item"><span class="ibox ibox-sm ibox-success">@Html.Icon("flag")</span><div class="grow list-title">@L.T("За весь курс", "Бүкіл курс үшін", "Whole course")</div><span class="xp-chip">+@UiHelpers.Num(Model.Lessons * 40) XP</span></div>
             </div>
         </div>
@@ -229,7 +230,7 @@
 
 @section Scripts {
 <script>
-    // On the map, Ух points at the current lesson
+    // On the map, the mascot points at the current lesson
     document.querySelector('[data-tab="map"]')?.addEventListener("click", () => {
         const owl = document.getElementById("mapOwl");
         setTimeout(() => { owl?.scrollIntoView({ behavior: "smooth", block: "center" }); window.eduOwl?.say(owl, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L.T("Ты здесь! Ещё немного до конца модуля 💪", "Сен осындасың! Модуль соңына аз қалды 💪", "You are here! Almost at the end of the module 💪"))), 3500); }, 150);

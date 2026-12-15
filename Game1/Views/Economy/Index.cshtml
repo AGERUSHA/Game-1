@@ -1,0 +1,146 @@
+@model Game1.Controllers.EconomyController.PageModel
+@inject WalletService Wallet
+@inject GameCatalog Catalog
+@{
+    ViewData["Title"] = L.T("Экономика и аналитика", "Экономика және аналитика", "Economy & analytics");
+    ViewData["Nav"] = "a-economy";
+    var m = Model;
+    var scoreLabel = L.T("Очки", "Ұпай", "Score");
+    var xpLabel = "XP";
+    string Kind(string k) => k switch
+    {
+        "game" => L.T("Игра", "Ойын", "Game"), "island" => L.T("Остров", "Арал", "Island"), "mission" => L.T("Миссия", "Миссия", "Mission"),
+        "cup" => "Daily Cup", "weekly" => "Weekly", "shop" => L.T("Покупка", "Сатып алу", "Purchase"), "admin" => L.T("Корректировка", "Түзету", "Correction"), _ => k,
+    };
+}
+@section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
+
+<div class="page-head">
+    <div>
+        <h1>@L.T("Экономика и аналитика", "Экономика және аналитика", "Economy & analytics")</h1>
+        <p>@L.T("Журнал Coins, ручные корректировки с причиной (попадают в аудит), магазин, остров и активность игроков.", "Coins журналы, себебі көрсетілген қолмен түзетулер (аудитке түседі), дүкен, арал және ойыншылар белсенділігі.", "The Coins journal, manual corrections with a reason (audited), the shop, the island and player activity.")</p>
+    </div>
+</div>
+
+<div class="grid cols-4 mb-6">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Coins в обороте", "Айналымдағы Coins", "Coins in circulation")</span><span class="ibox ibox-warning">🪙</span></div><div class="stat-value">@UiHelpers.Num(m.InCirculation)</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Начислено сегодня", "Бүгін есептелді", "Earned today")</span><span class="ibox ibox-success">@Html.Icon("trending-up")</span></div><div class="stat-value">+@UiHelpers.Num(m.EarnedToday)</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Потрачено всего", "Барлығы жұмсалды", "Spent in total")</span><span class="ibox">@Html.Icon("shopping-bag")</span></div><div class="stat-value">@UiHelpers.Num(m.SpentTotal)</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Активны 24 ч / 7 дн", "Белсенді 24 сағ / 7 күн", "Active 24 h / 7 d")</span><span class="ibox">@Html.Icon("users")</span></div><div class="stat-value">@m.Active1 / @m.Active7</div></div>
+</div>
+
+<div class="grid cols-main-side" style="align-items:start">
+    <div class="col gap-6">
+        <section class="card card-lg">
+            <div class="flex items-center justify-between gap-3 wrap">
+                <h2 class="h-section">@Html.Icon("receipt", "icon-sm") @L.T("Журнал транзакций", "Транзакциялар журналы", "Transaction journal")</h2>
+                <form method="get" action="/Admin/Economy" class="flex gap-2">
+                    <input class="input" type="search" name="q" value="@m.Filter" placeholder="@L.T("Email или фамилия", "Email немесе тегі", "Email or last name")" />
+                    <button class="btn btn-outline" type="submit">@Html.Icon("search", "icon-sm")</button>
+                </form>
+            </div>
+            @if (m.Journal.Count == 0)
+            {
+                <p class="text-sm muted mt-3">@L.T("Записей нет.", "Жазба жоқ.", "No entries.")</p>
+            }
+            else
+            {
+                <div style="overflow-x:auto">
+                <table class="wd-table wide mt-3">
+                    <thead><tr><th>@L.T("Когда", "Қашан", "When")</th><th>@L.T("Игрок", "Ойыншы", "Player")</th><th>@L.T("Тип", "Түрі", "Kind")</th><th>@L.T("Описание", "Сипаттама", "Details")</th><th class="wd-num">Coins</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in m.Journal)
+                        {
+                            <tr>
+                                <td class="text-xs" style="white-space:nowrap">@r.Tx.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                <td class="text-sm">@r.User</td>
+                                <td>@Kind(r.Tx.Kind)</td>
+                                <td class="text-sm">@(r.Tx.Kind == "game" ? Catalog.Find(r.Tx.Title)?.Title ?? r.Tx.Title : r.Tx.Title) @if (r.Actor != null) { <div class="text-xs muted">@L.T("админ", "админ", "admin"): @r.Actor</div> }</td>
+                                <td class="wd-num @(r.Tx.Amount > 0 ? "rw-tx-plus" : "rw-tx-minus")">@(r.Tx.Amount > 0 ? "+" : "")@r.Tx.Amount</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                </div>
+            }
+        </section>
+
+        <section class="card card-lg">
+            <h2 class="h-section">@Html.Icon("bar-chart-3", "icon-sm") @L.T("Популярные игры за 7 дней", "7 күндегі танымал ойындар", "Popular games, last 7 days")</h2>
+            <div style="overflow-x:auto"><table class="wd-table wide mt-3">
+                <thead><tr><th>@L.T("Игра", "Ойын", "Game")</th><th class="wd-num">@L.T("Раунды", "Раундтар", "Rounds")</th><th class="wd-num">@L.T("Игроки", "Ойыншылар", "Players")</th><th class="wd-num">@L.T("Победы", "Жеңістер", "Wins")</th><th class="wd-num">@L.T("Отклонено", "Қабылданбады", "Rejected")</th></tr></thead>
+                <tbody>
+                    @foreach (var g in m.Games)
+                    {
+                        <tr><td>@g.Title</td><td class="wd-num">@g.Rounds</td><td class="wd-num">@g.Players</td><td class="wd-num">@g.Wins</td><td class="wd-num">@g.Flagged</td></tr>
+                    }
+                    @if (m.Games.Count == 0) { <tr><td colspan="5" class="muted">@L.T("Нет раундов.", "Раунд жоқ.", "No rounds.")</td></tr> }
+                </tbody>
+            </table></div>
+            <div class="flex gap-4 wrap mt-4 text-sm">
+                <span>@Html.Icon("moon-star", "icon-sm") @L.T("Командных матчей за 7 дней", "7 күндегі командалық матчтар", "Party matches, 7 days"): <b>@m.PartyMatches7</b></span>
+                <span>@Html.Icon("swords", "icon-sm") @L.T("Турниров / участников", "Турнир / қатысушы", "Tournaments / players"): <b>@m.Tournaments / @m.TournamentPlayers</b></span>
+                <span>@Html.Icon("shield-alert", "icon-sm") @L.T("Ошибки и отклонённые результаты", "Қателер мен қабылданбаған нәтижелер", "Errors and rejected results"): <b>@m.Flagged7</b></span>
+            </div>
+        </section>
+
+        <section class="card card-lg">
+            <h2 class="h-section">💎 @L.T("Match-3: сколько игроков прошли уровень", "Match-3: деңгейден неше ойыншы өтті", "Match-3: players who beat each level")</h2>
+            <div class="flex gap-3 wrap mt-3">
+                @for (var lvl = 1; lvl <= 8; lvl++)
+                {
+                    <div class="card" style="min-width:86px;text-align:center;padding:12px"><small class="muted">@L.T("Уровень", "Деңгей", "Level") @lvl</small><b class="block" style="font-size:20px">@m.Match3Levels.GetValueOrDefault(lvl)</b></div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col gap-6">
+        <section class="card card-lg">
+            <h2 class="h-section">@Html.Icon("scale", "icon-sm") @L.T("Ручная корректировка", "Қолмен түзету", "Manual correction")</h2>
+            <p class="text-sm muted mt-1">@L.T("Только для админа. Причина обязательна, действие попадает в журнал аудита.", "Тек админ үшін. Себеп міндетті, әрекет аудит журналына түседі.", "Admins only. A reason is required; the action goes to the audit log.")</p>
+            <form method="post" action="/Admin/Economy/Adjust" class="col gap-3 mt-4">
+                @Html.AntiForgeryToken()
+                <label class="field"><span class="label">Email</span><input class="input" type="email" name="email" required value="@(m.Filter?.Contains('@') == true ? m.Filter : "")" /></label>
+                <label class="field"><span class="label">Coins (+ / −)</span><input class="input" type="number" name="amount" required min="-100000" max="100000" step="1" /></label>
+                <label class="field"><span class="label">@L.T("Причина", "Себебі", "Reason")</span><input class="input" type="text" name="reason" required minlength="3" maxlength="300" /></label>
+                <button class="btn btn-primary" type="submit">@Html.Icon("check", "icon-sm") @L.T("Сохранить", "Сақтау", "Save")</button>
+            </form>
+        </section>
+
+        <section class="card card-lg">
+            <h2 class="h-section">🏆 Daily Cup</h2>
+            <partial name="~/Views/World/_WorldTable.cshtml" model="(m.Cup, 0, scoreLabel)" />
+        </section>
+        <section class="card card-lg">
+            <h2 class="h-section">🥇 Weekly Championship</h2>
+            <partial name="~/Views/World/_WorldTable.cshtml" model="(m.Weekly, 0, xpLabel)" />
+        </section>
+
+        <section class="card card-lg">
+            <h2 class="h-section">@Html.Icon("store", "icon-sm") @L.T("Магазин", "Дүкен", "Shop")</h2>
+            <table class="wd-table mt-3">
+                <thead><tr><th></th><th>@L.T("Предмет", "Зат", "Item")</th><th class="wd-num">@L.T("Цена", "Баға", "Price")</th><th class="wd-num">@L.T("Продано", "Сатылды", "Sold")</th></tr></thead>
+                <tbody>
+                    @foreach (var s in WalletService.Shop)
+                    {
+                        <tr><td>@s.Emoji</td><td>@Wallet.Name(s) <div class="text-xs muted">@Wallet.RarityName(s.Rarity)</div></td><td class="wd-num">@s.Price</td><td class="wd-num">@m.ShopSold.GetValueOrDefault(s.Key)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="card card-lg">
+            <h2 class="h-section">🏝️ @L.T("Остров: зоны и стоимость", "Арал: аймақтар мен құны", "Island: zones and costs")</h2>
+            <table class="wd-table mt-3">
+                <tbody>
+                    @foreach (var l in IslandService.Locations)
+                    {
+                        <tr><td style="font-size:20px">@l.Art[^1]</td><td>@L.T(l.Ru, l.Kk, l.En) <div class="text-xs muted">@string.Join(" → ", l.Steps.Select(s => L.T(s.Ru, s.Kk, s.En)))</div></td><td class="wd-num">@l.Steps.Sum(s => s.Cost) ⭐</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="text-xs muted mt-3">@L.T($"Звёзды: 1–3 за победу в Match-3, не больше {IslandService.DailyStars} в день. Coins: {WalletService.GameDailyCap} в день из игр.", $"Жұлдыз: Match-3 жеңісіне 1–3, күніне {IslandService.DailyStars}-тен аспайды. Coins: ойындардан күніне {WalletService.GameDailyCap}.", $"Stars: 1–3 per Match-3 win, at most {IslandService.DailyStars} a day. Coins: {WalletService.GameDailyCap} a day from games.")</p>
+        </section>
+    </div>
+</div>

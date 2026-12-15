@@ -63,18 +63,33 @@
 
   const LEVEL = { junior: 30, middle: 20, senior: 12 };
   const ROUND = 8, LIVES = 3;
-  let round, i, score, combo, bestCombo, lives, hits, perfectAll, clock, locked, review;
+  let round, i, score, combo, bestCombo, lives, hits, perfectAll, clock, locked, review, steps;
 
   function start() {
-    round = G.sample(BANK, ROUND); i = 0; score = 0; combo = 0; bestCombo = 0; lives = LIVES; hits = 0; perfectAll = true; review = [];
+    round = G.sample(BANK, ROUND); i = 0; score = 0; combo = 0; bestCombo = 0; lives = LIVES; hits = 0; perfectAll = true; review = []; steps = [];
     G.hud.score(0); G.hud.lives(lives, LIVES); G.hud.combo(0);
+    G.hints.setup({ max: 3, perStep: 2, provider: hint });
     clock?.stop();
     clock = G.timer(LEVEL[G.option("level")] || 20, (l, t) => G.hud.timer(l, t), () => miss(true));
     show();
   }
 
+  /**
+   * Narrows the search without naming the line: level 1 — the kind of mistake to look for,
+   * level 2 — which half of the file holds it. The exact line stays the player's to find.
+   */
+  function hint(level) {
+    const s = round[i]; if (!s || locked) return null;
+    const n = s.code.split("\n").length;
+    if (level === 1) return T.nudgeType.replace("{t}", T.types[s.type]);
+    const half = s.bug < n / 2;
+    clock.add(5);   // a hint pauses the clock a little instead of handing over the answer
+    return T.nudgeHalf.replace("{h}", half ? T.topHalf : T.bottomHalf).replace("{a}", half ? 1 : Math.ceil(n / 2) + 1).replace("{b}", half ? Math.ceil(n / 2) : n);
+  }
+
   function show() {
     const s = round[i]; locked = false;
+    G.hints.step();
     G.hud.progress(i + 1, ROUND);
     $("[data-bh-lang]").textContent = s.lang.toUpperCase();
     $("[data-bh-file]").textContent = s.file;
@@ -88,6 +103,8 @@
     if (locked) return;
     const s = round[i], n = +btn.dataset.line;
     locked = true; clock.stop();
+    const lines = s.code.split("\n");
+    steps.push({ q: `${s.file}\n${s.code}`, answer: `${n + 1}: ${lines[n]?.trim()}`, right: `${s.bug + 1}: ${lines[s.bug]?.trim()}`, ok: n === s.bug, explain: G.plain(G.tr(s.ex)) });
     if (n === s.bug) {
       combo++; bestCombo = Math.max(bestCombo, combo); hits++;
       const pts = Math.round((100 + clock.left * 5) * Math.min(combo, 5));
@@ -102,6 +119,7 @@
 
   function miss(timeout) {
     const s = round[i];
+    if (timeout) steps.push({ q: `${s.file}\n${s.code}`, answer: "", right: `${s.bug + 1}: ${s.code.split("\n")[s.bug]?.trim()}`, ok: false, explain: G.plain(G.tr(s.ex)) });
     locked = true; clock.stop(); combo = 0; perfectAll = false; lives--;
     G.hud.combo(0); G.hud.lives(lives, LIVES); G.sfx.bad(); G.owl.bad();
     const bugBtn = document.querySelector(`[data-line="${s.bug}"]`); bugBtn?.classList.add("is-bug");
@@ -133,13 +151,15 @@
 
   function finish() {
     clock.stop();
-    const acc = Math.round(hits / (i + 1) * 100);
+    const acc = Math.round(hits / (i + 1) * 100), out = lives <= 0, hinted = G.hints.used;
     G.finish("bughunt", {
-      win: lives > 0, score, base: Math.min(120, Math.round(score / 25)), perfect: perfectAll && lives === LIVES,
-      stars: hits === ROUND ? 3 : hits >= ROUND - 2 ? 2 : hits >= ROUND / 2 ? 1 : 0,
-      title: lives > 0 ? T.done : T.outOfLives,
-      stats: [{ label: T.score, value: score }, { label: T.accuracy, value: acc + "%" }, { label: T.bestCombo, value: "×" + bestCombo }],
-      review,
+      win: !out, over: out, score, base: Math.min(120, Math.round(score / 25)),
+      perfect: perfectAll && lives === LIVES && !hinted,
+      stars: out ? 0 : hits === ROUND && !hinted ? 3 : hits >= ROUND - 2 ? 2 : hits >= ROUND / 2 ? 1 : 0,
+      title: out ? T.outOfLives : T.done,
+      stats: [{ label: T.score, value: score }, { label: T.accuracy, value: acc + "%" }, { label: T.bestCombo, value: "×" + bestCombo },
+              ...(hinted ? [{ label: T.hints, value: hinted }] : [])],
+      review, steps,
     });
   }
 

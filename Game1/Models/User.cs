@@ -18,7 +18,7 @@ public class User
     /// <summary>PBKDF2 (HMAC-SHA512, 100k iterations, random salt) — see PasswordHasher&lt;T&gt;.</summary>
     [MaxLength(512)] public string PasswordHash { get; set; } = "";
 
-    /// <summary>student | teacher | admin</summary>
+    /// <summary>student | teacher | dean | admin (curator and class leader come from StudyGroup, see AccessService).</summary>
     [MaxLength(20)] public string Role { get; set; } = "student";
 
     /// <summary>active | blocked — blocked users cannot sign in.</summary>
@@ -30,6 +30,36 @@ public class User
     /// <summary>Wrong passwords in a row; at 10 the account is locked until <see cref="LockoutEnd"/>.</summary>
     public int FailedLogins { get; set; }
     public DateTime? LockoutEnd { get; set; }
+
+    /// <summary>Copied into the auth cookie; an admin raising it ("End sessions") signs the user out on every device.</summary>
+    public int SessionVersion { get; set; }
+
+    /// <summary>Study group, e.g. IT-2101 (league, teacher's student list).</summary>
+    [MaxLength(30)] public string? Group { get; set; }
+
+    /// <summary>Group in the university structure; <see cref="Group"/> keeps its name for lists and reports.</summary>
+    public int? GroupId { get; set; }
+    public StudyGroup? StudyGroup { get; set; }
+
+    /// <summary>Settings → "Less animation": celebrations and motion are cut to a minimum on every device.</summary>
+    public bool ReduceMotion { get; set; }
+
+    /// <summary>Notification categories the user turned off, comma-separated (see Notifier.Category).</summary>
+    [MaxLength(100)] public string? NotifyOff { get; set; }
+
+    /// <summary>Two-factor sign-in: authenticator secret (encrypted with Data Protection), whether it is on,
+    /// the last used 30-second step (no replay) and hashed one-time recovery codes.</summary>
+    [MaxLength(300)] public string? TotpSecret { get; set; }
+    public bool TotpEnabled { get; set; }
+    public long TotpLastStep { get; set; }
+    [MaxLength(600)] public string? TotpRecovery { get; set; }
+
+    /// <summary>Browser preferences synced between devices: JSON with theme, interface and sound settings
+    /// (localStorage keys edu_theme / edu_ui / edu_audio) plus the time of the last change.</summary>
+    [MaxLength(2000)] public string? Prefs { get; set; }
+
+    /// <summary>House for the semester score: burkit | barys | tulpar | uki (null = not chosen yet).</summary>
+    [MaxLength(20)] public string? House { get; set; }
 
     /// <summary>Uploaded photo, e.g. /uploads/avatars/12-ab34cd.webp (null → initials).</summary>
     [MaxLength(300)] public string? AvatarUrl { get; set; }
@@ -64,6 +94,8 @@ public class RegisterViewModel
     [Required, EmailAddress, MaxLength(256)] public string Email { get; set; } = "";
     [Required, MinLength(8)] public string Password { get; set; } = "";
     [Required, Compare(nameof(Password))] public string ConfirmPassword { get; set; } = "";
+    /// <summary>Where to go after the email is confirmed — e.g. /join/i/{token} from an invitation letter.</summary>
+    public string? ReturnUrl { get; set; }
 }
 
 /// <summary>

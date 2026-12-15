@@ -1,0 +1,58 @@
+@model CourseInvite
+@inject ContentText Content
+@{
+    Layout = "_AuthLayout";
+    var title = Content.X(Model.Course.Title, L.Current);
+    ViewData["Title"] = L.T("Приглашение на курс", "Курсқа шақыру", "Course invitation");
+    var me = ViewData["Me"] as User;
+    var hasAccount = ViewData["HasAccount"] as bool? == true;
+    var back = $"/join/i/{Model.Token}";
+    var forMe = me != null && (me.Id == Model.UserId || string.Equals(me.Email, Model.Email, StringComparison.OrdinalIgnoreCase));
+    var open = InviteService.IsOpen(Model);
+    string Note(string tone) => $"display:flex;gap:8px;align-items:center;padding:10px 12px;margin-bottom:12px;border-radius:10px;background:var(--{tone}-bg);color:var(--{tone}-ink);font-size:14px;font-weight:600";
+}
+<div class="auth-card">
+    <partial name="_Mascot" />
+    <span class="badge badge-primary mb-2">@Html.Icon("mail-plus", "icon-sm") @ViewData["Title"]</span>
+    <h2>@title</h2>
+    <p class="sub">@Model.Course.TeacherName @if (Model.Section != null) { <span> · @L.T("Секция", "Секция", "Section") «@Model.Section.Name»</span> }</p>
+    @if (!string.IsNullOrEmpty(Model.Message)) { <p class="text-sm" style="white-space:pre-wrap;padding:12px;border-radius:12px;background:var(--surface-2);margin:0 0 14px">@Model.Message</p> }
+    <partial name="_FormError" />
+
+    @if (Model.Status == CourseInvite.Accepted)
+    {
+        <a class="btn btn-primary btn-lg btn-block" href="/Student/CourseDetails/@Model.CourseId">@Html.Icon("book-open") @L.T("Приглашение принято — открыть курс", "Шақыру қабылданған — курсты ашу", "Accepted — open the course")</a>
+    }
+    else if (!open)
+    {
+        <div role="alert" style="@Note("error")">@Html.Icon("alert-circle")
+            @(Model.Status == CourseInvite.Declined ? L.T("Вы отклонили это приглашение.", "Сіз бұл шақырудан бас тарттыңыз.", "You declined this invitation.")
+              : L.T("Приглашение больше не действует. Попросите преподавателя прислать новое.", "Шақыру енді жарамсыз. Оқытушыдан жаңасын сұраңыз.", "This invitation is no longer valid. Ask the teacher for a new one."))
+        </div>
+    }
+    else if (me == null)
+    {
+        <p class="text-sm muted mb-3">@L.T($"Приглашение отправлено на {Model.Email}.", $"Шақыру {Model.Email} мекенжайына жіберілді.", $"The invitation was sent to {Model.Email}.")</p>
+        @if (hasAccount)
+        {
+            <a class="btn btn-primary btn-lg btn-block" href="/Account/Login?returnUrl=@Uri.EscapeDataString(back)">@Html.Icon("log-in") @L.T("Войти и принять", "Кіріп қабылдау", "Sign in to accept")</a>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg btn-block" href="/Account/Register?returnUrl=@Uri.EscapeDataString(back)&email=@Uri.EscapeDataString(Model.Email)">@Html.Icon("user-plus") @L.T("Зарегистрироваться и принять", "Тіркеліп қабылдау", "Sign up to accept")</a>
+            <a class="btn btn-outline btn-block mt-2" href="/Account/Login?returnUrl=@Uri.EscapeDataString(back)">@L.T("У меня уже есть аккаунт", "Менде аккаунт бар", "I already have an account")</a>
+        }
+    }
+    else if (!forMe)
+    {
+        <div role="alert" style="@Note("error")">@Html.Icon("alert-circle") @L.T($"Это приглашение для {Model.Email}. Войдите в этот аккаунт.", $"Бұл шақыру {Model.Email} үшін. Сол аккаунтқа кіріңіз.", $"This invitation is for {Model.Email}. Sign in with that account.")</div>
+    }
+    else
+    {
+        <form method="post" action="@back" class="flex gap-2">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-primary btn-lg grow" type="submit" name="accept" value="true">@Html.Icon("check") @L.T("Принять", "Қабылдау", "Accept")</button>
+            <button class="btn btn-ghost btn-lg" type="submit" name="accept" value="false">@L.T("Отклонить", "Бас тарту", "Decline")</button>
+        </form>
+    }
+</div>

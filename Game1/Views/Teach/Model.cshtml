@@ -1,0 +1,69 @@
+@model ClassifierMetrics?
+@{
+    ViewData["Title"] = L.T("Модель Мысықай", "Мысықай моделі", "Mysykai's model");
+    ViewData["Nav"] = "a-mascot";
+    ViewData["Role"] = "admin";
+    var labels = ViewData["Labels"] as Dictionary<string, int> ?? [];
+    var sources = ViewData["Sources"] as Dictionary<string, int> ?? [];
+    var agreement = ViewData["Agreement"] as Dictionary<string, (int N, int Same)> ?? [];
+    var total = labels.Values.Sum();
+    var trained = Model != null && Model.Note == null;
+    string Name(string l) => l switch { "correct" => L.T("верно", "дұрыс", "correct"), "partial" => L.T("частично", "ішінара", "partial"), "wrong" => L.T("неверно", "қате", "wrong"), _ => l };
+}
+<div class="page-head">
+    <div><h1>@ViewData["Title"]</h1><p>@L.T("Собственная модель платформы: классификатор объяснений на ML.NET (SDCA, текстовые признаки + доля ключевых терминов темы) и Bayesian Knowledge Tracing для знаний котёнка. ИИ-провайдер только озвучивает котёнка.", "Платформаның өз моделі: ML.NET-тегі түсіндірме классификаторы (SDCA, мәтін белгілері + тақырыптың негізгі терминдерінің үлесі) және мысық білімі үшін Bayesian Knowledge Tracing. ЖИ провайдері тек мысықты дыбыстайды.", "The platform's own model: an ML.NET explanation classifier (SDCA, text features + share of the topic's key terms) and Bayesian Knowledge Tracing for the kitten's knowledge. The AI provider only gives the kitten a voice.")</p></div>
+    <form method="post" action="/Admin/Mascot/Retrain">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">@Html.Icon("refresh-cw") @L.T("Переобучить", "Қайта оқыту", "Retrain")</button></form>
+</div>
+<div class="grid cols-4 mb-6">
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Метки учителей", "Оқытушы белгілері", "Teacher labels")</span><span class="ibox">@Html.Icon("tags")</span></div><div class="stat-value">@total</div><div class="text-xs subtle">@L.T($"нужно ≥ {ExplanationClassifier.MinLabels}", $"≥ {ExplanationClassifier.MinLabels} керек", $"need ≥ {ExplanationClassifier.MinLabels}")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Точность (кросс-валидация)", "Дәлдік (кросс-валидация)", "Accuracy (cross-validation)")</span><span class="ibox">@Html.Icon("target")</span></div><div class="stat-value">@(trained ? Model!.Accuracy.ToString("P0") : "—")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">Macro-F1</span><span class="ibox">@Html.Icon("activity")</span></div><div class="stat-value">@(trained ? Model!.MacroF1.ToString("0.00") : "—")</div></div>
+    <div class="card stat"><div class="stat-top"><span class="stat-label">@L.T("Сессий урока", "Сабақ сессиялары", "Lessons taught")</span><span class="ibox">@Html.Icon("graduation-cap")</span></div><div class="stat-value">@ViewData["Sessions"]</div></div>
+</div>
+<div class="grid cols-2">
+    <section class="card">
+        <div class="card-title mb-3">@L.T("Статус", "Күйі", "Status")</div>
+        @if (trained)
+        {
+            <p class="text-sm">@L.T($"Обучена {Model!.TrainedAt.ToLocalTime():dd.MM.yyyy HH:mm} на {Model.Labels} метках, {Model.Folds}-кратная кросс-валидация. Сейчас объяснения оценивает эта модель.", $"{Model!.TrainedAt.ToLocalTime():dd.MM.yyyy HH:mm} күні {Model.Labels} белгіде оқытылды, {Model.Folds} еселі кросс-валидация. Қазір түсіндірмелерді осы модель бағалайды.", $"Trained {Model!.TrainedAt.ToLocalTime():dd.MM.yyyy HH:mm} on {Model.Labels} labels, {Model.Folds}-fold cross-validation. It now scores explanations.")</p>
+            <table class="table mt-3"><thead><tr><th>@L.T("Класс", "Класс", "Class")</th><th class="num">@L.T("Меток", "Белгі", "Labels")</th><th class="num">F1</th></tr></thead>
+                <tbody>@foreach (var c in Model.Classes) { <tr><td>@Name(c)</td><td class="num">@Model.PerClass.GetValueOrDefault(c)</td><td class="num">@Model.F1.GetValueOrDefault(c).ToString("0.00")</td></tr> }</tbody></table>
+        }
+        else
+        {
+            <p class="text-sm muted">@L.T("Модель ещё не обучена: объяснения временно оценивает ИИ (или правило по ключевым терминам, если ИИ не настроен). Учителя размечают объяснения в разделе «Научи Мысықай» — затем нажмите «Переобучить».", "Модель әлі оқытылмаған: түсіндірмелерді уақытша ЖИ (ЖИ бапталмаса — негізгі терминдер ережесі) бағалайды. Оқытушылар түсіндірмелерді «Мысықайды үйрет» бөлімінде белгілейді — сосын «Қайта оқыту» батырмасын басыңыз.", "Not trained yet: explanations are scored by AI for now (or by a key-term rule without AI). Teachers label explanations under “Teach Mysykai”, then press “Retrain”.")</p>
+        }
+        <div class="card-title mt-4 mb-2">@L.T("Кто оценивал объяснения", "Түсіндірмелерді кім бағалады", "Who scored explanations")</div>
+        <ul class="col gap-1 text-sm" style="list-style:none;margin:0;padding:0">
+            @foreach (var (k, n) in sources)
+            {
+                var agr = agreement.TryGetValue(k, out var a) && a.N > 0 ? $" · {L.T("совпадение с учителем", "оқытушымен сәйкестік", "agrees with teachers")} {a.Same * 100 / a.N}% ({a.N})" : "";
+                <li>@(k switch { "model" => L.T("модель", "модель", "model"), "llm" => L.T("ИИ", "ЖИ", "AI"), _ => L.T("правило", "ереже", "rule") }): <b>@n</b>@agr</li>
+            }
+            @if (sources.Count == 0) { <li class="subtle">—</li> }
+        </ul>
+    </section>
+    <section class="card">
+        <div class="card-title mb-3">@L.T("Матрица ошибок", "Қателер матрицасы", "Confusion matrix")</div>
+        @if (trained && Model!.Confusion.Length > 0)
+        {
+            <p class="text-xs subtle mb-2">@L.T("Строки — метка учителя, столбцы — прогноз модели.", "Жолдар — оқытушы белгісі, бағандар — модель болжамы.", "Rows — teacher's label, columns — model's prediction.")</p>
+            <table class="table">
+                <thead><tr><th></th>@foreach (var c in Model.Classes) { <th class="num">@Name(c)</th> }</tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Classes.Length; i++)
+                    {
+                        var row = Model.Confusion[i]; var sum = Math.Max(1, row.Sum());
+                        <tr><th>@Name(Model.Classes[i])</th>@for (var j = 0; j < row.Length; j++) { <td class="num"><span class="heat-cell @(i == j ? "heat-3" : row[j] > 0 ? "heat-1" : "")">@row[j]</span> <small class="subtle">@(row[j] * 100 / sum)%</small></td> }</tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <p class="text-sm subtle">—</p>
+        }
+        <div class="card-title mt-4 mb-2">@L.T("Метки по классам", "Кластар бойынша белгілер", "Labels per class")</div>
+        <div class="flex gap-2 wrap">@foreach (var (k, n) in labels) { <span class="chip">@Name(k): @n</span> }</div>
+    </section>
+</div>

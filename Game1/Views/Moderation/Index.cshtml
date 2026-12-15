@@ -1,0 +1,98 @@
+@model Game1.Controllers.ModerationController.PageModel
+@{
+    ViewData["Title"] = L.T("Модерация", "Модерация", "Moderation");
+    ViewData["Role"] = "admin";
+    string Kind(string k) => k switch
+    {
+        "chat" => L.T("чат", "чат", "chat"), "voice" => L.T("голос", "дауыс", "voice"), "name" => L.T("имя", "аты", "name"), _ => L.T("другое", "басқа", "other"),
+    };
+    string Status(string s) => s switch
+    {
+        "dismissed" => L.T("отклонена", "қабылданбады", "dismissed"), "warned" => L.T("предупреждение", "ескерту", "warned"),
+        "muted" => L.T("чат выключен", "чат өшірілді", "muted"), "banned" => L.T("бан", "бан", "banned"), _ => s,
+    };
+    var empty = new EmptyState("shield-check", L.T("Жалоб нет", "Шағым жоқ", "No reports"), L.T("Когда игрок пожалуется на кого-то в командной игре, жалоба появится здесь.", "Ойыншы командалық ойында біреуге шағымданса, шағым осында шығады.", "When a player reports someone in a team game, the report shows up here."));
+}
+
+<div class="page-head">
+    <div>
+        <h1>@L.T("Модерация командных игр", "Командалық ойындар модерациясы", "Team games moderation")</h1>
+        <p>@L.T("Жалобы из комнат Алтыбақана и действующие ограничения. Решение по одной жалобе закрывает все открытые жалобы на этого игрока.", "Алтыбақан бөлмелерінен түскен шағымдар және қолданыстағы шектеулер. Бір шағым бойынша шешім осы ойыншыға қатысты барлық ашық шағымды жабады.", "Reports from Altybakan rooms and the restrictions in force. A decision on one report closes every open report about that player.")</p>
+    </div>
+</div>
+
+<div class="grid cols-main-side gap-6">
+    <section class="card">
+        <div class="card-head"><div class="card-title">@L.T("Открытые жалобы", "Ашық шағымдар", "Open reports") <span class="badge">@Model.Open.Count</span></div></div>
+        @if (Model.Open.Count == 0)
+        {
+            <partial name="_EmptyState" model="empty" />
+        }
+        <div class="col gap-3">
+            @foreach (var r in Model.Open)
+            {
+                <article class="tree-row" style="flex-direction:column;align-items:stretch">
+                    <div class="flex items-center gap-2 wrap">
+                        <span class="badge badge-outline">@Kind(r.Report.Kind)</span>
+                        <b>@r.Target</b> <span class="text-xs subtle">@r.TargetEmail</span>
+                        @if (r.TargetReports > 1) { <span class="badge" style="background:var(--warning-bg);color:var(--warning-ink)">@L.T("жалоб всего", "барлық шағым", "reports total"): @r.TargetReports</span> }
+                        <span class="grow"></span>
+                        <span class="text-xs subtle">@r.Report.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm") · @L.T("от", "жіберген", "by") @r.Reporter @(r.Report.RoomCode != null ? "· " + r.Report.RoomCode : "")</span>
+                    </div>
+                    @if (r.Report.Text != null) { <p class="text-sm mt-2">«@r.Report.Text»</p> }
+                    @if (r.Chat.Count > 0)
+                    {
+                        <div class="text-sm mt-2 subtle">@L.T("Последние сообщения в комнате:", "Бөлмедегі соңғы хабарламалар:", "Last messages in the room:")
+                            <ul style="margin:4px 0 0;padding-left:18px">@foreach (var c in r.Chat) { <li>@c</li> }</ul></div>
+                    }
+                    <form method="post" action="/Admin/Moderation/@r.Report.Id/Resolve" class="flex gap-2 wrap items-end mt-3">
+                        @Html.AntiForgeryToken()
+                        <label class="field" style="min-width:150px"><span class="label">@L.T("Решение", "Шешім", "Decision")</span>
+                            <select class="select select-sm" name="decision">
+                                <option value="dismiss">@L.T("Отклонить", "Қабылдамау", "Dismiss")</option>
+                                <option value="warn">@L.T("Предупредить", "Ескерту", "Warn")</option>
+                                <option value="mute" selected>@L.T("Выключить чат и голос", "Чат пен дауысты өшіру", "Mute chat and voice")</option>
+                                <option value="ban">@L.T("Запретить игры", "Ойындарға тыйым", "Ban from games")</option>
+                            </select></label>
+                        <label class="field" style="width:90px"><span class="label">@L.T("Дней", "Күн", "Days")</span><input class="input input-sm" type="number" name="days" value="1" min="1" max="30" /></label>
+                        <label class="field grow" style="min-width:160px"><span class="label">@L.T("Причина (увидит игрок)", "Себебі (ойыншы көреді)", "Reason (the player sees it)")</span><input class="input input-sm" name="reason" maxlength="300" /></label>
+                        <button class="btn btn-primary btn-sm" type="submit">@L.T("Применить", "Қолдану", "Apply")</button>
+                    </form>
+                </article>
+            }
+        </div>
+
+        @if (Model.Recent.Count > 0)
+        {
+            <div class="card-title mt-6 mb-2">@L.T("Недавние решения", "Соңғы шешімдер", "Recent decisions")</div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>@L.T("Игрок", "Ойыншы", "Player")</th><th>@L.T("Тип", "Түрі", "Type")</th><th>@L.T("Решение", "Шешім", "Decision")</th><th>@L.T("Когда", "Қашан", "When")</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Recent)
+                        {
+                            <tr><td>@r.Target</td><td>@Kind(r.Report.Kind)</td><td><span class="badge badge-outline">@Status(r.Report.Status)</span></td><td class="text-sm subtle">@r.Report.HandledAt?.ToLocalTime().ToString("dd.MM HH:mm")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <aside>
+        <section class="card">
+            <div class="card-title mb-2">@Html.Icon("shield-alert", "icon-sm") @L.T("Действующие ограничения", "Қолданыстағы шектеулер", "Restrictions in force")</div>
+            @if (Model.Active.Count == 0) { <p class="text-sm subtle">@L.T("Ограничений нет.", "Шектеу жоқ.", "No restrictions.")</p> }
+            <ul class="col gap-2" style="list-style:none;margin:0;padding:0">
+                @foreach (var s in Model.Active)
+                {
+                    <li class="tree-row">
+                        <div class="grow"><b>@s.User</b> <span class="badge @(s.Sanction.Kind == "ban" ? "" : "badge-outline")">@(s.Sanction.Kind == "ban" ? L.T("бан", "бан", "ban") : L.T("без чата", "чатсыз", "muted"))</span>
+                            <div class="list-meta">@L.T("до", "дейін", "until") @s.Sanction.Until.ToLocalTime().ToString("dd.MM HH:mm") · @s.By @(s.Sanction.Reason != null ? "· " + s.Sanction.Reason : "")</div></div>
+                        <form method="post" action="/Admin/Moderation/Sanction/@s.Sanction.Id/Lift">@Html.AntiForgeryToken()<button class="btn btn-ghost btn-sm" type="submit">@L.T("Снять", "Алып тастау", "Lift")</button></form>
+                    </li>
+                }
+            </ul>
+        </section>
+    </aside>
+</div>
