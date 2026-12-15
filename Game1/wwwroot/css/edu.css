@@ -35,7 +35,7 @@
   --surface-3:     #F3F1F9;
   --text:          #1B1530;   /* Text */
   --text-2:        #5E5A73;   /* Secondary text */
-  --text-3:        #8F8AA5;
+  --text-3:        #6B6684;   /* ≥ 4.8:1 on every light surface (WCAG AA) */
   --border:        #ECE9F5;   /* Border */
   --border-strong: #DCD7EA;
 
@@ -93,7 +93,7 @@
   --surface-3:     #221C3B;
   --text:          #F2EFFB;
   --text-2:        #B5AFCB;
-  --text-3:        #827C9C;
+  --text-3:        #8E88A8;   /* ≥ 5.1:1 on every dark surface */
   --border:        #2A2443;
   --border-strong: #3A3358;
 

@@ -28,7 +28,7 @@
             <div class="wd-level">
                 <h1>@L.T($"Привет, {m.Me.FirstName}!", $"Сәлем, {m.Me.FirstName}!", $"Hi, {m.Me.FirstName}!")</h1>
                 <b>@L.T("Уровень", "Деңгей", "Level") @m.Xp.Level</b> <small style="color:#c7d2fe">· @xpInLevel / @xpNeed XP</small>
-                <div class="wd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="@xpNeed" aria-valuenow="@xpInLevel"><i style="width:@(Math.Min(100, xpInLevel * 100 / xpNeed))%"></i></div>
+                <div class="wd-bar" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="@xpNeed" aria-valuenow="@xpInLevel"><i style="width:@(Math.Min(100, xpInLevel * 100 / xpNeed))%"></i></div>
             </div>
         </div>
         <div class="wd-res">

@@ -45,7 +45,7 @@ public static class UiHelpers
 
     /// <summary>Progress bar; width animates from 0 on page load.</summary>
     public static IHtmlContent Progress(this IHtmlHelper _, int value, string? css = null) =>
-        new HtmlString($"<div class=\"progress {css}\" role=\"progressbar\" aria-valuenow=\"{value}\" aria-valuemin=\"0\" aria-valuemax=\"100\"><span style=\"--value:{Math.Clamp(value, 0, 100)}%\"></span></div>");
+        new HtmlString($"<div class=\"progress {css}\" role=\"progressbar\" aria-valuenow=\"{value}\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-label=\"{value}%\"><span style=\"--value:{Math.Clamp(value, 0, 100)}%\"></span></div>");
 
     /// <summary>JSON payload for a chart canvas (read by edu.js).</summary>
     public static string ChartJson(object spec) => JsonSerializer.Serialize(spec, JsonOpts);

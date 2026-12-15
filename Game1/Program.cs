@@ -18,8 +18,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 
-// Compress HTML responses (~21 KB -> ~5 KB per page). Static css/js are already
-// compressed at build time by MapStaticAssets, so they are left to it.
 // Behind a tunnel or reverse proxy the request reaches us as plain http, so Google / Microsoft
 // sign-in would be sent a "http://…/signin-google" callback and reject it. Trusting the proxy's
 // X-Forwarded-* headers keeps the public https address in generated URLs.
@@ -31,12 +29,15 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
+// Compress HTML and text assets (lucide.min.js 356 KB -> ~75 KB). A published build serves css/js already
+// compressed by MapStaticAssets (Content-Encoding set), which this middleware leaves alone; `dotnet run` does not.
 builder.Services.AddResponseCompression(o =>
 {
     o.EnableForHttps = true;
     o.Providers.Add<BrotliCompressionProvider>();
     o.Providers.Add<GzipCompressionProvider>();
-    o.MimeTypes = ["text/html; charset=utf-8", "text/html"];
+    o.MimeTypes = ["text/html; charset=utf-8", "text/html", "text/css", "text/javascript", "application/javascript",
+        "application/json", "application/manifest+json", "image/svg+xml"];
 });
 
 // Output Cyrillic / Kazakh text as-is instead of HTML entities.
