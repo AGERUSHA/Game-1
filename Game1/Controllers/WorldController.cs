@@ -15,7 +15,7 @@ namespace Game1.Controllers;
 /// </summary>
 [Authorize(Roles = "student,admin")]
 public class WorldController(AppDbContext db, WorldService world, WalletService wallet, IslandService island, Progression progression,
-    GameCatalog catalog, GameService games, LangService L, ILogger<WorldController> log) : Controller
+    GameCatalog catalog, GameService games, FriendService friends, LangService L, ILogger<WorldController> log) : Controller
 {
     private int MyId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -28,7 +28,8 @@ public class WorldController(AppDbContext db, WorldService world, WalletService 
 
     public record DashboardModel(User Me, Progression.Snapshot Xp, IslandService.State Island, int Coins, WalletService.Look Look,
         List<WorldService.Mission> Missions, GameInfo Continue, WorldService.NextTournament? Tournament,
-        List<WorldService.Row> Cup, int CupTriesUsed, List<WorldService.Row> Weekly, GameInfo GameOfDay);
+        List<WorldService.Row> Cup, int CupTriesUsed, List<WorldService.Row> Weekly, GameInfo GameOfDay,
+        GameSession? KodlToday, List<FriendService.Person> Friends);
 
     [HttpGet("/World")]
     public async Task<IActionResult> Index()
@@ -39,7 +40,7 @@ public class WorldController(AppDbContext db, WorldService world, WalletService 
         return View(new DashboardModel(me, await progression.SnapshotAsync(MyId), await island.StateAsync(MyId), await wallet.BalanceAsync(MyId),
             await wallet.LookAsync(MyId), await world.MissionsAsync(MyId), cont, await world.NextTournamentAsync(),
             await world.CupTableAsync(Progression.Today, 5), await world.CupTriesUsedAsync(MyId), await world.WeeklyTableAsync(Progression.WeekStart, 5),
-            catalog.GameOfDay()));
+            catalog.GameOfDay(), await games.TodayRoundAsync(MyId, "kodl", "daily"), (await friends.OverviewAsync(MyId)).Friends));
     }
 
     /// <summary>The daily chest (WalletService.OpenChestAsync): Coins decided on the server, once a day.</summary>

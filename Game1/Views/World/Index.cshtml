@@ -14,45 +14,106 @@
     var xpLabel = "XP";
     string Name(IslandService.Location l) => L.T(l.Ru, l.Kk, l.En);
     string When(DateTime utc) => utc.ToLocalTime().ToString("dd.MM HH:mm");
+    var online = m.Friends.Where(f => f.Online).ToList();
+    var hour = DateTime.Now.Hour;
+    var hello = hour < 12 ? L.T("Доброе утро", "Қайырлы таң", "Good morning") : hour < 18 ? L.T("Привет", "Сәлем", "Hi") : L.T("Добрый вечер", "Қайырлы кеш", "Good evening");
+    var greeting = m.Missions.Any(x => x.Done && !x.Claimed)
+        ? L.T($"{hello}, {m.Me.FirstName}! Награда за миссию ждёт тебя.", $"{hello}, {m.Me.FirstName}! Миссия марапаты сені күтіп тұр.", $"{hello}, {m.Me.FirstName}! A mission reward is waiting.")
+        : m.KodlToday == null
+            ? L.T($"{hello}, {m.Me.FirstName}! Отгадаешь сегодняшний Кодл?", $"{hello}, {m.Me.FirstName}! Бүгінгі Кодлды табасың ба?", $"{hello}, {m.Me.FirstName}! Can you solve today's Codle?")
+            : L.T($"{hello}, {m.Me.FirstName}! Остров ждёт новых звёзд.", $"{hello}, {m.Me.FirstName}! Арал жаңа жұлдыздарды күтеді.", $"{hello}, {m.Me.FirstName}! The island is waiting for new stars.");
 }
 @section Head { <link rel="stylesheet" href="~/css/world.css" asp-append-version="true" /> }
 
-<section class="wd-hero">
-    <span class="badge wd-badge">@Html.Icon("globe", "icon-sm") Edu AI · Digital World</span>
-    <div class="wd-top mt-4">
-        <div class="wd-me">
+<section class="wd-hero wd-scene" data-parallax>
+    @* Illustrated evening island (prompt §5.4.1): layers move a little with the pointer; real art can replace the SVG later *@
+    <div class="sc-layer sc-sky" aria-hidden="true"><i class="sc-star" style="--x:8%;--y:14%;--d:0s"></i><i class="sc-star" style="--x:22%;--y:8%;--d:1.2s"></i><i class="sc-star" style="--x:41%;--y:18%;--d:.6s"></i>
+        <i class="sc-star" style="--x:63%;--y:9%;--d:2s"></i><i class="sc-star" style="--x:78%;--y:22%;--d:.3s"></i><i class="sc-star" style="--x:92%;--y:12%;--d:1.6s"></i></div>
+    <div class="sc-layer sc-far" data-depth="6" aria-hidden="true"><span class="sc-cloud" style="--x:52%;--y:14%;--s:1"></span><span class="sc-cloud" style="--x:84%;--y:6%;--s:.7"></span>
+        <span class="sc-balloon" style="--x:70%;--y:10%;--c:#F472B6"></span></div>
+    <svg class="sc-layer sc-island" data-depth="14" viewBox="0 0 600 260" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+        <defs>
+            <linearGradient id="scSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".55" /><stop offset="1" stop-color="#4C1D95" stop-opacity=".2" /></linearGradient>
+            <linearGradient id="scSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD45C" /><stop offset="1" stop-color="#FF9F1C" /></linearGradient>
+            <linearGradient id="scGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ADE80" /><stop offset="1" stop-color="#0F9F6E" /></linearGradient>
+        </defs>
+        <ellipse cx="380" cy="232" rx="230" ry="26" fill="url(#scSea)" />
+        <path d="M200 226 C230 168 300 150 380 152 C470 154 540 178 566 226 Z" fill="url(#scSand)" />
+        <path d="M232 214 C262 172 318 160 384 162 C452 164 512 184 534 214 Z" fill="url(#scGrass)" />
+        <g class="sc-house"><rect x="330" y="150" width="62" height="44" rx="6" fill="#FDE68A" /><path d="M322 154 L361 120 L400 154 Z" fill="#A855F7" />
+            <rect x="354" y="168" width="16" height="26" rx="3" fill="#7C3AED" /><rect x="336" y="160" width="12" height="12" rx="2" fill="#22D3EE" /><rect x="374" y="160" width="12" height="12" rx="2" fill="#22D3EE" /></g>
+        <g class="sc-palm"><path d="M462 200 C466 168 470 146 482 122" stroke="#92400E" stroke-width="7" fill="none" stroke-linecap="round" />
+            <path d="M482 122 C462 108 440 112 428 124 M482 122 C496 100 520 98 534 108 M482 122 C506 118 526 128 534 142 M482 122 C470 100 454 92 440 94" stroke="#16A34A" stroke-width="9" fill="none" stroke-linecap="round" /></g>
+        <g class="sc-tree"><circle cx="276" cy="186" r="18" fill="#22C55E" /><circle cx="292" cy="176" r="14" fill="#4ADE80" /><rect x="281" y="196" width="6" height="14" fill="#92400E" /></g>
+        <g class="sc-boat"><path d="M140 222 L196 222 L186 236 L150 236 Z" fill="#F472B6" /><path d="M168 220 L168 186 L192 214 Z" fill="#fff" /></g>
+    </svg>
+    <div class="sc-layer sc-near" data-depth="22" aria-hidden="true"><span class="sc-cloud" style="--x:60%;--y:58%;--s:.8"></span><span class="sc-balloon" style="--x:92%;--y:34%;--c:#FFD45C"></span></div>
+
+    <div class="sc-content">
+        <span class="badge wd-badge">@Html.Icon("globe", "icon-sm") Edu AI · Digital World</span>
+        <div class="wd-me mt-4">
             <div class="wd-ava @(m.Look.Frame?.Key ?? "")">
                 @if (!string.IsNullOrEmpty(m.Me.AvatarUrl)) { <img src="@m.Me.AvatarUrl" alt="" /> } else { <span class="wd-ini">@initials</span> }
                 @if (m.Look.Pet is { } pet) { <span class="wd-pet" title="@pet.En" aria-hidden="true">@pet.Emoji</span> }
             </div>
             <div class="wd-level">
-                <h1>@L.T($"Привет, {m.Me.FirstName}!", $"Сәлем, {m.Me.FirstName}!", $"Hi, {m.Me.FirstName}!")</h1>
+                <h1>@m.Me.FirstName @m.Me.LastName.FirstOrDefault().</h1>
                 <b>@L.T("Уровень", "Деңгей", "Level") @m.Xp.Level</b> <small style="color:#c7d2fe">· @xpInLevel / @xpNeed XP</small>
                 <div class="wd-bar" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="@xpNeed" aria-valuenow="@xpInLevel"><i style="width:@(Math.Min(100, xpInLevel * 100 / xpNeed))%"></i></div>
             </div>
         </div>
-        <div class="wd-res">
+        <div class="wd-res mt-4">
             <div class="wd-pill"><span>⚡</span><div><b>@UiHelpers.Num(m.Xp.Earned)</b><small>XP</small></div></div>
             <div class="wd-pill"><span>🪙</span><div><b>@UiHelpers.Num(m.Coins)</b><small>Coins</small></div></div>
             <div class="wd-pill"><span>⭐</span><div><b>@m.Island.Balance</b><small>Stars</small></div></div>
             <div class="wd-pill"><span>🔥</span><div><b>@m.Xp.Streak</b><small>@L.T("дней подряд", "күн қатарынан", "day streak")</small></div></div>
         </div>
+        <div class="wd-actions">
+            <a class="btn btn-jelly btn-gold btn-lg" href="/Games/Play/@m.Continue.Id">@Html.Icon("play") @L.T("Продолжить", "Жалғастыру", "Continue"): @m.Continue.Title</a>
+            <a class="btn wd-ghost btn-lg" href="/Rewards">@Html.Icon("gift") @L.T("Награды", "Марапаттар", "Rewards")</a>
+        </div>
     </div>
-    <div class="wd-actions">
-        <a class="btn btn-white btn-lg" href="/Games/Play/@m.Continue.Id">@Html.Icon("play") @L.T("Продолжить", "Жалғастыру", "Continue"): @m.Continue.Title</a>
-        <a class="btn wd-ghost btn-lg" href="/Island">@Html.Icon("palmtree") @L.T("Мой остров", "Менің аралым", "My island") · @m.Island.Percent%</a>
-        <a class="btn wd-ghost btn-lg" href="/Rewards">@Html.Icon("gift") @L.T("Награды", "Марапаттар", "Rewards")</a>
+    <div class="sc-host">
+        <p class="sc-bubble">@greeting</p>
+        <div class="sc-cat" data-owl><partial name="_Kitten" model="m.Xp.Level" /></div>
     </div>
 </section>
 
-<div class="wd-zones">
-    <a class="wd-zone z-island" href="/Island"><span class="em">🏝️</span><b>Island Life</b><small>@L.T($"Восстановлено {m.Island.Percent}%", $"{m.Island.Percent}% қалпына келді", $"{m.Island.Percent}% restored")@(nextPlace is { } np ? " · " + Name(np.Info) : "")</small></a>
-    <a class="wd-zone z-arena" href="/Arena"><span class="em">🎮</span><b>Game Arena</b><small>@L.T("Одиночные, с друзьями, командные", "Жеке, достармен, командалық", "Solo, with friends, team games")</small></a>
-    <a class="wd-zone z-puzzle" href="/Games/Play/match3"><span class="em">💎</span><b>Puzzle Zone</b><small>@L.T("Match-3: уровни и звёзды острова", "Match-3: деңгейлер мен арал жұлдыздары", "Match-3: levels and island stars")</small></a>
+@* ---------- Portals (prompt §5.4.1): my island · study · games · tournaments · friends ---------- *@
+<nav class="wd-zones" aria-label="@L.T("Разделы мира", "Әлем бөлімдері", "World sections")">
+    <a class="wd-zone z-island" href="/Island"><span class="em">🏝️</span><b>@L.T("Мой остров", "Менің аралым", "My island")</b><small>@L.T($"Восстановлено {m.Island.Percent}%", $"{m.Island.Percent}% қалпына келді", $"{m.Island.Percent}% restored")@(nextPlace is { } np ? " · " + Name(np.Info) : "")</small></a>
+    <a class="wd-zone z-study" href="/Student/Dashboard"><span class="em">📚</span><b>@L.T("Учёба", "Оқу", "Study")</b><small>@L.T("Курсы, тесты, задания, карточки", "Курстар, тесттер, тапсырмалар, карточкалар", "Courses, tests, assignments, cards")</small></a>
+    <a class="wd-zone z-arena" href="/Arena"><span class="em">🎮</span><b>@L.T("Игры", "Ойындар", "Games")</b><small>@L.T("Соло, дуэли, 3×3, с друзьями", "Жеке, жекпе-жек, 3×3, достармен", "Solo, duels, 3×3, with friends")</small></a>
     <a class="wd-zone z-code" href="/Code"><span class="em">🤖</span><b>Programming Zone</b><small>Robot Maze · Cyber Lock · Bug Hunter</small></a>
-    <a class="wd-zone z-arena" href="/Friends"><span class="em">👥</span><b>@L.T("Друзья", "Достар", "Friends")</b><small>@L.T("Заявки, остров друзей, приглашения", "Өтінімдер, достар аралы, шақырулар", "Requests, friends' islands, invites")</small></a>
     <a class="wd-zone z-tour" href="/Tournaments"><span class="em">🏆</span><b>@L.T("Турниры", "Турнирлер", "Tournaments")</b><small>Daily Cup · Weekly Championship</small></a>
-</div>
+    <a class="wd-zone z-friends" href="/Friends"><span class="em">👥</span><b>@L.T("Друзья", "Достар", "Friends")</b><small>@(online.Count > 0 ? L.T($"{online.Count} в сети", $"{online.Count} желіде", $"{online.Count} online") : L.T("Заявки, острова друзей", "Өтінімдер, достар аралы", "Requests, friends' islands"))</small></a>
+</nav>
+
+@* ---------- Today (prompt §5.4.1): game of the day ×2, daily Codle, reset timer ---------- *@
+<section class="wd-today">
+    <div class="flex items-center justify-between gap-3 wrap">
+        <h2 class="ga-ribbon">@Html.Icon("sun") @L.T("Сегодня", "Бүгін", "Today")</h2>
+        <span class="wd-reset">@Html.Icon("clock", "icon-sm") @L.T("Обновится через", "Жаңаруына", "Resets in") <b class="tabular" data-midnight>--:--:--</b></span>
+    </div>
+    <div class="wd-today-grid">
+        <a class="wd-tcard t-god" href="/Games/Play/@m.GameOfDay.Id">
+            <span class="wd-tico">@Html.Icon(m.GameOfDay.Icon)</span>
+            <div class="grow"><small>@L.T("Игра дня", "Күн ойыны", "Game of the day")</small><b>@m.GameOfDay.Title</b></div>
+            <span class="wd-x2">×2 XP</span>
+        </a>
+        <a class="wd-tcard t-kodl" href="/Games/Play/kodl">
+            <span class="wd-tico">@Html.Icon("spell-check")</span>
+            <div class="grow"><small>@L.T("Кодл дня", "Күн кодлы", "Daily Codle")</small>
+                <b>@(m.KodlToday == null ? L.T("Ещё не сыграно", "Әлі ойналмаған", "Not played yet") : m.KodlToday.Win ? L.T("Отгадано ✓", "Табылды ✓", "Solved ✓") : L.T("Не отгадано", "Табылмады", "Missed"))</b></div>
+            @if (m.KodlToday == null) { <span class="btn btn-jelly btn-sm">@L.T("Отгадать", "Табу", "Solve")</span> }
+        </a>
+        <a class="wd-tcard t-quests" href="#missions">
+            <span class="wd-tico">@Html.Icon("target")</span>
+            <div class="grow"><small>@L.T("Миссии дня", "Күн миссиялары", "Today's missions")</small><b>@allDone / 3</b></div>
+            <span class="wd-qbar" role="progressbar" aria-label="@L.T("Миссии дня", "Күн миссиялары", "Today's missions")" aria-valuemin="0" aria-valuemax="3" aria-valuenow="@allDone"><i style="width:@(allDone * 100 / 3)%"></i></span>
+        </a>
+    </div>
+</section>
 
 <div class="wd-grid">
     <div class="col gap-6">
@@ -152,7 +213,7 @@
             </div>
             <p class="text-sm muted mt-1">@L.T($"Один и тот же уровень Match-3 для всех. В зачёт идут первые {WorldService.CupTries} попытки дня. Призы: 100 / 60 / 40 Coins.", $"Бәріне бірдей Match-3 деңгейі. Күннің алғашқы {WorldService.CupTries} әрекеті есептеледі. Жүлде: 100 / 60 / 40 Coins.", $"The same Match-3 level for everyone. Your first {WorldService.CupTries} tries of the day count. Prizes: 100 / 60 / 40 Coins.")</p>
             <partial name="_WorldTable" model="(m.Cup, m.Me.Id, scoreLabel)" />
-            <a class="btn btn-primary btn-block mt-4" href="/Games/Play/match3?cup=1">@Html.Icon("play", "icon-sm") @L.T("Играть в кубок", "Кубокты ойнау", "Play the cup") · @Math.Max(0, WorldService.CupTries - m.CupTriesUsed)/@WorldService.CupTries</a>
+            <a class="btn btn-jelly btn-gold btn-block mt-4" href="/Games/Play/match3?cup=1">@Html.Icon("play", "icon-sm") @L.T("Играть в кубок", "Кубокты ойнау", "Play the cup") · @Math.Max(0, WorldService.CupTries - m.CupTriesUsed)/@WorldService.CupTries</a>
         </section>
 
         @* ---------- Weekly Championship ---------- *@
@@ -177,10 +238,57 @@
             }
         </section>
 
-        <a class="card flex items-center gap-3" href="/Games/Play/@m.GameOfDay.Id">
-            <span style="font-size:30px">🎯</span>
-            <div class="grow"><div class="label-caps">@L.T("Событие дня", "Күн оқиғасы", "Event of the day")</div><b>@m.GameOfDay.Title · ×2 XP</b></div>
-            @Html.Icon("arrow-right")
-        </a>
+        @* ---------- Friends online (prompt §5.4.1) ---------- *@
+        <section class="card card-lg">
+            <div class="flex items-center justify-between gap-3 wrap">
+                <h2 class="h-section">@Html.Icon("users", "icon-sm") @L.T("Друзья", "Достар", "Friends") <span class="badge badge-success">@online.Count @L.T("в сети", "желіде", "online")</span></h2>
+                <a class="btn btn-ghost btn-sm" href="/Friends">@L.T("Все", "Барлығы", "All") @Html.Icon("arrow-right", "icon-sm")</a>
+            </div>
+            @if (m.Friends.Count == 0)
+            {
+                <p class="text-sm muted mt-3">@L.T("Добавьте одногруппников — будете видеть, кто в сети, и звать их в игры.", "Топтастарыңызды қосыңыз — кім желіде екенін көріп, ойынға шақырасыз.", "Add your groupmates to see who's online and invite them to games.")</p>
+                <a class="btn btn-outline btn-block mt-3" href="/Friends">@Html.Icon("user-plus", "icon-sm") @L.T("Найти друзей", "Дос табу", "Find friends")</a>
+            }
+            else
+            {
+                <ul class="wd-friends mt-3">
+                    @foreach (var f in m.Friends.Take(6))
+                    {
+                        <li class="@(f.Online ? "on" : "")">
+                            <span class="wd-fava avatar avatar-sm av-@(f.Id % 6 + 1)">@string.Concat(f.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]))<i aria-hidden="true"></i></span>
+                            <div class="grow" style="min-width:0"><b class="truncate">@f.Name</b><small>@(f.Online ? L.T("в сети", "желіде", "online") : f.Group ?? L.T("не в сети", "желіде емес", "offline"))</small></div>
+                            <a class="btn btn-ghost btn-sm" href="/Island/Visit/@f.Id" title="@L.T("В гости на остров", "Аралға қонаққа", "Visit the island")" aria-label="@L.T("В гости на остров", "Аралға қонаққа", "Visit the island")">@Html.Icon("palmtree", "icon-sm")</a>
+                        </li>
+                    }
+                </ul>
+                @if (online.Count > 0) { <a class="btn btn-jelly btn-block mt-3" href="/Party">@Html.Icon("door-open", "icon-sm") @L.T("Позвать в комнату", "Бөлмеге шақыру", "Invite to a room")</a> }
+            }
+        </section>
     </div>
 </div>
+
+@section Scripts {
+<script>
+(function () {
+    // Countdown to the daily reset (missions, Codle, game of the day change at local midnight)
+    const out = document.querySelector("[data-midnight]");
+    (function tick() {
+        const n = new Date(), mid = new Date(n); mid.setHours(24, 0, 0, 0);
+        const s = Math.floor((mid - n) / 1000);
+        out.textContent = [s / 3600, s % 3600 / 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":");
+        setTimeout(tick, 1000);
+    })();
+    // Parallax: layers follow the pointer a little (off with "reduce motion" and on touch screens)
+    const scene = document.querySelector("[data-parallax]");
+    if (!scene || matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(pointer: fine)").matches) return;
+    const layers = [...scene.querySelectorAll("[data-depth]")];
+    let raf = 0;
+    scene.addEventListener("pointermove", e => {
+        const r = scene.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => layers.forEach(l => l.style.transform = `translate3d(${(-x * l.dataset.depth).toFixed(1)}px, ${(-y * l.dataset.depth * .6).toFixed(1)}px, 0)`));
+    });
+    scene.addEventListener("pointerleave", () => layers.forEach(l => l.style.transform = ""));
+})();
+</script>
+}
