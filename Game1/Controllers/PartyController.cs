@@ -85,8 +85,17 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
         var status = matchmaker.Enqueue(me, (host, guest) =>
             rooms.Create(game!, host.UserId, courseId, title, lang, questions, allowed: [host.UserId, guest.UserId], autoStart: true).Code,
             DateTime.UtcNow, other => !blocked.Contains(other),
-            group => rooms.Create(game!, group[0], courseId, title, lang, questions, allowed: [.. group], autoStart: true).Code);
+            group => rooms.Create(game!, group[0], courseId, title, lang, questions, allowed: [.. group], autoStart: true).Code,
+            await CanMeetAsync());
         return Json(status);
+    }
+
+    /// <summary>Whether two players may share a team room: no block between them in either direction.</summary>
+    private async Task<Func<int, int, bool>> CanMeetAsync()
+    {
+        var pairs = (await db.Friendships.AsNoTracking().Where(f => f.Status == "blocked").Select(f => new { f.UserId, f.FriendId }).ToListAsync())
+            .Select(f => (Math.Min(f.UserId, f.FriendId), Math.Max(f.UserId, f.FriendId))).ToHashSet();
+        return (a, b) => !pairs.Contains((Math.Min(a, b), Math.Max(a, b)));
     }
 
     [HttpGet("/Party/Quick/Status")]
@@ -111,8 +120,7 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
         if (Matchmaker.SizeOf(game!) > 2)
         {
             // 3×3: everyone still waiting for this battle comes along, ghosts take the empty seats
-            var blocked = (await db.Friendships.Where(f => f.Status == "blocked" && (f.UserId == MyId || f.FriendId == MyId))
-                .Select(f => f.UserId == MyId ? f.FriendId : f.UserId).ToListAsync()).ToHashSet();
+            var canMeet = await CanMeetAsync();
             var code = matchmaker.TakeGroup(MyId, game!, courseId, DateTime.UtcNow, group =>
             {
                 var r = rooms.Create(game!, MyId, courseId, title, lang, questions, allowed: [.. group], autoStart: true);
@@ -120,7 +128,7 @@ public class PartyController(AppDbContext db, PartyRooms rooms, Matchmaker match
                     for (var seat = group.Count; seat < Matchmaker.SizeOf(game!); seat++)
                         r.Players.Add(Ghost.Player(profile, lang, Ghost.UserId - (seat - group.Count)));
                 return r.Code;
-            }, other => !blocked.Contains(other));
+            }, canMeet);
             return Json(new { code, ghost = profile.SourceName });
         }
         matchmaker.Cancel(MyId);

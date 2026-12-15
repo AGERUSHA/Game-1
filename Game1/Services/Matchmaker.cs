@@ -30,7 +30,7 @@ public class Matchmaker
     /// called with (host, guest) and returns the room code.
     /// </summary>
     public Status Enqueue(Ticket me, Func<Ticket, Ticket, string> createRoom, DateTime now, Func<int, bool>? canPair = null,
-        Func<List<int>, string>? createGroup = null)
+        Func<List<int>, string>? createGroup = null, Func<int, int, bool>? canMeet = null)
     {
         lock (gate)
         {
@@ -39,8 +39,7 @@ public class Matchmaker
             if (SizeOf(me.Game) > 2)
             {
                 // team games fill up in arrival order: ratings only matter for duels
-                var others = queue.Where(t => t.Game == me.Game && t.CourseId == me.CourseId && (canPair == null || canPair(t.UserId)))
-                    .OrderBy(t => t.Since).Take(SizeOf(me.Game) - 1).ToList();
+                var others = Pick(me.UserId, me.Game, me.CourseId, canMeet);
                 if (others.Count < SizeOf(me.Game) - 1 || createGroup == null) { queue.Add(me); return new("waiting"); }
                 foreach (var t in others) queue.Remove(t);
                 var group = others.Select(t => t.UserId).Prepend(me.UserId).ToList();
@@ -78,19 +77,34 @@ public class Matchmaker
     /// Starts a team game now with me and whoever waits for the same game and course (up to the full size);
     /// <paramref name="create"/> gets the players and fills the rest of the seats itself.
     /// </summary>
-    public string TakeGroup(int me, string game, int courseId, DateTime now, Func<List<int>, string> create, Func<int, bool>? canPair = null)
+    public string TakeGroup(int me, string game, int courseId, DateTime now, Func<List<int>, string> create, Func<int, int, bool>? canMeet = null)
     {
         lock (gate)
         {
             queue.RemoveAll(t => t.UserId == me);
-            var others = queue.Where(t => t.Game == game && t.CourseId == courseId && (canPair == null || canPair(t.UserId)))
-                .OrderBy(t => t.Since).Take(SizeOf(game) - 1).ToList();
+            var others = Pick(me, game, courseId, canMeet);
             foreach (var t in others) queue.Remove(t);
             var group = others.Select(t => t.UserId).Prepend(me).ToList();
             var code = create(group);
             foreach (var id in others) matched[id.UserId] = (code, now);
             return code;
         }
+    }
+
+    /// <summary>Waiting players for a team in arrival order; each one must be allowed to meet everyone already
+    /// picked (<paramref name="canMeet"/>(a, b) is false for two people in a block), not just me.</summary>
+    private List<Ticket> Pick(int me, string game, int courseId, Func<int, int, bool>? canMeet)
+    {
+        var members = new List<int> { me };
+        var picked = new List<Ticket>();
+        foreach (var t in queue.Where(t => t.Game == game && t.CourseId == courseId).OrderBy(t => t.Since))
+        {
+            if (picked.Count == SizeOf(game) - 1) break;
+            if (canMeet != null && !members.All(m => canMeet(m, t.UserId))) continue;
+            picked.Add(t);
+            members.Add(t.UserId);
+        }
+        return picked;
     }
 
     public void Cancel(int userId)

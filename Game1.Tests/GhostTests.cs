@@ -102,6 +102,14 @@ public class GhostTests
         Assert.Equal([12, 10], made);
         Assert.Equal("matched", mm.Poll(10, t0).State);
         Assert.Equal("waiting", mm.Poll(11, t0).State);
+
+        // 20 and 21 blocked each other: they never share a team, even when neither of them is the one starting
+        bool CanMeet(int a, int b) => !((a == 20 && b == 21) || (a == 21 && b == 20));
+        mm.Enqueue(new(20, "battle", 9, 1500, t0), Pair, t0, null, Group, CanMeet);
+        mm.Enqueue(new(21, "battle", 9, 1500, t0.AddSeconds(1)), Pair, t0, null, Group, CanMeet);
+        mm.TakeGroup(22, "battle", 9, t0, Group, CanMeet);
+        Assert.Equal([22, 20], made);
+        Assert.Equal("waiting", mm.Poll(21, t0).State);
     }
 
     [Fact]
